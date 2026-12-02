@@ -5,7 +5,7 @@ import type { PatientSupplementation } from "@/src/services/patientSupplementati
 import type { Patient } from "@/src/types/domain";
 import { pdfFooters, pdfLayout } from "../../../../supabase/functions/agenda/pdf-layout";
 import type { PdfDesign } from "../../../../supabase/functions/agenda/document-design";
-import { patientSupplements } from "../../../../supabase/functions/_shared/supplements";
+import { patientSupplements, supplementDocumentDirections, supplementDocumentFields } from "../../../../supabase/functions/_shared/supplements";
 
 const supplementTitle = "Indicaciones de suplementación";
 const instructionsTitle = "Indicaciones para el paciente";
@@ -27,11 +27,9 @@ function supplementationContent(patient: Pick<Patient, "full_name">, record: Pat
     { label: "Fecha de indicación", value: formatPatientDate(record.updated_at) },
     ...(consultation ? [{ label: "Consulta vinculada", value: consultation }] : []),
   ];
-  const products = patientSupplements(record.items).map(item => ({
+  const products = patientSupplements(record.items, supplementDocumentDirections).map(item => ({
     name: item.name,
-    presentation: [item.brand, item.presentation].filter(Boolean).join(" · "),
-    directions: item.instructions.startsWith(item.quantity + ".")
-      ? item.instructions : [item.quantity, item.instructions].filter(Boolean).join("\n"),
+    fields: supplementDocumentFields(item),
   }));
   return { details, products };
 }
@@ -46,7 +44,7 @@ export function supplementationTextExport(
     ...(content ? [
       ...(instructions ? [supplementTitle] : []),
       ...content.details.map(({ label, value }) => `${label}: ${value}`),
-      ...content.products.flatMap(item => ["", [item.name, item.presentation, item.directions].filter(Boolean).join("\n")]),
+      ...content.products.flatMap(item => ["", item.name, ...item.fields.map(({ label, value }) => `${label}: ${value}`)]),
     ] : [`Paciente: ${patient.full_name}`]),
     ...(instructions ? ["", ...(record ? [instructionsTitle] : []), `Consulta: ${instructions.consultation}`, "", instructions.text] : []),
     "",
@@ -73,10 +71,7 @@ export async function buildSupplementationPdf(
     layout.topic(supplementTitle);
     layout.card("Datos de la indicación", details, { tone: "blue", columns: 2 });
     for (const item of products) {
-      layout.card(item.name, [
-        { value: item.presentation },
-        { value: item.directions },
-      ].filter(field => field.value), { tone: "mint", flow: true, spaceAfter: 3 });
+      layout.card(item.name, item.fields, { tone: "mint", flow: true, spaceAfter: 3 });
     }
   }
   if (instructions) {

@@ -63,12 +63,18 @@ export function splitSupplementTargets(daily: SupplementNutrition, items: Supple
   }
   return { daily, supplements, food, excess };
 }
-export function supplementQuantityLabel(item: SupplementItem) {
+function dailySupplementQuantity(item: SupplementItem) {
   const amount = item.quantity.toLocaleString('es-MX',{maximumFractionDigits:3});
   if (item.unit === 'g') return `${amount} g al día`;
   if (item.unit === 'scoop') return `${amount} medida${item.quantity === 1 ? '' : 's'} del producto al día${item.product.serving_grams ? ` (${roundNutrition(supplementServings(item)*item.product.serving_grams)} g)` : ''}`;
   if (item.product.serving_unit) return `${amount} ${item.product.serving_unit}${item.quantity === 1 ? '' : 's'} al día`;
-  return `${amount} ${item.quantity === 1 ? 'porción' : 'porciones'} al día · Porción de referencia: ${item.product.serving_label}`;
+  return `${amount} ${item.quantity === 1 ? 'porción' : 'porciones'} al día`;
+}
+
+export function supplementQuantityLabel(item: SupplementItem) {
+  const daily = dailySupplementQuantity(item);
+  return item.unit === 'serving' && !item.product.serving_unit
+    ? `${daily} · Porción de referencia: ${item.product.serving_label}` : daily;
 }
 
 export function formatSupplementDirections(item: SupplementItem, directions: SupplementDirections) {
@@ -80,10 +86,58 @@ export function formatSupplementDirections(item: SupplementItem, directions: Sup
   ].filter(Boolean).join('\n');
 }
 
+const asSentence = (text: string) => /[.!?…]$/.test(text) ? text : `${text}.`;
+
+// Only join phrases that read as part of a sentence. Keep custom instructions in their own words.
+function inlineDirection(text: string, connector: RegExp) {
+  const clause = text.replace(/(?<!\b[ap]\.\s*m)\.$/i, '');
+  if (!connector.test(clause) || /[.!?;\r\n]/.test(clause.replace(/\b[ap]\.\s*m\./gi, ''))) return '';
+  return clause[0].toLocaleLowerCase('es-MX') + clause.slice(1);
+}
+
+export function supplementDocumentDirections(item: SupplementItem) {
+  const daily = dailySupplementQuantity(item);
+  const dose = item.quantity === 1 && item.unit !== 'g'
+    ? daily.replace(/^1 /, item.unit === 'serving' && item.product.serving_unit === 'sobre' ? 'un ' : 'una ')
+    : daily;
+  const timingConnector = /^(?:a|al|antes|cada|con|despu[eé]s|en|entre|por|repartid[oa])\b/i;
+  const servingNote = item.unit === 'serving' && !item.product.serving_unit
+    ? asSentence(`Una porción equivale a ${item.product.serving_label}`) : '';
+  if (!item.directions) {
+    const saved = item.instructions.trim();
+    const text = ` ${saved.toLocaleLowerCase('es-MX')}`;
+    if (text.includes(` ${daily.toLocaleLowerCase('es-MX')}`) || text.includes(` ${dose.toLocaleLowerCase('es-MX')}`)) return saved;
+    const timing = inlineDirection(saved, timingConnector);
+    return [asSentence(`Toma ${dose}${timing ? ` ${timing}` : ''}`), timing ? '' : saved, servingNote].filter(Boolean).join(' ');
+  }
+  const { schedule, duration, notes } = item.directions;
+  const timing = inlineDirection(schedule.trim(), timingConnector);
+  const period = duration.trim();
+  const end = inlineDirection(
+    /^\d+\s+(?:d[ií]as?|semanas?|mes(?:es)?|años?)\b/i.test(period) ? `durante ${period}` : period,
+    /^(?:durante|hasta|por)\b/i,
+  );
+  const intake = asSentence([`Toma ${dose}`, timing, end].filter(Boolean).join(' '));
+  return [intake, timing ? '' : asSentence(schedule.trim()), end ? '' : asSentence(period), servingNote, notes.trim()].filter(Boolean).join(' ');
+}
+
 export type PatientSupplement = {name:string;brand:string;presentation:string;quantity:string;instructions:string};
-export function patientSupplements(value: unknown): PatientSupplement[] {
+export function patientSupplements(
+  value: unknown,
+  instructionsFor = (item: SupplementItem) => item.directions ? formatSupplementDirections(item, item.directions) : item.instructions,
+): PatientSupplement[] {
   if (value === undefined) return [];
   if (!isSupplementList(value)) throw new Error('invalid_plan');
   return value.map(item=>({name:item.product.name,brand:item.product.brand,presentation:item.product.presentation,quantity:supplementQuantityLabel(item),
-    instructions:item.directions ? formatSupplementDirections(item, item.directions) : item.instructions}));
+    instructions:instructionsFor(item)}));
+}
+
+export function supplementDocumentFields(item: PatientSupplement) {
+  const presentation = item.presentation.trim();
+  const brand = item.brand.trim();
+  return [
+    ...(presentation ? [{ label: 'Presentación del producto', value: [presentation, brand].filter(Boolean).join(' · ') }]
+      : brand ? [{ label: 'Marca', value: brand }] : []),
+    ...(item.instructions ? [{ label: 'Cómo tomarlo', value: item.instructions }] : []),
+  ];
 }

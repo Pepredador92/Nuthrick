@@ -27,7 +27,23 @@ it('includes green supplementation in both documents, using the immutable patien
  const source=raw('Arroz',1);
  const model=buildPlanDocument({...source,snapshot:{...source.snapshot,prescription:{...source.snapshot.prescription,macro_distribution:{supplements:[supplementItem]}}}},{});
  expect(planDocumentBlocks(model)[0]).toEqual({kind:'supplement-heading',text:'TU SUPLEMENTACIÓN'});
- expect(planDocumentBlocks(model).map(b=>b.text)).toContain('Con tu desayuno.');
+ expect(planDocumentBlocks(model).map(b=>b.text)).toContain('Cómo tomarlo: Toma una porción al día con tu desayuno. Una porción equivale a 1 medida (30 g).');
  expect(renderPlanText(model)).toContain('Proteína de ejemplo');
  expect(new TextDecoder().decode(renderPlanPdf(model))).toContain('Tu suplementaci');
+});
+
+it('puts the presentation before a single continuous dosing instruction in the published plan',()=>{
+ const source=raw('Arroz',1);
+ const item={...supplementItem,product:{...supplementItem.product,name:'Biotina de ejemplo',presentation:'Frasco de 60 cápsulas',serving_unit:'cápsula' as const},
+  directions:{schedule:'Con el desayuno.',duration:'Durante dos meses',notes:'Después, revisaremos la pauta en consulta.'}};
+ const model=buildPlanDocument({...source,snapshot:{...source.snapshot,prescription:{...source.snapshot.prescription,macro_distribution:{supplements:[item]}}}},{});
+ const text=renderPlanText(model);
+ expect(text).toContain('Biotina de ejemplo\nPresentación del producto: Frasco de 60 cápsulas · Marca de prueba\nCómo tomarlo: Toma una cápsula al día con el desayuno durante dos meses. Después, revisaremos la pauta en consulta.');
+ expect(text).not.toMatch(/Porción diaria|Cuándo tomarlo|Duración o revisión/);
+ for(const design of ['current','formal'] as const){
+  const pdf=new TextDecoder('windows-1252').decode(renderPlanPdf(model,null,design));
+  expect(pdf).toContain('Toma una cápsula al día con el desayuno durante dos meses.');
+  expect(pdf.indexOf('Frasco de 60 cápsulas')).toBeLessThan(pdf.indexOf('Toma una cápsula'));
+  expect(pdf).not.toContain('Porción diaria');
+ }
 });

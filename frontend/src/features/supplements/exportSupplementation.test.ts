@@ -18,8 +18,9 @@ it("exports the approved quantity and directions with the letterhead in both des
     expect(output).toContain("Consultorio de prueba");
     expect(output).toContain("Paciente de prueba");
     expect(output).toContain("Consulta inicial");
-    expect(output).toContain("Con el desayuno");
-    expect(output).toContain("Durante 14");
+    expect(output).toContain("con el desayuno durante 14");
+    expect(output.indexOf("Vainilla")).toBeLessThan(output.indexOf("Toma una"));
+    expect(output).not.toContain("Porción diaria");
     expect(output).not.toContain("Etiqueta clínica privada");
   }
 });
@@ -39,10 +40,11 @@ it("exports only the saved supplementation in TXT with both legacy and structure
   expect(output).toContain("Paciente: María de prueba");
   expect(output).toContain("Fecha de indicación:");
   expect(output).not.toContain("Consulta vinculada:");
-  expect(output).toContain("Suplemento anterior\nMarca de prueba · Vainilla");
-  expect(output).toContain("Con tu desayuno.");
-  expect(output).toContain("1 cápsula al día.\nCuándo tomarlo: Con la comida\nDuración o revisión: Durante 7 días\nIndicaciones acordadas.");
-  expect(output.match(/1 cápsula al día/g)).toHaveLength(1);
+  expect(output).toContain("Suplemento anterior\nPresentación del producto: Vainilla · Marca de prueba");
+  expect(output).toContain("Toma una porción al día con tu desayuno. Una porción equivale a 1 medida (30 g).");
+  expect(output).toContain("Cápsula de prueba\nPresentación del producto: Vainilla · Marca de prueba\nCómo tomarlo: Toma una cápsula al día con la comida durante 7 días. Indicaciones acordadas.");
+  expect(output.match(/una cápsula al día/g)).toHaveLength(1);
+  expect(output).not.toMatch(/Porción diaria|Cuándo tomarlo|Duración o revisión/);
   expect(output).not.toContain("Etiqueta clínica privada");
   expect(output).not.toContain("private-reference");
 });

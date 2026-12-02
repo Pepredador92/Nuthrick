@@ -1,5 +1,6 @@
 import {sharedObjectiveLabels,sharedStrategyLabels,clinicalRouteLabels,type ClinicalGuidance} from '../_shared/clinical-guidance.ts';
 import {groupGroceries} from '../_shared/grocery-categories.ts';
+import {patientSupplements,supplementDocumentDirections,supplementDocumentFields} from '../_shared/supplements.ts';
 import {projectPortalPlan,type PortalPlan} from './portal-plan.ts';
 import {type ProfessionalDocumentInfo} from './document-letterhead.ts';
 import {jsPDF} from 'jspdf';
@@ -30,6 +31,7 @@ export function buildPlanDocument(raw:unknown,profile:unknown,context:PlanDocume
  if(!plan||!Number.isInteger(plan.versionNumber)||!Number.isFinite(Date.parse(plan.publishedAt)))throw new Error('invalid_plan');
  const optional=(v:unknown)=>v==null?null:safeText(v,1000);
  const prescription=obj(snapshot.prescription),distribution=prescription.macro_distribution as Record<string,unknown>|null;
+ if(plan.supplements?.length)plan.supplements=patientSupplements(distribution?.supplements,supplementDocumentDirections);
  const macros=distribution?.macros as Record<string,{grams?:unknown}>|undefined;
  const nutrient=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0?value:undefined;
  const patient=obj(snapshot.patient),consultation=snapshot.consultation?obj(snapshot.consultation):{};
@@ -50,13 +52,10 @@ export type PlanDocumentBlock={kind:'day'|'meal'|'title'|'text'|'label'|'supplem
 export function planDocumentBlocks(model:PublishedNutritionPlanDocumentModel):PlanDocumentBlock[] {
  const blocks:PlanDocumentBlock[]=[];
  if(model.plan.supplements?.length){
-  blocks.push({kind:'supplement-heading',text:'TU SUPLEMENTACIÓN'},{kind:'supplement-text',text:'Cantidades diarias indicadas por tu nutriólogo.'});
+  blocks.push({kind:'supplement-heading',text:'TU SUPLEMENTACIÓN'});
   for(const item of model.plan.supplements){
    blocks.push({kind:'supplement-title',text:item.name});
-   const brand=[item.brand,item.presentation].filter(Boolean).join(' · ');
-   if(brand)blocks.push({kind:'supplement-text',text:brand});
-   blocks.push({kind:'supplement-text',text:item.quantity});
-   if(item.instructions)blocks.push({kind:'supplement-text',text:item.instructions});
+   for(const field of supplementDocumentFields(item))blocks.push({kind:'supplement-text',text:`${field.label}: ${field.value}`});
   }
  }
  for(const day of model.plan.days){
@@ -181,13 +180,9 @@ export function renderPlanPdf(model:PublishedNutritionPlanDocumentModel,logo:str
   }
  }
  if(model.plan.supplements?.length){
-  layout.topic('Tu suplementación','Cantidades e indicaciones registradas por tu nutriólogo.');
+  layout.topic('Tu suplementación');
   for(const item of model.plan.supplements){
-   const fields:DocumentField[]=[{label:'Porción diaria',value:item.quantity}];
-   const brand=[item.brand,item.presentation].filter(Boolean).join(' · ');
-   if(brand)fields.push({label:'Producto',value:brand});
-   if(item.instructions)fields.push({label:'Cómo tomarlo',value:item.instructions});
-   layout.card(item.name,fields,{tone:'mint',eyebrow:'SUPLEMENTO',flow:true,justify:true});
+   layout.card(item.name,supplementDocumentFields(item),{tone:'mint',flow:true});
   }
  }
  if(model.plan.shoppingList){
