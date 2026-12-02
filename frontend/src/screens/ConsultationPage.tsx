@@ -1,4 +1,4 @@
-import {ConsultationDrafts,ConsultationDraftPosition,type ConsultationDraftController} from '@/src/components/consultations/ConsultationDrafts';
+import {ConsultationDrafts,ConsultationDraftPosition,type ConsultationDraftController,type ConsultationDraftStatus} from '@/src/components/consultations/ConsultationDrafts';
 import {ClinicalStepNotice,type ClinicalCompletion} from '@/src/components/consultations/ClinicalStepNotice';
 import {ClinicalFollowUp} from '@/src/components/consultations/ClinicalFollowUp';
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -80,7 +80,7 @@ import {
   discardConsultationDraft,
   resetConsultationClinicalPlan,
 } from "@/src/services/consultations";
-import { ANSWER_SAVE_DELAY, boundedAnswerRequest, createAnswerAutosave, type AnswerState } from '@/src/features/consultations/answerAutosave';
+import { ANSWER_SAVE_DELAY, boundedAnswerRequest, changedAnswers, createAnswerAutosave, type AnswerState } from '@/src/features/consultations/answerAutosave';
 
 import type { LoadedTemplate } from "@/src/services/consultations";
 import type {
@@ -178,6 +178,7 @@ function ConsultationEditor() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveConflict, setSaveConflict] = useState(false);
+  const [draftSaveStatus, setDraftSaveStatus] = useState<ConsultationDraftStatus>({ saving: false, error: "", conflict: false, differences: [] });
   const [backupWarning, setBackupWarning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -344,12 +345,14 @@ function ConsultationEditor() {
           (workspace?.revision !== startedSnapshot.revision || saved.clinicalPlanResetVersion > (workspace?.base?.version ?? -1));
         setRestoreServerPosition(resetSinceBackup || !workspace?.module || !Number.isInteger(workspace.clinicalStage));
         const editableKeys=new Set(startedSnapshot.structure.sections.flatMap(section=>section.questions.map(q=>q.question_key)));
-        const restoredValues=Object.fromEntries(Object.entries(workspace?.values ?? {}).filter(([key])=>editableKeys.has(key) && (!resetSinceBackup || !isClinicalPlanAnswer(key))));
+        const cachedBase = workspace?.revision === startedSnapshot.revision ? workspace.base : undefined;
+        const localValues = cachedBase ? changedAnswers(cachedBase.answers, workspace?.values ?? {}) : workspace?.values ?? {};
+        const restoredValues=Object.fromEntries(Object.entries(localValues).filter(([key])=>editableKeys.has(key) && (!resetSinceBackup || !isClinicalPlanAnswer(key))));
         const nextValues = workspace
           ? { ...serverValues, ...restoredValues }
           : serverValues;
         saveTarget.current={id:consultationForLoad.id,revision:startedSnapshot.revision};
-        autosave.reset(saved,nextValues,workspace?.revision===startedSnapshot.revision?workspace.base:undefined,!!workspace && (workspace.requiresReview || !workspace.base || workspace.revision!==startedSnapshot.revision));
+        autosave.reset(saved,nextValues,cachedBase,!!workspace && (workspace.requiresReview || !cachedBase));
         const changedPersonal =
           startedSnapshot.template_id === loadedTemplate.template.id &&
           startedSnapshot.template_version < loadedTemplate.template.version;
@@ -471,9 +474,7 @@ function ConsultationEditor() {
 
   const saveAll = useCallback(async ():Promise<boolean> => {
     try {
-      if (draftController.current && !await draftController.current.flush()) {
-        setError('No pudimos guardar el avance completo. Reintenta antes de salir.');return false;
-      }
+      if (draftController.current && !await draftController.current.flush()) return false;
       if (!await save()) return false;
       if(consultation&&clinicalDate!==dateInZone(new Date(consultation.consultation_date),patient?.timezone)) {
         const updated=await updateConsultationDate(consultation.id,clinicalDate,patient?.timezone);
@@ -979,7 +980,86 @@ function ConsultationEditor() {
     return { ...step, status, statusLabel: status === 'approved' ? index === 4 ? 'Aprobadas' : 'Aprobado' : status === 'complete' ? index === 0 ? 'Revisado' : index>=4?'Completado':'Listo para revisar' : status === 'progress' ? 'En curso' : undefined };
   });
 
-  const exitDialog = blocker.state === "blocked" && <ConsultationExitDialog busy={busy || loading} canDiscard={!consultation || canDiscardDraft(consultation)} pending={pendingModules.filter(item=>item.key!=="clinical").map(item => item.label)} error={exitError} onSave={() => void exitConsultation(false)} onDiscard={() => void exitConsultation(true)} onContinue={continueConsultation} onReview={() => {
+  const resolveAnswerConflict = (keepLocal: boolean) => {
+    autosave.resolveConflict(keepLocal);
+    setReviewed(false);
+    setCloseError("");
+    setExitError("");
+    void save();
+  };
+  const conflictReview = saveConflict && saveError ? (
+    <section aria-label="Respuestas de la consulta" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+      <p role="alert">{saveError}</p>
+      <details className="mt-3">
+        <summary>Comparar los cambios antes de elegir</summary>
+        <dl className="mt-3 space-y-3">
+          {autosave.differences().map(({ key, local, remote }) => {
+            const question = snapshot?.structure.sections.flatMap(section => section.questions)
+              .find(item => item.question_key === key);
+            return <div key={key}>
+              <dt className="font-semibold">{question?.label ?? "Respuesta de la consulta"}</dt>
+              <dd>Tu borrador: {question ? formatAnswer(question, local) : String(local ?? "")}</dd>
+              <dd>En el servidor: {question ? formatAnswer(question, remote) : String(remote ?? "")}</dd>
+            </div>;
+          })}
+        </dl>
+      </details>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" disabled={saving || busy} className="nuth-button-secondary"
+          onClick={() => resolveAnswerConflict(true)}>Conservar mis cambios y sincronizar</button>
+        <button type="button" disabled={saving || busy} className="nuth-button-secondary"
+          onClick={() => resolveAnswerConflict(false)}>Usar la versión guardada en el servidor</button>
+      </div>
+      <p className="mt-2">Conservar tus cambios combina tus ediciones con las demás respuestas guardadas. Usar la versión del servidor reemplaza las respuestas de tu borrador local.</p>
+    </section>
+  ) : null;
+  const trySaveDraft = (keepLocal?: boolean) => {
+    const controller = draftController.current;
+    if (!controller) return;
+    if (keepLocal !== undefined) {
+      controller.resolveConflict(keepLocal);
+      setReviewed(false);
+    }
+    setCloseError("");
+    setExitError("");
+    void controller.flush();
+  };
+  const draftReview = draftSaveStatus.error ? (
+    <section aria-label="Guardado del avance" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+      <p role="alert">{draftSaveStatus.conflict
+        ? "Hay diferencias en el avance de la consulta. Revisa qué versión quieres conservar."
+        : draftSaveStatus.error}</p>
+      {draftSaveStatus.conflict ? <>
+        <details className="mt-3">
+          <summary>Comparar el avance antes de elegir</summary>
+          <dl className="mt-3 space-y-3">
+            {draftSaveStatus.differences.map(({ key, local, remote }) => (
+              <div key={key} className="space-y-1">
+                <dt className="break-words font-semibold">{key === "pes" ? "Diagnóstico PES" : key === "followup-note" ? "Nota de seguimiento" : key}</dt>
+                <dd>Tu borrador <div className="whitespace-pre-wrap break-words">{typeof local === "string" ? local : JSON.stringify(local, null, 2) ?? "Sin registrar"}</div></dd>
+                <dd>En el servidor <div className="whitespace-pre-wrap break-words">{typeof remote === "string" ? remote : JSON.stringify(remote, null, 2) ?? "Sin registrar"}</div></dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className="nuth-button-secondary" disabled={busy || draftSaveStatus.saving}
+            onClick={() => trySaveDraft(true)}>Conservar mi avance y guardar</button>
+          <button type="button" className="nuth-button-secondary" disabled={busy || draftSaveStatus.saving}
+            onClick={() => trySaveDraft(false)}>Usar el avance del servidor</button>
+        </div>
+        <p className="mt-2">Usar el avance del servidor reemplaza el borrador local de este avance.</p>
+      </> : <button type="button" className="nuth-button-secondary mt-3" disabled={busy || draftSaveStatus.saving}
+        onClick={() => trySaveDraft()}>Reintentar guardado del avance</button>}
+    </section>
+  ) : null;
+  const saveReview = conflictReview || draftReview ? (
+    <div id="consultation-save-review" tabIndex={-1} className="my-4 scroll-mt-24 space-y-3">
+      {conflictReview}
+      {draftReview}
+    </div>
+  ) : null;
+  const exitDialog = blocker.state === "blocked" && <ConsultationExitDialog busy={busy || loading || draftSaveStatus.saving} canDiscard={!consultation || canDiscardDraft(consultation)} pending={pendingModules.filter(item=>item.key!=="clinical").map(item => item.label)} error={saveReview ? "" : exitError} conflictReview={saveReview} onSave={() => void exitConsultation(false)} onDiscard={() => void exitConsultation(true)} onContinue={continueConsultation} onReview={() => {
     const pendingModule = pendingModules[0];
     continueConsultation();
     if (pendingModule) {
@@ -1189,7 +1269,7 @@ function ConsultationEditor() {
         snapshot.template_version < latest.template.version);
   const dirty = JSON.stringify(values) !== savedEncoded;
   return (
-    <>{exitDialog}<ConsultationDrafts key={`${consultation.id}:${snapshot.revision}:${clinicalResetVersion}`} consultationId={consultation.id} revision={snapshot.revision} controllerRef={draftController} onSave={saveAll}><div className="consultation-workspace">
+    <>{exitDialog}<ConsultationDrafts key={`${consultation.id}:${snapshot.revision}:${clinicalResetVersion}`} consultationId={consultation.id} revision={snapshot.revision} controllerRef={draftController} onSave={saveAll} onStatusChange={setDraftSaveStatus}><div className="consultation-workspace">
       <ConsultationDraftPosition value={{module,active,clinicalStage}} restoreSaved={restoreServerPosition} onRestore={position=>{if(consultationSteps.some(step=>step.key===position.module)){setModule(position.module as ConsultationModule);setActive(Math.max(0,position.active));setClinicalStage(Math.max(0,Math.min(clinicalStages.length-1,position.clinicalStage)));setRecallOpened(position.module==="recall");setClinicalOpened(position.module==="clinical");setMeasurementsOpened(position.module==="measurements");setLaboratoriesOpened(position.module==="laboratories");}}}/>
       <header className="rounded-[24px] bg-[#173d36] p-5 text-white sm:p-7">
         <Link
@@ -1272,10 +1352,11 @@ function ConsultationEditor() {
           templateVersion={snapshot.template_version}
           values={values}
           busy={busy}
-          saving={saving}
+          saving={saving || draftSaveStatus.saving}
           reviewed={reviewed}
           blockedBy={closeBlockers}
-          error={saveError || error || closeError}
+          error={saveReview ? "" : saveError || error || closeError}
+          conflictReview={exitDialog ? null : saveReview}
           onChange={setAnswer}
           onSave={saveFromClose}
           onReview={setReviewed}
@@ -1294,7 +1375,14 @@ function ConsultationEditor() {
       </nav>
       <PesContextNavigation ref={pesContextNavigation} atPes={module === 'clinical' && clinicalStage === 1} before={saveAll} beforeReturn={saveForClinical} onOpen={openPesTarget} onReturn={() => { setClinicalOpened(true); setModule('clinical'); setClinicalStage(1); setPesFocus(null); requestAnimationFrame(() => document.getElementById('consultation-clinical-heading')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); }} />
       {backupWarning && <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">El respaldo local no está disponible en este navegador. Conserva esta pestaña abierta hasta confirmar el guardado.</p>}
-      {saveError && <section aria-label="Estado del guardado" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-950"><p role="alert">{saveError}</p>{saveConflict && <details className="mt-3"><summary>Comparar los cambios antes de elegir</summary><dl className="mt-3 space-y-3">{autosave.differences().map(item => {const question=snapshot.structure.sections.flatMap(section=>section.questions).find(q=>q.question_key===item.key);return <div key={item.key}><dt className="font-semibold">{question?.label ?? 'Respuesta de la consulta'}</dt><dd>Tu borrador: {question ? formatAnswer(question,item.local) : String(item.local ?? '')}</dd><dd>En el servidor: {question ? formatAnswer(question,item.remote) : String(item.remote ?? '')}</dd></div>;})}</dl></details>}{saveConflict ? <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={saving || busy} className="nuth-button-secondary" onClick={() => {autosave.resolveConflict(true);void save();}}>Conservar mis cambios y sincronizar</button><button type="button" disabled={saving || busy} className="nuth-button-secondary" onClick={() => {autosave.resolveConflict(false);void save();}}>Usar la versión guardada en el servidor</button><p>La primera opción conserva tus campos modificados y toma del servidor los demás. La segunda reemplaza el borrador local por lo que está guardado.</p></div> : <button type="button" disabled={saving || busy} className="nuth-button-secondary mt-3" onClick={() => void save()}>Reintentar guardado</button>}</section>}
+      {!closeOpen && !exitDialog && saveReview}
+      {saveError && !saveConflict && (
+        <section aria-label="Estado del guardado" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+          <p role="alert">{saveError}</p>
+          <button type="button" disabled={saving || busy} className="nuth-button-secondary mt-3"
+            onClick={() => void save()}>Reintentar guardado</button>
+        </section>
+      )}
       {notice && <p role="status" className="mt-4 rounded-xl bg-[#eaf3ec] px-4 py-3 text-sm text-[#315e4f]">{notice}</p>}
       {error && <p role="alert" className="mt-4 rounded-xl bg-[#fbe9e5] px-4 py-3 text-sm text-[#963f32]">{error}</p>}
       {recallOpened && <section data-consultation-module="recall" tabIndex={-1} className="consultation-guided-workspace mt-6" hidden={module !== 'recall'} aria-label="Paso de recordatorio de 24 horas">
@@ -1520,7 +1608,9 @@ function ConsultationEditor() {
       <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-[#dfe5e1] bg-white/95 px-3 py-3 backdrop-blur lg:left-[250px]">
         <div className="interview-footer-inner">
           <button type="button" className="nuth-button-secondary !px-3 !text-xs sm:!text-sm" disabled={busy || (module === 'interview' && active === 0) || (module === 'recall' && recallNavigation?.busy)} onClick={() => void previousStep()}><ChevronLeft size={15} />Anterior</button>
-          <div className="interview-next-step"><strong>{nextStepLabel()}</strong><span role="status">{saveError ? 'Pendiente de sincronizar' : saving ? 'Guardando… puedes continuar' : module === 'recall' && recallNavigation?.busy ? 'Procesando el recordatorio…' : measurementsPending && module === 'measurements' ? 'Guarda las mediciones para continuar' : laboratoriesPending && module === 'laboratories' ? 'Guarda los estudios para continuar' : module === 'recall' && recallNavigation?.open && recallNavigation.stage === 0 && recallNavigation.nextDisabled ? 'Calcula el consumo con IA o agrega un alimento manualmente para continuar' : recallPending && module === 'recall' ? 'Confirma el recordatorio antes del cierre' : dirty ? 'Cambios sin guardar' : 'Cambios guardados'}</span></div>
+          <div className="interview-next-step"><strong>{nextStepLabel()}</strong>{saveReview && !closeOpen && !exitDialog
+            ? <button type="button" className="text-sm underline underline-offset-2" onClick={() => document.getElementById("consultation-save-review")?.focus()}>Revisar el guardado</button>
+            : <span role="status">{saveError ? 'Pendiente de sincronizar' : saving ? 'Guardando… puedes continuar' : module === 'recall' && recallNavigation?.busy ? 'Procesando el recordatorio…' : measurementsPending && module === 'measurements' ? 'Guarda las mediciones para continuar' : laboratoriesPending && module === 'laboratories' ? 'Guarda los estudios para continuar' : module === 'recall' && recallNavigation?.open && recallNavigation.stage === 0 && recallNavigation.nextDisabled ? 'Calcula el consumo con IA o agrega un alimento manualmente para continuar' : recallPending && module === 'recall' ? 'Confirma el recordatorio antes del cierre' : dirty ? 'Cambios sin guardar' : 'Cambios guardados'}</span>}</div>
           <button type="button" className="nuth-button !px-3 !text-xs sm:!text-sm" disabled={busy || (module === 'measurements' && measurementsPending) || (module === 'laboratories' && laboratoriesPending) || (module === 'recall' && recallNavigation?.open && recallNavigation.nextDisabled)} onClick={() => void nextStep()}>{module === 'evolution' ? 'Revisar cierre de consulta' : module === 'recall' && recallNavigation?.open && recallNavigation.stage === 2 ? recallNavigation.saving ? 'Guardando…' : 'Confirmar recordatorio' : 'Siguiente'}<ChevronRight size={15} /></button>
         </div>
       </footer>

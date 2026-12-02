@@ -15,7 +15,7 @@ const deferred = <T>() => {
   });
   return { promise, resolve, reject };
 };
-function subject(isClinicalPlanField?: (key: string) => boolean) {
+function subject(isClinicalPlanField?: (key: string) => boolean, requiresConflictReview?: (key: string) => boolean) {
   const saved: AnswerState = {
     version: 0,
     answers: { note: "Inicial", other: "Remoto" },
@@ -24,7 +24,7 @@ function subject(isClinicalPlanField?: (key: string) => boolean) {
     write = vi.fn(),
     onState = vi.fn(),
     onMerge = vi.fn();
-  const saver = createAnswerAutosave({ read, write, onState, onMerge, isClinicalPlanField });
+  const saver = createAnswerAutosave({ read, write, onState, onMerge, isClinicalPlanField, requiresConflictReview });
   saver.reset(saved, saved.answers);
   return { saver, read, write, onState, onMerge, saved };
 }
@@ -202,6 +202,21 @@ describe("bounded answer synchronization", () => {
       version: 1,
       changes: { note: "Local" },
     });
+  });
+  it("reconciles different navigation positions without blocking a concurrent clinical draft edit", async () => {
+    const x = subject(undefined, key => key !== "navigation");
+    const baseline = { version: 1, answers: { navigation: "interview", note: "Original" } };
+    x.saver.reset(baseline, { navigation: "measurements", note: "Edición clínica local" });
+    x.write.mockResolvedValueOnce({
+      version: 2, answers: { navigation: "laboratories", note: "Original" }, conflict: true,
+    }).mockResolvedValueOnce({
+      version: 3, answers: { navigation: "measurements", note: "Edición clínica local" },
+    });
+    expect(await x.saver.flush()).toBe(true);
+    expect(x.write.mock.calls[1][0]).toMatchObject({
+      version: 2, changes: { navigation: "measurements", note: "Edición clínica local" },
+    });
+    expect(x.onState.mock.calls.some(([state]) => state.conflict)).toBe(false);
   });
   it("preserves the conflict base when a local draft is restored", async () => {
     const x = subject(),

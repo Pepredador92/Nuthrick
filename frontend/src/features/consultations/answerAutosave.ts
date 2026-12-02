@@ -10,6 +10,7 @@ export type AnswerWrite = {
   changes: AnswerValues;
   requestId: string;
 };
+export type AnswerSaveStatus = { saving: boolean; error: string; conflict: boolean };
 export const ANSWER_SAVE_TIMEOUT = 20000;
 export const ANSWER_SAVE_DELAY = 2000;
 
@@ -92,11 +93,10 @@ export async function boundedAnswerRequest<T>(
 type AutosaveOptions = {
   read: (signal: AbortSignal) => Promise<AnswerState>;
   write: (request: AnswerWrite, signal: AbortSignal) => Promise<AnswerState>;
-  onState: (
-    state: { saving: boolean; error: string; conflict: boolean },
-  ) => void;
+  onState: (state: AnswerSaveStatus) => void;
   onMerge: (values: AnswerValues, saved: AnswerState) => void;
   isClinicalPlanField?: (key: string) => boolean;
+  requiresConflictReview?: (key: string) => boolean;
 };
 export function createAnswerAutosave(options: AutosaveOptions = {
   read: async () => {
@@ -126,6 +126,7 @@ export function createAnswerAutosave(options: AutosaveOptions = {
       desired = { ...base.answers, ...local };
     }
     const conflicting = Object.keys(local).some((key) =>
+      (options.requiresConflictReview?.(key) ?? true) &&
       canonical(fresh.answers[key]) !== canonical(base.answers[key]) &&
       canonical(fresh.answers[key]) !== canonical(local[key]) &&
       (!attempted || !Object.hasOwn(attempted, key) ||
@@ -135,7 +136,7 @@ export function createAnswerAutosave(options: AutosaveOptions = {
       conflictState = fresh;
       throw new AnswerSaveError(
         "conflict",
-        "La consulta cambió en otra pestaña. Revisa qué versión conservar antes de sincronizar; tus cambios locales siguen aquí.",
+        "Hay respuestas distintas entre esta pestaña y la versión guardada. Compáralas y elige qué conservar. Tu borrador sigue aquí.",
       );
     }
     merge(fresh, base.answers);
@@ -151,7 +152,7 @@ export function createAnswerAutosave(options: AutosaveOptions = {
       if (conflictState) {
         throw new AnswerSaveError(
           "conflict",
-          "Hay cambios de otra pestaña pendientes de revisar.",
+          "Hay diferencias con la versión guardada pendientes de revisar.",
         );
       }
       // At most a current write and one newest snapshot, regardless of typing.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ClipboardList, Salad, X } from "lucide-react";
 import { consultationCloseFields, emptyValue, matchesCondition, type Answers } from "@/src/features/consultations/questionnaire";
 import type { ConsultationSnapshotStructure } from "@/src/types/domain";
@@ -16,6 +16,7 @@ type ConsultationCloseDialogProps = {
   reviewed: boolean;
   blockedBy: string[];
   error: string;
+  conflictReview?: ReactNode;
   onChange: (key: string, value: unknown) => void;
   onSave: () => Promise<boolean>;
   onReview: (value: boolean) => void;
@@ -24,7 +25,7 @@ type ConsultationCloseDialogProps = {
 };
 
 export function ConsultationCloseDialog({
-  sections, templateName, templateVersion, values, busy, saving, reviewed, blockedBy, error,
+  sections, templateName, templateVersion, values, busy, saving, reviewed, blockedBy, error, conflictReview,
   onChange, onSave, onReview, onCancel, onConfirm,
 }: ConsultationCloseDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -38,7 +39,7 @@ export function ConsultationCloseDialog({
   const issues = groups.flatMap(section => section.fields.flatMap(field => field.issues));
   const hasMissing = issues.some(issue => issue.kind === "missing");
   const hasInvalid = issues.some(issue => issue.kind === "invalid");
-  const canClose = reviewed && !busy && !saving && !blockedBy.length && !hasInvalid;
+  const canClose = reviewed && !busy && !saving && !conflictReview && !blockedBy.length && !hasInvalid;
 
   useEffect(() => {
     const element = dialog.current;
@@ -73,6 +74,7 @@ export function ConsultationCloseDialog({
           </button>
         </header>
         <div className="overflow-y-auto overscroll-contain px-5 py-4 sm:px-7">
+          {conflictReview}
           <section aria-labelledby="close-consultation-questions" className="mb-4 space-y-3">
             <div>
               <h3 id="close-consultation-questions" className="text-sm font-semibold">Preguntas obligatorias</h3>
@@ -122,7 +124,7 @@ export function ConsultationCloseDialog({
               </fieldset>
             )}
             {editing.size > 0 && (
-              <button type="button" className="nuth-button-secondary" disabled={busy || saving} onClick={() => void savePending()}>
+              <button type="button" className="nuth-button-secondary" disabled={busy || saving || !!conflictReview} onClick={() => void savePending()}>
                 Guardar respuestas
               </button>
             )}

@@ -1,9 +1,16 @@
 import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useRef,useState,type Dispatch,type MutableRefObject,type ReactNode,type SetStateAction} from 'react';
 import {supabase} from '@/src/lib/supabase';
-import {boundedAnswerRequest,changedAnswers,createAnswerAutosave,type AnswerState,type AnswerWrite} from '@/src/features/consultations/answerAutosave';
+import {boundedAnswerRequest,changedAnswers,createAnswerAutosave,type AnswerSaveStatus,type AnswerState,type AnswerWrite} from '@/src/features/consultations/answerAutosave';
 import { clearClinicalPlanSession, isClinicalPlanDraft } from '@/src/features/consultations/clinicalPlanReset';
 
-export type ConsultationDraftController = {flush:()=>Promise<boolean>;stop:()=>Promise<void>;resume:()=>void;refresh:()=>Promise<Record<string,unknown>>;savedVersion:()=>number};
+export type ConsultationDraftController = {
+  flush:()=>Promise<boolean>; stop:()=>Promise<void>; resume:()=>void;
+  refresh:()=>Promise<Record<string,unknown>>; savedVersion:()=>number;
+  resolveConflict:(keepLocal:boolean)=>void;
+};
+export type ConsultationDraftStatus = AnswerSaveStatus & {
+  differences: ReturnType<ReturnType<typeof createAnswerAutosave>['differences']>;
+};
 type DraftContext = {values:Record<string,unknown>;set:(key:string,value:unknown)=>void;flush:()=>Promise<boolean>;refresh:()=>Promise<Record<string,unknown>>;save:()=>Promise<boolean>};
 const Context=createContext<DraftContext|null>(null);
 const backupKey=(id:string,revision:number)=>`consultation-working:${id}:${revision}`;
@@ -16,15 +23,18 @@ async function sync(id:string,revision:number,write?:AnswerWrite,signal?:AbortSi
 
 /** Unapproved work has its own versioned server checkpoint. Saving it neither
  * approves clinical decisions nor publishes drafts to the patient. */
-export function ConsultationDrafts({consultationId,revision,controllerRef,onSave,children}:{consultationId:string;revision:number;controllerRef:MutableRefObject<ConsultationDraftController|null>;onSave:()=>Promise<boolean>;children:ReactNode}) {
+export function ConsultationDrafts({consultationId,revision,controllerRef,onSave,onStatusChange,children}:{
+  consultationId:string;revision:number;controllerRef:MutableRefObject<ConsultationDraftController|null>;
+  onSave:()=>Promise<boolean>; onStatusChange?:(status:ConsultationDraftStatus)=>void; children:ReactNode;
+}) {
   const [writer]=useState(()=>createAnswerAutosave());
   const [values,setValues]=useState<Record<string,unknown>>({});
-  const current=useRef(values),mounted=useRef(true),discarded=useRef(false);
+  const current=useRef(values),mounted=useRef(true),discarded=useRef(false),hydrated=useRef(false);
   const [ready,setReady]=useState(false),[loadError,setLoadError]=useState('');
   const [state,setState]=useState({saving:false,error:'',conflict:false});
   const key=backupKey(consultationId,revision);
   const backup=useCallback(()=>{
-    if(discarded.current)return;
+    if(discarded.current||!hydrated.current)return;
     try{sessionStorage.setItem(key,JSON.stringify({values:current.current,base:writer.saved()}));}catch{/* The server checkpoint remains the durable copy. */}
   },[key,writer]);
   const flush=useCallback(()=>writer.flush(),[writer]);
@@ -35,7 +45,9 @@ export function ConsultationDrafts({consultationId,revision,controllerRef,onSave
   useEffect(()=>{
     mounted.current=true;
     writer.configure({read:signal=>sync(consultationId,revision,undefined,signal),write:(request,signal)=>sync(consultationId,revision,request,signal),
-      isClinicalPlanField:isClinicalPlanDraft,onState:next=>{if(mounted.current)setState(next);},onMerge:(next)=>{current.current=next;if(mounted.current)setValues(next);backup();}});
+      isClinicalPlanField:isClinicalPlanDraft, requiresConflictReview:key=>key!=='navigation',
+      onState:next=>{if(mounted.current){setState(next);onStatusChange?.({...next,differences:next.conflict?writer.differences():[]});}},
+      onMerge:(next)=>{current.current=next;if(mounted.current)setValues(next);backup();}});
     let alive=true;
     void boundedAnswerRequest(signal=>sync(consultationId,revision,undefined,signal)).then(saved=>{
       if(!alive)return;
@@ -45,15 +57,16 @@ export function ConsultationDrafts({consultationId,revision,controllerRef,onSave
         && saved.clinicalPlanResetVersion != null;
       if (resetSinceBackup) clearClinicalPlanSession(consultationId, revision);
       const changes = cached?.values && cached.base ? changedAnswers(cached.base.answers, cached.values) : {};
-      const local = resetSinceBackup ? Object.fromEntries(Object.entries(changes).filter(([key]) => !isClinicalPlanDraft(key))) : changes;
+      const local = Object.fromEntries(Object.entries(changes).filter(([key]) =>
+        !key.startsWith('proposal:') && (!resetSinceBackup || !isClinicalPlanDraft(key))));
       const next = { ...saved.answers, ...local };
-      writer.reset(saved,next,cached?.base);current.current=next;setValues(next);setReady(true);
+      writer.reset(saved,next,cached?.base);current.current=next;hydrated.current=true;setValues(next);setReady(true);
     }).catch(()=>{if(alive)setLoadError('No pudimos recuperar el avance guardado. Actualiza la página para volver a intentarlo.');});
-    controllerRef.current={flush,refresh,savedVersion:()=>writer.saved().version,stop:async()=>{discarded.current=true;await writer.stop();try{sessionStorage.removeItem(key);}catch{/* Local storage may be unavailable. */}},resume:()=>{discarded.current=false;writer.resume();backup();}};
-    const persist=()=>{backup();if(document.visibilityState==='hidden')void writer.flush();};
+    controllerRef.current={flush,refresh,resolveConflict:writer.resolveConflict,savedVersion:()=>writer.saved().version,stop:async()=>{discarded.current=true;await writer.stop();try{sessionStorage.removeItem(key);}catch{/* Local storage may be unavailable. */}},resume:()=>{discarded.current=false;writer.resume();backup();}};
+    const persist=()=>{backup();if(hydrated.current&&document.visibilityState==='hidden')void writer.flush();};
     document.addEventListener('visibilitychange',persist);window.addEventListener('pagehide',persist);
     return()=>{alive=false;mounted.current=false;backup();void writer.stop();controllerRef.current=null;document.removeEventListener('visibilitychange',persist);window.removeEventListener('pagehide',persist);};
-  },[consultationId,revision,writer,key,backup,controllerRef,flush,refresh]);
+  },[consultationId,revision,writer,key,backup,controllerRef,flush,refresh,onStatusChange]);
   useEffect(()=>{if(!ready||state.error)return;const timer=setTimeout(()=>void writer.flush(),800);return()=>clearTimeout(timer);},[values,ready,state.error,writer]);
   const set=useCallback((name:string,value:unknown)=>{
     const normalized=value===undefined?null:value;
@@ -70,7 +83,6 @@ export function ConsultationDrafts({consultationId,revision,controllerRef,onSave
   },[writer,backup]);
   if(!ready)return <section className="nuth-card p-5" role="status">{loadError||'Recuperando el avance de la consulta…'}</section>;
   return <Context value={{values,set,flush,refresh,save:onSave}}>
-    {state.error&&<section role="alert" className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-950"><p>{state.error}</p>{state.conflict?<div className="mt-3 flex gap-3"><button type="button" onClick={()=>{writer.resolveConflict(true);void flush();}}>Conservar mi avance y guardar</button><button type="button" onClick={()=>{writer.resolveConflict(false);void flush();}}>Usar el avance del servidor</button></div>:<button type="button" className="mt-2 underline" onClick={()=>void flush()}>Reintentar guardado del avance</button>}</section>}
     {children}
   </Context>;
 }

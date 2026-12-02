@@ -33,14 +33,18 @@ const mocks = vi.hoisted(() => ({
   interventions: vi.fn(),
   agenda: vi.fn(),
   progressSources: vi.fn(),
+  compareAnswerVersions: false,
+  compareDraftVersions: false,
   answerState: {version:0,answers:{} as Record<string,unknown>},
   draftState: {version:0,answers:{} as Record<string,unknown>},
 }));
 vi.mock("@/src/lib/supabase", () => ({supabase:{rpc:(name:string,args:Record<string,unknown>)=>{
+  let conflict = false;
   if(name==='sync_consultation_drafts' && args.p_changes) {
-    mocks.draftState={version:mocks.draftState.version+1,answers:{...mocks.draftState.answers,...args.p_changes as Record<string,unknown>}};
+    conflict = mocks.compareDraftVersions && args.p_version !== mocks.draftState.version;
+    if (!conflict) mocks.draftState={version:mocks.draftState.version+1,answers:{...mocks.draftState.answers,...args.p_changes as Record<string,unknown>}};
   }
-  const request=Promise.resolve({data: name==='sync_consultation_drafts'?structuredClone(mocks.draftState):null,error:null});
+  const request=Promise.resolve({data: name==='sync_consultation_drafts'?{...structuredClone(mocks.draftState),conflict}:null,error:null});
   return Object.assign(request,{abortSignal:()=>request});
 }}}));
 vi.mock("@/src/services/clinicalCopilot", async (original) => ({
@@ -194,8 +198,11 @@ vi.mock("@/src/services/consultations", () => ({
   updateConsultationDate: mocks.updateDate,
   listAnswers: async () => [],
   saveAnswers: mocks.save,
-  syncConsultationAnswers: async (_id:string, revision:number, request?:{changes:Record<string,unknown>}) => {
+  syncConsultationAnswers: async (_id:string, revision:number, request?:{version:number;changes:Record<string,unknown>}) => {
     if(request) {
+      if (mocks.compareAnswerVersions && request.version !== mocks.answerState.version) {
+        return { ...structuredClone(mocks.answerState), conflict: true };
+      }
       await mocks.save(fixtures.c,{...fixtures.snapshot,revision},request.changes);
       mocks.answerState={version:mocks.answerState.version+1,answers:{...mocks.answerState.answers,...request.changes}};
     }
@@ -276,6 +283,8 @@ beforeEach(() => {
   window.sessionStorage.clear();
   mocks.save.mockResolvedValue(undefined);
   mocks.answerState={version:0,answers:{}};
+  mocks.compareAnswerVersions=false;
+  mocks.compareDraftVersions=false;
   mocks.draftState={version:0,answers:{}};
   mocks.agenda.mockResolvedValue({ appointments: [] });
   mocks.progressSources.mockResolvedValue([]);
@@ -592,6 +601,19 @@ describe("consultation save and review workflow", () => {
     expect(screen.getByLabelText(/detalle breve de prueba/i)).toHaveValue('Texto recuperado');
     await waitFor(()=>expect(screen.queryByRole('button',{name:'Conservar mis cambios y sincronizar'})).not.toBeInTheDocument());
   });
+  it("restores edits from a known local base without treating unchanged cached answers as pending changes", async () => {
+    mocks.compareAnswerVersions = true;
+    mocks.answerState = { version: 2, answers: { note: "Texto actualizado en el servidor", review: "Revisado" } };
+    sessionStorage.setItem("nuthrick:consultation-workspace:draft", JSON.stringify({
+      revision: 1, active: 0, module: "interview", clinicalStage: 0, scrollY: 0,
+      values: { note: "Texto antiguo", review: "Revisado" },
+      base: { version: 1, answers: { note: "Texto antiguo" } },
+    }));
+    mount();
+    expect(await screen.findByLabelText(/detalle breve de prueba/i)).toHaveValue("Texto actualizado en el servidor");
+    expect(screen.queryByText("Comparar los cambios antes de elegir")).not.toBeInTheDocument();
+  });
+
   it('offers independent recall and clinical decisions in a follow-up while keeping them out of the interview', async () => {
     mocks.getSnapshot.mockResolvedValue({ ...fixtures.snapshot, structure: { ...fixtures.snapshot.structure, consultation_type: 'follow_up' } });
     mocks.listConsultations.mockResolvedValue([{ ...fixtures.c, consultation_type: 'follow_up' }]);
@@ -1270,6 +1292,57 @@ describe("closing a consultation before the diet workshop", () => {
     expect(mocks.discard).not.toHaveBeenCalled();
   });
 
+  it("lets the user compare and synchronize a conflicting answer from inside the closing dialog", async () => {
+    mocks.compareAnswerVersions = true;
+    mocks.answerState = { version: 1, answers: { review: "Revisado", note: "Respuesta inicial" } };
+    mount();
+    fireEvent.change(await screen.findByLabelText(/detalle breve de prueba/i), { target: { value: "Respuesta en esta pestaña" } });
+    mocks.answerState = { version: 2, answers: { review: "Revisado", note: "Respuesta guardada por otra sesión" } };
+    const dialog = within(await requestWorkshop());
+    const close = dialog.getByRole("button", { name: "Cerrar y ver historial" });
+    fireEvent.click(dialog.getByRole("checkbox"));
+    fireEvent.click(close);
+
+    fireEvent.click(await dialog.findByText("Comparar los cambios antes de elegir"));
+    expect(dialog.getByText("Tu borrador: Respuesta en esta pestaña")).toBeVisible();
+    expect(dialog.getByText("En el servidor: Respuesta guardada por otra sesión")).toBeVisible();
+    expect(close).toBeDisabled();
+    expect(mocks.finish).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Conservar mis cambios y sincronizar" }));
+    await waitFor(() => expect(mocks.answerState.answers.note).toBe("Respuesta en esta pestaña"));
+    expect(dialog.getByRole("checkbox")).not.toBeChecked();
+    fireEvent.click(dialog.getByRole("checkbox"));
+    await waitFor(() => expect(close).toBeEnabled());
+    fireEvent.click(close);
+    await screen.findByRole("heading", { name: "Ficha guardada" });
+  });
+
+  it("keeps the closing dialog usable when the clinical working draft conflicts", async () => {
+    mocks.compareDraftVersions = true;
+    mocks.answerState.answers = { review: "Revisado" };
+    mocks.draftState = { version: 2, answers: { "followup-note": "Avance en el servidor" } };
+    sessionStorage.setItem("consultation-working:draft:1", JSON.stringify({
+      base: { version: 1, answers: { "followup-note": "Avance inicial" } },
+      values: { "followup-note": "Avance local" },
+    }));
+    mount();
+    const dialog = within(await requestWorkshop());
+    const close = dialog.getByRole("button", { name: "Cerrar y ver historial" });
+    fireEvent.click(dialog.getByRole("checkbox"));
+    fireEvent.click(close);
+    fireEvent.click(await dialog.findByText("Comparar el avance antes de elegir"));
+    expect(dialog.getByText("Avance local")).toBeVisible();
+    expect(dialog.getByText("Avance en el servidor")).toBeVisible();
+    expect(close).toBeDisabled();
+    expect(mocks.finish).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Conservar mi avance y guardar" }));
+    await waitFor(() => expect(mocks.draftState.answers["followup-note"]).toBe("Avance local"));
+    fireEvent.click(dialog.getByRole("checkbox"));
+    await waitFor(() => expect(close).toBeEnabled());
+    fireEvent.click(close);
+    await screen.findByRole("heading", { name: "Ficha guardada" });
+  });
+
   it.each(["save", "finish"] as const)("preserves the consultation and the workshop destination when %s fails, then allows retrying", async failure => {
     mocks.answerState.answers = { review: "Revisado" };
     const { router } = mount();
@@ -1348,6 +1421,26 @@ async function requestExit() {
 }
 
 describe("consultation exit decisions", () => {
+  it("lets the user keep the server answer and leave with the draft intact from the exit dialog", async () => {
+    mocks.compareAnswerVersions = true;
+    mocks.answerState = { version: 1, answers: { note: "Respuesta inicial" } };
+    mount();
+    fireEvent.change(await screen.findByLabelText(/detalle breve de prueba/i), { target: { value: "Borrador local" } });
+    mocks.answerState = { version: 2, answers: { note: "Respuesta guardada" } };
+    const dialog = within(await requestExit());
+    const save = dialog.getByRole("button", { name: "Guardar borrador y salir" });
+    fireEvent.click(save);
+
+    const useServer = await dialog.findByRole("button", { name: "Usar la versión guardada en el servidor" });
+    expect(save).toBeDisabled();
+    fireEvent.click(useServer);
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(screen.getByLabelText(/detalle breve de prueba/i)).toHaveValue("Respuesta guardada");
+    fireEvent.click(save);
+    await screen.findByRole("heading", { name: "Mensajes del paciente" });
+    expect(mocks.discard).not.toHaveBeenCalled();
+  });
+
   it("asks even with no edits and allows continuing the consultation", async () => {
     mount();
     await screen.findByRole("heading", { name: "Apertura de prueba" });
