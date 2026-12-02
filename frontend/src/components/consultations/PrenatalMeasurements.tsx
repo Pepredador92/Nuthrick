@@ -7,7 +7,7 @@ import { calculateAge, formatPatientDate } from "@/src/features/patients/patient
 import {
   activityOptions, clinicalNumber, daysBetween, driReferenceUrl, evaluatePrenatalMeasurements,
   extractPrenatalInterview, gainVelocity, gestationalAge, gestationalWeekLabel, maxReferenceGestation, prenatalCommonWorkspaceCodes,
-  prenatalCoreWorkspaceCodes, prenatalOptionalWorkspaceCodes, weightSourceOptions,
+  prenatalCoreWorkspaceCodes, prenatalOptionalWorkspaceCodes, prenatalRateStartWeek, weightSourceOptions,
   type PhysicalActivity, type PregnancyType, type PrenatalArmPoint, type PrenatalOptionalField, type PrenatalWeeklyWeight,
   type PrenatalWeightPoint, type WeightSource,
 } from "@/src/features/consultations/prenatalMeasurements";
@@ -306,9 +306,9 @@ export function PrenatalMeasurements({
       ? "La estimación de este espacio corresponde a pacientes adultas con embarazo único."
       : `Falta ${[age === null && "edad", height === null && "talla", preWeight === null && "peso pregestacional", weight === null && "peso actual", gestation === null && "edad gestacional", type === null && "tipo de embarazo", activity === null && "actividad habitual"].filter(Boolean).join(", ")}.`;
   const referenceNotice = referenceGuidance(interview.gestationPending, type, age, height);
-  const gainNotice = results.range ? null : referenceNotice ?? (gestation === null
+  const gainNotice = results.range ? (gestation !== null && gestation < prenatalRateStartWeek * 7 ? "Estimación del primer trimestre." : null) : referenceNotice ?? (gestation === null
     ? "Registra la edad gestacional para mostrar el intervalo orientativo de esta consulta."
-    : "La comparación por semana se muestra desde la semana 13 hasta la semana 42 con 6 días.");
+    : "El intervalo orientativo está disponible hasta la semana 42 con 6 días.");
   const missingGain = preWeight === null && weight === null ? "Registra el peso pregestacional y el peso actual para calcular la ganancia."
     : preWeight === null ? "Registra el peso pregestacional para calcular la ganancia."
       : "Registra el peso actual para calcular la ganancia.";

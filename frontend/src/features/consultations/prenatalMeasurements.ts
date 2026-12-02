@@ -23,8 +23,9 @@ export type PhysicalActivity = "inactive" | "low_active" | "active" | "very_acti
 export type PregnancyType = "single" | "multiple";
 export type WeightSource = "documented" | "reported" | "estimated" | "unspecified";
 export type ClinicalRange = readonly [number, number];
-export const prenatalReferenceStartWeek = 13;
+export const prenatalRateStartWeek = 13;
 export const maxReferenceGestation = 42 * 7 + 6;
+const firstTrimesterGain: ClinicalRange = [0.5, 2];
 
 export const activityOptions: Record<PhysicalActivity, string> = {
   inactive: "Inactiva",
@@ -54,7 +55,7 @@ const energyCoefficients = {
   very_active: [-779.72, 18.45, 8.73],
 } satisfies Record<PhysicalActivity, number[]>;
 
-export const iomReferenceUrl = "https://nap.nationalacademies.org/resource/12584/Resource-Page---Weight-Gain-During-Pregnancy.pdf";
+export const iomReferenceUrl = "https://www.nationalacademies.org/read/12584/chapter/10";
 export const driReferenceUrl = "https://www.nationalacademies.org/read/26818/chapter/7#1003";
 
 export function clinicalNumber(value: unknown, min: number, max: number) {
@@ -99,11 +100,17 @@ export function extractPrenatalInterview(answers: Readonly<Record<string, unknow
   };
 }
 
-/** Linear approximation of IOM 2009 trimester gain and rates. */
+/** IOM 2009 Table S-1 and the illustrative two-stage curves in figures 8-2 to 8-5. */
 export function expectedGain(days: number, rate: ClinicalRange): ClinicalRange | null {
-  if (days < prenatalReferenceStartWeek * 7 || days > maxReferenceGestation) return null;
-  const elapsed = days / 7 - prenatalReferenceStartWeek;
-  return [0.5 + elapsed * rate[0], 2 + elapsed * rate[1]];
+  if (!Number.isFinite(days) || days < 0 || days > maxReferenceGestation) return null;
+  const week = days / 7;
+  if (week < prenatalRateStartWeek) {
+    // Interpolate the trimester total from the pre-pregnancy baseline for display.
+    const fraction = week / prenatalRateStartWeek;
+    return [firstTrimesterGain[0] * fraction, firstTrimesterGain[1] * fraction];
+  }
+  const elapsed = week - prenatalRateStartWeek;
+  return [firstTrimesterGain[0] + elapsed * rate[0], firstTrimesterGain[1] + elapsed * rate[1]];
 }
 
 export function evaluatePrenatalMeasurements(input: {
@@ -126,7 +133,7 @@ export function evaluatePrenatalMeasurements(input: {
     const [intercept, heightCoefficient, weightCoefficient] = energyCoefficients[activity];
     energy = intercept - 2.04 * age + heightCoefficient * height + weightCoefficient * weight + 9.16 * (days / 7) + reference.energy;
   }
-  const position: "below" | "above" | "inside" | null = gain === null || !range ? null
+  const position: "below" | "above" | "inside" | null = gain === null || !range || days === null || days < prenatalRateStartWeek * 7 ? null
     : gain < range[0] - 1e-9 ? "below" : gain > range[1] + 1e-9 ? "above" : "inside";
   return { bmi, category, gain, reference, range, energy, position };
 }

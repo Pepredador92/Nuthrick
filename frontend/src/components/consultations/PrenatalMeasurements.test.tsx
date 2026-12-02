@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Consultation, Patient } from "@/src/types/domain";
 import type { PrenatalContext, PrenatalRecord } from "@/src/services/prenatalMeasurements";
-import { evaluatePrenatalMeasurements, extractPrenatalInterview, gestationalAge } from "@/src/features/consultations/prenatalMeasurements";
+import { evaluatePrenatalMeasurements, expectedGain, extractPrenatalInterview, gestationalAge, maxReferenceGestation } from "@/src/features/consultations/prenatalMeasurements";
 import { PrenatalMeasurements } from "./PrenatalMeasurements";
 
 const api = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
@@ -27,6 +27,8 @@ const renderWorkspace = (answers: Record<string, unknown> = {}) => render(<Prena
   beforeSave={async () => true} onPendingChange={vi.fn()} openInterview={vi.fn()} />);
 const write = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const chart = (name: string) => within(screen.getByRole("heading", { name }).closest("section")!);
+const bandStart = (withinChart: HTMLElement) => Number(withinChart.querySelector(".prenatal-band")?.getAttribute("d")?.split(" ")[1]);
+const pointX = (marker: HTMLElement) => Number(marker.querySelector(".prenatal-point")?.getAttribute("cx"));
 
 describe("prenatal measurement evaluation", () => {
   const example = { age: 28, height: 160, preWeight: 60, weight: 62, days: 98, type: "single", activity: "low_active" } as const;
@@ -51,6 +53,26 @@ describe("prenatal measurement evaluation", () => {
       .toMatchObject({ source: "estimated", preWeight: 60 });
     expect(extractPrenatalInterview({ prenatal_weight_kg: 60, prenatal_weight_source: "Por confirmar", prenatal_type: "Por confirmar" }))
       .toMatchObject({ source: null, preWeight: null, typePending: true });
+  });
+
+  it.each([
+    [44, "Bajo peso", [12.5, 18], [0.44, 0.58]],
+    [60, "Normopeso", [11.5, 16], [0.35, 0.5]],
+    [72, "Sobrepeso", [7, 11.5], [0.23, 0.33]],
+    [82, "Obesidad", [5, 9], [0.17, 0.27]],
+  ] as const)("uses the pregestational BMI and the applicable weekly rates for %s kg", (preWeight, label, total, rate) => {
+    const input = { ...example, preWeight, weight: preWeight + 4 };
+    for (const week of [4, 9]) {
+      const early = evaluatePrenatalMeasurements({ ...input, days: week * 7 });
+      expect(early).toMatchObject({ gain: 4, position: null, reference: { label, total, rate } });
+      expect(early.range?.[0]).toBeCloseTo(0.5 * week / 13);
+      expect(early.range?.[1]).toBeCloseTo(2 * week / 13);
+    }
+    expect(expectedGain(91, rate)).toEqual([0.5, 2]);
+    const later = evaluatePrenatalMeasurements({ ...input, days: 112 });
+    expect(later.range?.[0]).toBeCloseTo(0.5 + 3 * rate[0]);
+    expect(later.range?.[1]).toBeCloseTo(2 + 3 * rate[1]);
+    expect(expectedGain(maxReferenceGestation + 1, rate)).toBeNull();
   });
 });
 
@@ -114,10 +136,15 @@ describe("private prenatal workspace", () => {
       "+4.0 kg", "+5.7 kg", "+5.0 kg",
     ]);
     expect(container.querySelector(".prenatal-reference-tick")).toHaveTextContent("13");
+    const historySection = screen.getByRole("region", { name: "Seguimiento de ganancia gestacional" });
+    const firstMarker = history.getByRole("button", { name: /^Semana 4/ });
+    expect(historySection.querySelector(".prenatal-band")).toHaveAttribute("data-estimated", "true");
+    expect(bandStart(historySection)).toBe(pointX(firstMarker));
     expect(Array.from(container.querySelectorAll(".prenatal-week-tick")).map(tick => tick.textContent)).toEqual(expect.arrayContaining(["4", "5", "13"]));
     expect(history.queryByText("40", { exact: true })).not.toBeInTheDocument();
     fireEvent.click(history.getByRole("button", { name: "Ver hasta la semana 40" }));
     expect(history.getByText("40", { exact: true })).toBeInTheDocument();
+    expect(bandStart(historySection)).toBe(pointX(firstMarker));
     fireEvent.keyDown(history.getByRole("button", { name: /^Semana 13/ }), { key: "Enter" });
     expect(history.getByRole("status")).toHaveTextContent("Peso 64.00 kg");
   });
@@ -131,6 +158,9 @@ describe("private prenatal workspace", () => {
       ] });
     renderWorkspace();
     await screen.findByRole("heading", { name: "Seguimiento de ganancia gestacional" });
+    const weightHistory = screen.getByRole("region", { name: "Seguimiento de ganancia gestacional" });
+    expect(bandStart(weightHistory)).toBe(pointX(within(weightHistory).getByRole("button", { name: /^Semana 16/ })));
+    expect(weightHistory.querySelector(".prenatal-band")).not.toHaveAttribute("data-estimated");
     expect(screen.queryByRole("heading", { name: "Circunferencia del brazo relajado" })).not.toBeInTheDocument();
     expect(chart("Seguimiento de ganancia gestacional").getByRole("button", { name: /^Semana 18.*\+4\.5 kg/ })).toBeInTheDocument();
     expect(chart("Seguimiento de ganancia gestacional").getByRole("button", { name: /^Semana 20.*\+5\.0 kg/ })).toBeInTheDocument();
@@ -175,14 +205,15 @@ describe("private prenatal workspace", () => {
     expect(history.queryByText("Intervalo orientativo")).not.toBeInTheDocument();
   });
 
-  it("explains the covered weeks on the current gain card before the weekly reference starts", async () => {
+  it("shows the first-trimester estimate in the gain card and chart", async () => {
     renderWorkspace({ prenatal_type: "Único", prenatal_weeks: 12 });
     await screen.findByRole("heading", { name: "Mediciones prenatales" });
     write("Peso actual (kg)", "62");
     write("Peso pregestacional (kg)", "60");
-    expect(chart("Ganancia de peso acumulada").getByText(
-      "La comparación por semana se muestra desde la semana 13 hasta la semana 42 con 6 días.",
-    )).toBeVisible();
+    const gain = chart("Ganancia de peso acumulada");
+    expect(gain.getByText("0.46 a 1.85 kg")).toBeVisible();
+    expect(gain.getByText("Estimación del primer trimestre.")).toBeVisible();
+    expect(gain.queryByText("Por encima del intervalo orientativo")).not.toBeInTheDocument();
     expect(chart("Seguimiento de ganancia gestacional").getByText("Evolución de la paciente")).toBeVisible();
   });
 
@@ -221,12 +252,15 @@ describe("private prenatal workspace", () => {
     write("Peso del registro (kg)", "61,4");
     click("Agregar al registro");
     expect(within(panel).getByRole("alert")).toHaveTextContent("ya haya transcurrido");
-    write("Semana del registro", "12");
+    write("Semana del registro", "9");
     click("Agregar al registro");
     expect(chart("Seguimiento de ganancia gestacional").getByText("61.40 kg")).toBeInTheDocument();
     expect(screen.getByText("333 g/semana")).toBeVisible();
+    const history = screen.getByRole("region", { name: "Seguimiento de ganancia gestacional" });
+    expect(bandStart(history)).toBe(pointX(within(history).getByRole("button", { name: /^Semana 9/ })));
 
-    click("Editar peso de Semana 12 · días sin registrar");
+    click("Editar peso de Semana 9 · días sin registrar");
+    write("Semana del registro", "12");
     write("Días del registro (opcional)", "2");
     write("Peso del registro (kg)", "61.5");
     click("Aplicar cambios");

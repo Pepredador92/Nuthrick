@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import {
-  gestationalWeekLabel, iomReferenceUrl, prenatalReferenceStartWeek,
+  gestationalWeekLabel, iomReferenceUrl, maxReferenceGestation, prenatalRateStartWeek,
   type ClinicalRange, type PrenatalArmPoint, type PrenatalWeightPoint,
 } from "@/src/features/consultations/prenatalMeasurements";
 import { formatPatientDate } from "@/src/features/patients/patientUtils";
@@ -33,7 +33,7 @@ export function PrenatalGainChart({ gain, range, position, weekLabel, category, 
       <h3>Ganancia de peso acumulada</h3>
       {ends && <p className="prenatal-muted">{ends}</p>}
       <p className="prenatal-gain-value" data-position={position}>{signedKg(gain)}</p>
-      {range && position && <>
+      {range && <>
         <div className="prenatal-gauge" aria-hidden="true">
           <div className="prenatal-gauge-track">
             <div className="prenatal-gauge-range" style={{ left: `${percent(range[0])}%`, width: `${percent(range[1]) - percent(range[0])}%` }} />
@@ -42,7 +42,7 @@ export function PrenatalGainChart({ gain, range, position, weekLabel, category, 
           <div className="prenatal-gauge-axis"><span>{formatKg(min)}</span><span>{formatKg(max)} kg</span></div>
         </div>
         <p className="prenatal-reference"><strong>{formatKg(range[0], 2)} a {formatKg(range[1], 2)} kg</strong> · Intervalo orientativo</p>
-        <p className="prenatal-gain-status" data-position={position}>{gainLabels[position]}</p>
+        {position && <p className="prenatal-gain-status" data-position={position}>{gainLabels[position]}</p>}
       </>}
       {notice && <p className="prenatal-muted">{notice}</p>}
     </section>
@@ -60,13 +60,16 @@ export function PrenatalEvolutionChart({ points, baseline, rate, pointNotice, re
   const [throughTerm, setThroughTerm] = useState(false);
   const showData = points.length > 0;
   const observations = points.toSorted((a, b) => a.days - b.days);
+  const firstDay = observations[0]?.days;
   const latestDay = observations.at(-1)?.days;
+  const hasReference = rate !== null && firstDay !== undefined && firstDay < maxReferenceGestation;
+  const includesFirstTrimester = firstDay !== undefined && firstDay < prenatalRateStartWeek * 7;
 
   return (
     <section className="prenatal-card prenatal-history" aria-labelledby={id}>
       <div className="prenatal-chart-heading">
         <h3 id={id}>Seguimiento de ganancia gestacional</h3>
-        {rate && latestDay !== undefined && latestDay < 40 * 7 &&
+        {hasReference && latestDay !== undefined && latestDay < 40 * 7 &&
           <button type="button" className="nuth-button-secondary" onClick={() => setThroughTerm(open => !open)}>
             {throughTerm ? "Ver semanas registradas" : "Ver hasta la semana 40"}
           </button>}
@@ -74,10 +77,11 @@ export function PrenatalEvolutionChart({ points, baseline, rate, pointNotice, re
       <PrenatalTrendPlot labelledBy={id} axis="Ganancia (kg)" rate={rate} throughTerm={throughTerm} formatValue={signedKg}
         points={observations.map(point => ({ ...point, value: point.weight - baseline, detail: `Peso ${formatKg(point.weight, 2)} kg` }))} />
       <div className="prenatal-legend">
-        {rate && <span data-band><i />Intervalo orientativo desde la semana {prenatalReferenceStartWeek}</span>}
+        {hasReference && <span data-band><i />Intervalo orientativo</span>}
         {showData && <span><i />Evolución de la paciente</span>}
       </div>
-      {rate && <p className="prenatal-muted"><a href={iomReferenceUrl} target="_blank" rel="noreferrer">Referencia IOM 2009</a> · Aproximación lineal de la ganancia materna.</p>}
+      {hasReference && <p className="prenatal-muted"><a href={iomReferenceUrl} target="_blank" rel="noreferrer">Referencia IOM 2009</a>
+        {includesFirstTrimester ? " · El tramo punteado estima la ganancia del primer trimestre." : " · Intervalo calculado a partir del IMC pregestacional."}</p>}
       {pointNotice && <p className="prenatal-muted">{pointNotice}</p>}
       {referenceNotice && <p className="prenatal-muted">{referenceNotice}</p>}
       {showData && <details className="prenatal-chart-values">

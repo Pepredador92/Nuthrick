@@ -65,6 +65,7 @@ html[data-nuthrick-theme='night'] .prenatal-workspace {
 .prenatal-plot-selection { color: var(--prenatal-patient); font-weight: 650; }
 .prenatal-gridline { stroke: var(--prenatal-border); stroke-dasharray: 4 5; }
 .prenatal-band { fill: var(--prenatal-range-fill); stroke: var(--prenatal-range); stroke-width: 1.5; }
+.prenatal-band[data-estimated='true'] { fill-opacity: .65; stroke-dasharray: 4 4; }
 .prenatal-line { fill: none; stroke: var(--prenatal-patient); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .prenatal-point { fill: var(--prenatal-patient); stroke: var(--prenatal-surface); stroke-width: 2; }
 .prenatal-card .prenatal-axis-label { margin: 0; text-align: center; font-weight: 650; }

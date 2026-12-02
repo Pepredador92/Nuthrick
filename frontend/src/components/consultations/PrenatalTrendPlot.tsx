@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { expectedGain, gestationalWeekLabel, maxReferenceGestation, prenatalReferenceStartWeek,
+import { expectedGain, gestationalWeekLabel, maxReferenceGestation, prenatalRateStartWeek,
   type ClinicalRange, type PrenatalObservation } from "@/src/features/consultations/prenatalMeasurements";
 import { formatPatientDate } from "@/src/features/patients/patientUtils";
 
@@ -7,11 +7,11 @@ type TrendPoint = PrenatalObservation & { value: number; detail?: string };
 type PlottedPoint = TrendPoint & { x: number; y: number; label: string };
 type LabelBox = { id: string; x: number; y: number; width: number; text: string };
 const termWeek = 40;
+const rateStartDay = prenatalRateStartWeek * 7;
 
 function weekTicks(first: number, last: number, plotWidth: number, reference: boolean, measuredWeeks: number[]) {
   const spacing = (last - first) * 18 / plotWidth;
-  const ticks = reference && prenatalReferenceStartWeek >= first && prenatalReferenceStartWeek <= last
-    ? [prenatalReferenceStartWeek] : [];
+  const ticks = reference ? [prenatalRateStartWeek] : [];
   const add = (week: number) => {
     if (ticks.every(tick => Math.abs(tick - week) >= spacing)) ticks.push(week);
   };
@@ -21,6 +21,18 @@ function weekTicks(first: number, last: number, plotWidth: number, reference: bo
     add(week);
   }
   return ticks.sort((a, b) => a - b);
+}
+
+function referenceBand(firstDay: number | undefined, lastDay: number, rate: ClinicalRange | null) {
+  if (!rate || firstDay === undefined || lastDay <= firstDay) return [];
+  const boundaries = firstDay < rateStartDay && rateStartDay < lastDay
+    ? [firstDay, rateStartDay, lastDay] : [firstDay, lastDay];
+  return boundaries.slice(0, -1).flatMap((start, index) => {
+    const end = boundaries[index + 1];
+    const lowAndHighAtStart = expectedGain(start, rate);
+    const lowAndHighAtEnd = expectedGain(end, rate);
+    return lowAndHighAtStart && lowAndHighAtEnd ? [{ start, end, from: lowAndHighAtStart, to: lowAndHighAtEnd }] : [];
+  });
 }
 
 function chartLabels(points: PlottedPoint[], selected: string | null, left: number, right: number, bottom: number) {
@@ -64,13 +76,11 @@ export function PrenatalTrendPlot({ points, labelledBy, axis, formatValue, rate 
   const ordered = points.toSorted((a, b) => a.days - b.days);
   const first = ordered[0]?.days;
   const last = ordered.at(-1)?.days;
-  const minWeek = first === undefined ? prenatalReferenceStartWeek : Math.max(0, Math.floor(first / 7) - 1);
+  const minWeek = first === undefined ? prenatalRateStartWeek : Math.max(0, Math.floor(first / 7) - 1);
   const maxWeek = Math.max(minWeek + 3, Math.ceil((last ?? 0) / 7), throughTerm || first === undefined ? termWeek : 0);
-  const bandStartDays = Math.max(prenatalReferenceStartWeek, minWeek) * 7;
-  const bandEndDays = Math.min(maxWeek * 7, Math.max(termWeek * 7, Math.min(last ?? 0, maxReferenceGestation)));
-  const bandStart = rate && bandEndDays > bandStartDays ? expectedGain(bandStartDays, rate) : null;
-  const bandEnd = bandStart && rate ? expectedGain(bandEndDays, rate) : null;
-  const hasBand = Boolean(bandStart && bandEnd);
+  const bandEnd = Math.min(maxWeek * 7, maxReferenceGestation);
+  const band = referenceBand(first, bandEnd, rate);
+  const markRateStart = band.some(segment => segment.start <= rateStartDay && segment.end >= rateStartDay);
 
   const height = width < 430 ? 239 : 296;
   const left = 43;
@@ -78,8 +88,9 @@ export function PrenatalTrendPlot({ points, labelledBy, axis, formatValue, rate 
   const top = 43;
   const bottom = height - 32;
   const values = ordered.map(point => point.value);
-  const low = Math.min(...values, ...(bandStart ? [bandStart[0]] : []), ...(rate || !values.length ? [0] : []));
-  const high = Math.max(...values, ...(bandEnd ? [bandEnd[1]] : []), ...(rate || !values.length ? [1] : []));
+  const bandValues = band.flatMap(segment => [...segment.from, ...segment.to]);
+  const low = Math.min(...values, ...bandValues, ...(rate || !values.length ? [0] : []));
+  const high = Math.max(...values, ...bandValues, ...(rate || !values.length ? [1] : []));
   const step = Math.max(1, Math.ceil((high - low) / 4));
   const lower = Math.floor(low / step) * step;
   const upper = Math.max(lower + step, Math.ceil(high / step) * step);
@@ -101,8 +112,8 @@ export function PrenatalTrendPlot({ points, labelledBy, axis, formatValue, rate 
             <text x={left - 8} y={y(value)} textAnchor="end" dominantBaseline="central">{value}</text>
           </g>
         ))}
-        {bandStart && bandEnd && <path className="prenatal-band"
-          d={`M ${x(bandStartDays / 7)} ${y(bandStart[0])} L ${x(bandEndDays / 7)} ${y(bandEnd[0])} L ${x(bandEndDays / 7)} ${y(bandEnd[1])} L ${x(bandStartDays / 7)} ${y(bandStart[1])} Z`} />}
+        {band.map(({ start, end, from, to }) => <path key={start} className="prenatal-band" data-estimated={start < rateStartDay || undefined}
+          d={`M ${x(start / 7)} ${y(from[0])} L ${x(end / 7)} ${y(to[0])} L ${x(end / 7)} ${y(to[1])} L ${x(start / 7)} ${y(from[1])} Z`} />)}
         {chartPoints.length > 1 && <polyline className="prenatal-line" points={chartPoints.map(point => `${point.x},${point.y}`).join(" ")} />}
         {chartPoints.map(point => <g key={point.id} className="prenatal-plot-marker" tabIndex={0} role="button" aria-label={describe(point)}
           aria-pressed={selected === point.id} onClick={() => setSelected(point.id)} onKeyDown={event => {
@@ -114,8 +125,8 @@ export function PrenatalTrendPlot({ points, labelledBy, axis, formatValue, rate 
         </g>)}
         {labels.map(label => <text key={label.id} className="prenatal-point-label" x={label.x} y={label.y} textAnchor="middle"
           dominantBaseline="central" aria-hidden="true">{label.text}</text>)}
-        {weekTicks(minWeek, maxWeek, right - left, hasBand, ordered.map(point => Math.floor(point.days / 7))).map(week => (
-          <text key={week} x={x(week)} y={bottom + 19} className={hasBand && week === prenatalReferenceStartWeek
+        {weekTicks(minWeek, maxWeek, right - left, markRateStart, ordered.map(point => Math.floor(point.days / 7))).map(week => (
+          <text key={week} x={x(week)} y={bottom + 19} className={markRateStart && week === prenatalRateStartWeek
             ? "prenatal-week-tick prenatal-reference-tick" : "prenatal-week-tick"} textAnchor="middle">{week}</text>
         ))}
       </svg>
