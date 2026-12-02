@@ -48,11 +48,12 @@ update public.patients set full_name='Existing patient edited' where full_name='
 insert into public.consultations(patient_id) select id from public.patients where status='active' limit 1;
 reset role;
 select pg_temp.reject($q$select public.ai_diet_draft('e0000000-0000-4000-8000-000000000002','apply','{}')$q$,'42501');
-select pg_temp.reject($q$select private.require_portal_capability('e0000000-0000-4000-8000-000000000002','export_plan','tex')$q$,'42501');
+select pg_temp.reject($q$select private.require_portal_capability('e0000000-0000-4000-8000-000000000002','export_plan','tex')$q$,'invalid_action');
 select private.require_portal_capability('e0000000-0000-4000-8000-000000000002','export_plan','pdf');
+select private.require_portal_capability('e0000000-0000-4000-8000-000000000002','export_plan','txt');
 select set_config('request.jwt.claim.sub','e0000000-0000-4000-8000-000000000003',true);
 set local role authenticated;
-select public.require_entitlement('exports.tex');
+select public.require_entitlement('exports');
 select public.require_entitlement('exports.advanced');
 select public.require_entitlement('diet_library.full');
 select public.require_entitlement('ai.diet_draft');

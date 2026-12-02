@@ -40,8 +40,21 @@ describe("patient-only portal boundary", () => {
     expect(d.rpc).not.toHaveBeenCalled();
   });
 
+  it('exports the authorized version as plain text for either portal role', async () => {
+    const document = { filename: 'plan.txt', mime: 'text/plain;charset=utf-8', base64: 'SAFE' };
+    for (const actor of [{ op: 'portal_patient', session: secretToken() }, { op: 'portal_owner', patientId, versionId: owner }]) {
+      const d = { ...dependencies(), document: vi.fn(async () => document) };
+      d.rpc.mockImplementation(async data => data.p_action === 'view'
+        ? { revision: 1, shared: {} }
+        : { plan: { versionNumber: 2 }, professional: { fullName: 'Authorized professional' } });
+      await expect(portalRequest(req, { ...actor, action: 'export_plan', format: 'txt' }, d)).resolves.toEqual(document);
+      expect(d.document).toHaveBeenCalledWith({ versionNumber: 2 }, { fullName: 'Authorized professional' }, 'txt', 'current');
+      expect(d.rpc.mock.calls[0][0].p_data).toMatchObject({ format: 'txt' });
+    }
+  });
+
   it('rejects patient version injection and TEX before reading a plan',async()=>{
-    for(const data of [{format:'tex'},{format:'pdf',versionId:owner},{format:'pdf',planId:owner}]){
+    for(const data of [{format:'tex'},{format:'pdf',versionId:owner},{format:'txt',planId:owner}]){
       const d=dependencies();await expect(portalRequest(req,{op:'portal_patient',session:secretToken(),action:'export_plan',...data},d)).rejects.toThrow('invalid_action');expect(d.rpc).not.toHaveBeenCalled();
     }
   });

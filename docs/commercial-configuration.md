@@ -18,13 +18,13 @@ Extiende ADMIN-1; no crea otro sistema de planes ni otro ledger. Proyecto único
 | Biblioteca compartida | Selección inicial básica | Completa |
 | R24h y PES: entitlement | Sí | Sí |
 | Taller IA: entitlement | No | Sí |
-| LaTeX y exportación avanzada de evolución | No | Sí |
+| Exportación avanzada de evolución | No | Sí |
 | Créditos incluidos por mes, **provisionales** | **10** | **50** |
 | Compra futura de créditos: entitlement | Sí | Sí |
 
 Los precios mensual y anual se guardan por separado. No existe una fórmula obligatoria de descuento anual. Nombre, descripción, precios, visibilidad, capacidades, límites y créditos se editan en Admin → Planes. El catálogo público `/planes` tiene selector mensual/anual y se alimenta de la proyección `plan_catalog`; excluye planes internos/inactivos y datos de cuentas.
 
-`exports` conserva su significado de PDF/exportación básica. `patient_superlink` cubre Superlink y chat. Se agregan únicamente `exports.tex`, `exports.advanced` y `diet_library.full`; no se duplican capacidades equivalentes. Los componentes consultan capacidades, nunca nombres de planes para autorizar.
+`exports` habilita la exportación básica en PDF y TXT. `patient_superlink` cubre Superlink y chat. `exports.advanced` habilita la exportación avanzada y `diet_library.full` da acceso a la biblioteca completa. Los componentes consultan capacidades, nunca nombres de planes para autorizar.
 
 La biblioteca básica conserva todas las bases propias y habilita tres bases compartidas existentes, seleccionadas inicialmente por título. Es una selección de producto provisional, **no una nueva revisión clínica**. El resto queda en nivel `full`. Tanto RLS como los RPC de aplicación verifican el nivel. Los planes internos conservan las funciones que ya tenían.
 
@@ -71,7 +71,7 @@ Un downgrade de 60 activos a límite 30 devuelve `patient_usage.over_limit=true`
 
 Estados comerciales: `trial`, `active`, `grace`, `suspended`, `cancelled`; el resolver también representa no asignado, programado y vencido. Precedencia: suspensión/cancelación → grant vigente → acceso base; las excepciones vigentes prevalecen sobre capacidades del plan, salvo la cuota mensual cero de Founder.
 
-**Suspensión:** `allowed=true`, `read_only=true`. Permite entrar, navegar y leer los expedientes, pacientes, consultas, planes y espacios clínicos existentes de la propia cuenta. No elimina datos. Mantiene lectura del Superlink previamente existente, autenticación de su portal y exportación de planes permitida por el entitlement (PDF; TEX sólo si lo incluye). Bloquea altas, edición, borrado, archivo/reactivación, publicación, cambios de Taller/biblioteca, configuración/operaciones de Agenda, nuevos enlaces, envío de mensajes/notas y operaciones IA. El perfil público deja de operar durante la suspensión. La exportación avanzada desde la interfaz queda bloqueada. Desde el 30 de septiembre de 2026, la cancelación y el vencimiento de una suscripción pagada conservan lectura y exportación básica conforme al apartado Respaldo; no eliminan expedientes. Las cuentas sin un acceso previo válido no adquieren acceso por esta política.
+**Suspensión:** `allowed=true`, `read_only=true`. Permite entrar, navegar y leer los expedientes, pacientes, consultas, planes y espacios clínicos existentes de la propia cuenta. No elimina datos. Mantiene lectura del Superlink previamente existente, autenticación de su portal y exportación de planes permitida por el entitlement (PDF y TXT). Bloquea altas, edición, borrado, archivo/reactivación, publicación, cambios de Taller/biblioteca, configuración/operaciones de Agenda, nuevos enlaces, envío de mensajes/notas y operaciones IA. El perfil público deja de operar durante la suspensión. La exportación avanzada desde la interfaz queda bloqueada. Desde el 30 de septiembre de 2026, la cancelación y el vencimiento de una suscripción pagada conservan lectura y exportación básica conforme al apartado Respaldo; no eliminan expedientes. Las cuentas sin un acceso previo válido no adquieren acceso por esta política.
 
 RLS separa lectura de escritura manteniendo las políticas de pertenencia existentes. Triggers y guardas de funciones con privilegios cubren escrituras y rutas de servidor; una llamada directa al backend no evita los límites. `canReadFeature` conserva navegación de lectura; `canUseFeature` deniega operaciones si `read_only`. La interfaz muestra un aviso global de sólo lectura. Algunos editores clínicos existentes permanecen visibles, pero cualquier intento de guardar es rechazado por el servidor.
 
@@ -89,7 +89,7 @@ Se extienden tablas existentes: `plans`, `professional_access`, `access_grants`,
 4. Anual: 3,490 / 4,990 MXN, valores independientes.
 5. Beta, Full Access y acceso de transición internos.
 6. Esencial: clínica/manual/Agenda/Superlink/PDF/biblioteca básica/R24h/PES.
-7. Profesional: lo anterior + ilimitados, Taller IA, biblioteca completa, TEX y exportación avanzada.
+7. Profesional: lo anterior + ilimitados, Taller IA, biblioteca completa y exportación avanzada.
 8. `patients.limit`: 30 activos / ilimitado.
 9. En 30: bloqueo exclusivo de altas/reactivaciones adicionales.
 10. Downgrade: conserva expedientes, marca exceso, permite trabajo existente.

@@ -1,4 +1,4 @@
-import {buildPlanDocument,renderPlanPdf,renderPlanTex} from '../supabase/functions/agenda/plan-document.ts';
+import {buildPlanDocument,renderPlanPdf,renderPlanText} from '../supabase/functions/agenda/plan-document.ts';
 import {encode} from 'npm:fast-png@6.4.0';
 // Synthetic QA only. No clinical records or production credentials.
 const times=Array.from({length:6},(_,i)=>({id:`m${i}`,display_name:['Desayuno','Colación matutina','Comida','Colación vespertina','Cena','Colación nocturna'][i],display_order:i,time:`${8+i*2}:00`}));
@@ -8,12 +8,12 @@ const profile={licenseNumber:'CÉDULA DE PRUEBA',businessName:'Nuthrick · Nutri
 const model=buildPlanDocument(raw,profile);
 const dir=new URL('../tmp/pdfs/plan-exports/',import.meta.url);await Deno.mkdir(dir,{recursive:true});
 await Deno.writeFile(new URL('plan-seis-tiempos.pdf',dir),renderPlanPdf(model));
-await Deno.writeTextFile(new URL('plan-seis-tiempos.tex',dir),renderPlanTex(model));
+await Deno.writeTextFile(new URL('plan-seis-tiempos.txt',dir),renderPlanText(model));
 const logo='data:image/png;base64,'+btoa(String.fromCharCode(...encode({width:2,height:2,data:new Uint8Array([23,61,54,255,205,161,96,255,205,161,96,255,23,61,54,255]),channels:4})));
-await Deno.writeTextFile(new URL('plan-logo.tex',dir),renderPlanTex(model,logo));
+await Deno.writeFile(new URL('plan-logo.pdf',dir),renderPlanPdf(model,logo));
 model.plan.days=model.plan.days.slice(0,1);model.plan.days[0].meals=model.plan.days[0].meals.slice(0,3);
 await Deno.writeFile(new URL('plan-tres-tiempos.pdf',dir),renderPlanPdf(model));
 // Layout-only stress case: synthetic alternatives, not clinical suggestions.
 model.plan.days[0].meals[0].ingredients[0].alternatives=Array.from({length:20},(_,i)=>({name:`Alternativa ficticia ${i+1}: descripción larga de prueba para verificar saltos de línea y mantener cantidades legibles`,amount:i+1,unit:'g'}));
 await Deno.writeFile(new URL('plan-sustituciones.pdf',dir),renderPlanPdf(model,logo));
-console.log('Synthetic PDF and TEX fixtures ready.');
+console.log('Synthetic PDF and TXT fixtures ready.');

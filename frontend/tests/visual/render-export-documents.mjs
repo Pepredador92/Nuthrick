@@ -10,7 +10,7 @@ const destination = resolve(process.argv[2] ?? resolve(root, '../output/pdf/prop
 const server = await createServer({ configFile: false, root, ssr: {noExternal: ['jspdf']}, resolve: { alias: { '@': root } }, plugins: [{ name: 'pdf-node-adapter', enforce: 'pre', resolveId: id => (id === 'jspdf' || id.includes('/jspdf/dist/')) ? '\0pdf-jspdf' : null, load: id => id === '\0pdf-jspdf' ? `import {createRequire} from 'node:module'; export const jsPDF=createRequire(${JSON.stringify(resolve(root,'package.json'))})('jspdf').jsPDF;` : null }], server: { middlewareMode: true }, appType: 'custom' });
 try {
  await mkdir(destination, { recursive: true });
- const { renderPlanPdf, renderPlanTex } = await server.ssrLoadModule('/@fs'+resolve(root, '../supabase/functions/agenda/plan-document.ts'));
+ const { renderPlanPdf, renderPlanText } = await server.ssrLoadModule('/@fs'+resolve(root, '../supabase/functions/agenda/plan-document.ts'));
  const { buildConsultationPdf } = await server.ssrLoadModule('/src/features/consultations/exportText.ts');
  const { buildEvolutionPdf } = await server.ssrLoadModule('/src/features/evolution/evolutionPdf.ts');
  const { loadLongitudinalHistory } = await server.ssrLoadModule('/tests/visual/patient-adjustments-fixtures.ts');
@@ -30,7 +30,7 @@ try {
   ]}]
  }};
  await writeFile(resolve(destination,'plan-alimentacion.pdf'),renderPlanPdf(model,logo));
- await writeFile(resolve(destination,'plan-alimentacion.tex'),renderPlanTex(model));
+ await writeFile(resolve(destination,'plan-alimentacion.txt'),renderPlanText(model));
  const question=(question_key,label,question_type='long_text')=>({question_key,label,question_type,configuration:{}});
  const snapshot={template_name:'Seguimiento',template_version:1,structure:{sections:[
   {title:'Conversación y avances',questions:[question('reason','Motivo de la consulta'),question('progress','Cambios desde la última consulta'),question('barrier','Lo que se ha dificultado')]},
