@@ -1,14 +1,16 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Download, FileText, LoaderCircle, X } from "lucide-react";
 import { type PdfDesign, PdfDesignSelector } from "./PdfDesignSelector";
 
 export function PdfExportDialog(
-  { title, description, onClose, onDownload, onDownloadText }: {
+  { title, description, onClose, onDownload, onDownloadText, children, downloadDisabled }: {
     title: string;
     description: string;
     onClose: () => void;
     onDownload: (design: PdfDesign) => Promise<void>;
     onDownloadText?: () => Promise<void>;
+    children?: ReactNode;
+    downloadDisabled?: boolean;
   },
 ) {
   const id = useId(),
@@ -32,7 +34,7 @@ export function PdfExportDialog(
     };
   }, []);
   async function download(format: "pdf" | "txt") {
-    if (lock.current) return;
+    if (lock.current || downloadDisabled) return;
     lock.current = true;
     setBusy(format);
     setError("");
@@ -81,6 +83,7 @@ export function PdfExportDialog(
           </button>
         </header>
         <div className="pdf-export-body">
+          {children && <fieldset disabled={busy !== null} className="mb-4">{children}</fieldset>}
           <PdfDesignSelector
             value={design}
             onChange={setDesign}
@@ -92,7 +95,7 @@ export function PdfExportDialog(
           {onDownloadText ? <button
             type="button"
             className="nuth-button-secondary"
-            disabled={busy !== null}
+            disabled={busy !== null || downloadDisabled}
             onClick={() => void download("txt")}
           >
             {busy === "txt" ? <LoaderCircle size={16} className="animate-spin" /> : <FileText size={16} />}
@@ -108,7 +111,7 @@ export function PdfExportDialog(
           <button
             type="button"
             className="nuth-button"
-            disabled={busy !== null}
+            disabled={busy !== null || downloadDisabled}
             onClick={() => void download("pdf")}
           >
             {busy === "pdf"

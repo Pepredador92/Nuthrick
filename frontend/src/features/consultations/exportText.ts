@@ -158,19 +158,16 @@ export async function buildConsultationPdf(
     { label: "Fecha y tipo", value: `${formatPatientDate(consultation.consultation_date)} · ${consultation.consultation_type === "initial" ? "Consulta inicial" : "Consulta de seguimiento"}` },
     ...patientBasics(patient).slice(1).map(value => ({ value })),
   ], { tone: "blue", columns: 3, eyebrow: "DATOS DEL PACIENTE" });
-  // The closing summary gives the reader an orientation before the complete record.
-  if (!formal && consultation.summary) layout.card("Resumen de cierre", [{ value: consultation.summary }], { tone: "mint", eyebrow: "VISTA GENERAL" });
   let sectionNumber = 0;
-  let formalInterviewStarted = false;
   for (const section of snapshot.structure.sections) {
     const entries = section.questions
       .filter(question => !clinical?.coveredKeys.includes(question.question_key) && matchesCondition(question.visibility_condition, values) && !emptyValue(values[question.question_key]))
       .map(question => ({ label: question.label, value: formatAnswer(question, values[question.question_key]) }))
       .filter(entry => entry.value.trim());
     if (!entries.length) continue;
-    if (formal) { if (!formalInterviewStarted) { layout.section("Entrevista clínica y hábitos"); formalInterviewStarted = true; } layout.card(section.title, entries, {flow:true}); continue; }
     sectionNumber++;
-    layout.section(`${String(sectionNumber).padStart(2, "0")} · ${section.title}`);
+    layout.topic(formal ? section.title : `${String(sectionNumber).padStart(2, "0")} · ${section.title}`);
+    if (formal) { layout.card("Datos registrados", entries, { flow: true }); continue; }
     // Pair short answers, while giving narratives the full width of their own card.
     let shortAnswers: typeof entries = [];
     const flush = () => {
@@ -187,10 +184,10 @@ export async function buildConsultationPdf(
   }
   for (const section of clinical?.sections ?? []) {
     if (!section.cards.length) continue;
-    layout.section(section.title);
+    layout.topic(section.title);
     for (const card of section.cards) layout.card(card.title, card.fields.filter(field => field.value.trim()), {flow: true});
   }
-  if (formal && consultation.summary) { layout.section("Cierre de consulta"); layout.card("Resumen de cierre", [{value:consultation.summary}], {flow:true}); }
+  if (consultation.summary) { layout.topic("Cierre de consulta"); layout.card("Resumen de cierre", [{value:consultation.summary}], {flow:true}); }
   layout.contacts();
   pdfFooters(pdf,design);
   return pdf;

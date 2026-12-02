@@ -46,3 +46,20 @@ it("exports only the saved supplementation in TXT with both legacy and structure
   expect(output).not.toContain("Etiqueta clínica privada");
   expect(output).not.toContain("private-reference");
 });
+
+it.each(["current", "formal"] as const)("starts the patient instructions on their own PDF page (%s)", async design => {
+  const patient = { full_name: "Paciente de prueba" };
+  const record = {
+    id: "demo", patient_id: "patient", consultation_id: null, items: [supplementItem],
+    tags: [], created_at: "2026-11-25", updated_at: "2026-11-25",
+  };
+  const instructions = { consultationId: "consultation", consultation: "Consulta inicial", text: "Prepara tu colación." };
+  const pdf = await buildSupplementationPdf(patient, record, { fullName: "Profesional de prueba" }, design, undefined, instructions);
+  const [supplementPage, instructionPage] = pdf.output().split("endstream");
+  expect(pdf.getNumberOfPages()).toBe(2);
+  expect(supplementPage).toContain("Marca de prueba");
+  expect(supplementPage).not.toContain("Prepara tu");
+  expect(instructionPage).toContain("Prepara tu");
+  expect(instructionPage).not.toContain("Marca de prueba");
+  expect(supplementationTextExport(patient, record, undefined, instructions)).toContain("Prepara tu colación.");
+});

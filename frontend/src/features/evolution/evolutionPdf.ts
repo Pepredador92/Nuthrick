@@ -81,7 +81,7 @@ export async function buildEvolutionPdf(patient: Patient, history: LongitudinalH
     { label: "Incluido en este reporte", value: `${visitCount} ${visitCount === 1 ? "consulta incluida" : "consultas incluidas"} · ${series.length} gráficas seleccionadas` },
     { label: "Emitido", value: formatPatientDate(generatedAt.toISOString()) },
   ], { tone: "blue", columns: 3, eyebrow: "DATOS DEL PACIENTE" });
-  layout.section("Tus indicadores", "El valor destacado corresponde a tu registro más reciente.");
+  layout.topic("Tus indicadores", "El valor destacado corresponde a tu registro más reciente.");
   layout.flushSection(75);
   cursor = layout.y;
   const appendix: Array<{ title: string; details: string[] }> = [];
@@ -215,23 +215,24 @@ export async function buildEvolutionPdf(patient: Patient, history: LongitudinalH
     while (index < points.length) { ensureSpace(18); cursor += legend(points[index], margin + 3, cursor, width - 6); index++; }
   };
 
-  for (const item of series) {
+  for (const [index, item] of series.entries()) {
+    if (index) compactHeader();
     if (item.visualization === "somatochart") drawSomatochart(item); else drawLineChart(item);
   }
   if (!series.length) flowText("No se seleccionaron indicadores numéricos para graficar.");
   layout.y = cursor;
   layout.contacts();
-  if (appendix.length) {
-    layout.section("Métodos e historial de referencias", "Detalle de las mediciones y clasificaciones registradas por tu profesional.");
-    for (const entry of appendix) layout.card(entry.title, entry.details.map(value => ({value})), {tone: "blue"});
-  }
   const usesWeight = series.some((item) => item.conceptCode === "weight" && item.points.some((point) => weightReference(point, history.series, references).interval));
   const usesGallagher = series.some((item) => references.gallagherSeriesIds.includes(item.id));
   const sources: string[] = [];
   if (usesWeight) sources.push("Peso por IMC: OMS, intervalo adulto 18.5 a <25. El objetivo individual es elegido por el profesional. who.int/data/nutrition/nlis/info/malnutrition-in-women");
   if (usesGallagher) sources.push("Gallagher et al. (2000), tabla 4. doi:10.1093/ajcn/72.3.694. Comparación orientativa seleccionada por el profesional según población, edad, sexo y método; conserva la clasificación histórica registrada. No constituye diagnóstico.");
   if (series.some((item) => item.visualization === "somatochart")) sources.push("Somatocarta: Carter (2002), manual Heath-Carter, figura 5. Coordenadas conservadas; contorno orientativo.");
-  if (sources.length) layout.card("Fuentes de comparación", sources.map(value => ({value})));
+  if (appendix.length || sources.length) {
+    layout.topic("Métodos e historial de referencias");
+    for (const entry of appendix) layout.card(entry.title, entry.details.map(value => ({value})), { tone: "blue" });
+    if (sources.length) layout.card("Fuentes de comparación", sources.map(value => ({value})));
+  }
   pdfFooters(pdf, design, "NUTHRICK · Evolución nutricional · Documento privado");
   return pdf;
 }

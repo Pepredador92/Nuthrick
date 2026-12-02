@@ -51,7 +51,7 @@ it("creates an independent prescription, links it to a visit and offers its PDF"
   change("Vincular a una consulta (opcional)", "visit");
   click("Guardar suplementación");
   await waitFor(() => expect(mocks.save).toHaveBeenLastCalledWith("patient", expect.any(String), expect.any(Array), [], "visit", "2026-11-25"));
-  fireEvent.click(await screen.findByRole("button", { name: "Exportar indicaciones" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Exportar" }));
   click("Descargar PDF");
-  await waitFor(() => expect(mocks.pdf).toHaveBeenCalledWith(patient, expect.objectContaining({ consultation_id: "visit" }), "current", expect.any(String)));
+  await waitFor(() => expect(mocks.pdf).toHaveBeenCalledWith(patient, expect.objectContaining({ consultation_id: "visit" }), "current", expect.any(String), undefined));
 });

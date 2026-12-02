@@ -12,8 +12,8 @@ it('lists published versions separately and opens the selected immutable version
  expect(await screen.findByRole('dialog',{name:'Plan publicado v1'})).toHaveTextContent('Arroz de v1');
  expect(portalAction).toHaveBeenCalledWith({patientId:'p'},'plan_version',{versionId:'v1'});
  fireEvent.click(screen.getByRole('button',{name:'Cerrar plan'}));
- fireEvent.click(within(old).getByRole('button',{name:'Exportar ▾'}));
- expect(within(old).getByRole('button',{name:'PDF'})).toBeVisible();expect(within(old).getByRole('button',{name:'LaTeX (.tex)'})).toBeVisible();
+ fireEvent.click(within(old).getByRole('button',{name:'Exportar plan'}));
+ expect(screen.getByRole('button',{name:'Descargar PDF'})).toBeVisible();expect(screen.getByRole('button',{name:'Descargar TXT'})).toBeVisible();
 });
 
 it('retires an obsolete publication from history after confirmation',async()=>{

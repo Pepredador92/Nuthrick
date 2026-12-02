@@ -83,6 +83,11 @@ export class DocumentLayout {
     this.pendingSection = {title, subtitle, main: !this.started};
     this.started = true;
   }
+  topic(title: string, subtitle?: string) {
+    this.flushSection();
+    if (this.started) this.newPage();
+    this.section(title, subtitle);
+  }
   flushSection(followingHeight = 30) {
     if (!this.pendingSection) return;
     const {title, subtitle, main} = this.pendingSection;

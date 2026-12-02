@@ -38,7 +38,7 @@ export function buildPlanDocument(raw:unknown,profile:unknown,context:PlanDocume
   nutrition:{energy:nutrient(prescription.target_calories),carbohydrate:nutrient(macros?.CARBOHYDRATE?.grams),protein:nutrient(macros?.PROTEIN?.grams),fat:nutrient(macros?.FAT?.grams)},
   professional:{fullName:safeText(identity.full_name,200),professionalTitle:optional(identity.professional_title),licenseNumber:optional(p.licenseNumber),businessName:optional(p.businessName),businessAddress:optional(p.businessAddress),contactLines:Array.isArray(p.contactLines)?p.contactLines.map(v=>safeText(v,1000)):[]}};
 }
-export const planFileName=(model:PublishedNutritionPlanDocumentModel,format:'pdf'|'tex')=>{
+export const planFileName=(model:PublishedNutritionPlanDocumentModel,format:'pdf'|'txt')=>{
  const name=model.patientName.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,80)||'paciente';
  return `plan_nutricional_${name}_v${model.plan.versionNumber}_${model.plan.publishedAt.slice(0,10)}.${format}`;
 };
@@ -46,7 +46,7 @@ export const planDate=(value:string)=>new Date(/^\d{4}-\d{2}-\d{2}$/.test(value)
 const amount=(value:number)=>new Intl.NumberFormat('es-MX',{maximumFractionDigits:3}).format(value);
 const macroAmount=(value:number)=>new Intl.NumberFormat('es-MX',{maximumFractionDigits:1}).format(value);
 export type PlanDocumentBlock={kind:'day'|'meal'|'title'|'text'|'label'|'supplement-heading'|'supplement-title'|'supplement-text';text:string};
-/** Shared clinical ordering and wording for PDF and TEX. */
+/** Content blocks for plain-text exports. */
 export function planDocumentBlocks(model:PublishedNutritionPlanDocumentModel):PlanDocumentBlock[] {
  const blocks:PlanDocumentBlock[]=[];
  if(model.plan.supplements?.length){
@@ -121,6 +121,23 @@ export function planGuidanceCards(model:PublishedNutritionPlanDocumentModel):{ti
   ...(c.strategies??[]).map((strategy,index)=>({title:`Estrategia ${index+1} · ${strategy.title}`,fields:[...fields(sharedStrategyLabels,strategy),...(clinicalRouteLabels[strategy.route]?[{label:'Vía',value:clinicalRouteLabels[strategy.route]}]:[])]})),
  ];
 }
+function planGuidanceTopics(model: PublishedNutritionPlanDocumentModel) {
+ const clinical = planClinicalFields(model);
+ const [diagnosis, objective, instructions] = ['Diagnóstico', 'Objetivo acordado', 'Indicaciones']
+  .map(prefix => clinical.filter(field => field.label?.startsWith(prefix)));
+ const shared = clinical.find(field => field.label === 'Objetivo e indicaciones compartidos');
+ if (shared && instructions.length) instructions.push(shared);
+ else if (shared && objective.length) objective.push(shared);
+ const guidance = planGuidanceCards(model);
+ const goals = guidance.filter(card => card.title.startsWith('Objetivo '));
+ const strategies = guidance.filter(card => card.title.startsWith('Estrategia '));
+ return [
+  {title:'Diagnóstico nutricional',cards:diagnosis.length ? [{title:'PES aprobado',fields:diagnosis}] : []},
+  {title:'Objetivos acordados',cards:objective.length ? [{title:'Objetivo acordado',fields:objective},...goals] : goals},
+  {title:'Estrategias acordadas',cards:strategies},
+  {title:'Indicaciones para el paciente',cards:instructions.length ? [{title:'Indicaciones acordadas',fields:instructions}] : []},
+ ].filter(topic => topic.cards.length);
+}
 /** Recognize the saved text-diet format without changing its clinical wording. */
 function textDietCards(text:string):{title:string;fields:DocumentField[]}[] {
  return text.split(/\n\s*\n/).filter(part=>part.trim()).map(part=>{
@@ -138,17 +155,19 @@ export function renderPlanPdf(model:PublishedNutritionPlanDocumentModel,logo:str
  const pdf=new jsPDF({unit:'mm',format:'a4'}),layout=pdfLayout(pdf,model.professional,logo,design,{contacts:true,title:'Plan de alimentación',continuation:model.patientName});
  layout.section('Plan de alimentación','Documento nutricional personalizado');
  layout.card(model.patientName,planIdentityFields(model),{tone:'blue',columns:3,eyebrow:'DATOS DEL PACIENTE Y DEL PLAN'});
- const clinical=planClinicalFields(model);
- if(clinical.length)layout.card('Objetivo y cuidados acordados',clinical,{tone:'violet',eyebrow:'GUÍA DE TU ATENCIÓN',flow:true});
- for(const card of planGuidanceCards(model))layout.card(card.title,card.fields,{tone:'mint',flow:true,justify:true});
+ for(const topic of planGuidanceTopics(model)){
+  layout.topic(topic.title);
+  for(const card of topic.cards)layout.card(card.title,card.fields,{tone:'mint',flow:true,justify:true});
+ }
  const n=model.nutrition;
  if(n?.energy&&n.energy>0){
+  layout.topic('Prescripción nutricional');
   layout.card('Prescripción diaria',[{label:'Energía total',value:`${amount(n.energy)} kcal / día`}]);
   const macros=[['Carbohidratos',n.carbohydrate],['Proteínas',n.protein],['Grasas',n.fat]].filter(([,value])=>value!==undefined).map(([label,value])=>({label:label as string,value:`${macroAmount(value as number)} g`}));
   if(macros.length)layout.card('Macronutrientes totales',macros,{eyebrow:'Alimentos y suplementos',columns:3,metrics:true,tone:'mint'});
  }
  for(const day of model.plan.days){
-  layout.section(day.name);
+  layout.topic(day.name);
   if(day.text!==undefined){
    for(const card of textDietCards(day.text))layout.card(card.title,card.fields,{justify:true,spaceAfter:8});
    continue;
@@ -162,7 +181,7 @@ export function renderPlanPdf(model:PublishedNutritionPlanDocumentModel,logo:str
   }
  }
  if(model.plan.supplements?.length){
-  layout.section('Tu suplementación','Cantidades e indicaciones registradas por tu nutriólogo.');
+  layout.topic('Tu suplementación','Cantidades e indicaciones registradas por tu nutriólogo.');
   for(const item of model.plan.supplements){
    const fields:DocumentField[]=[{label:'Porción diaria',value:item.quantity}];
    const brand=[item.brand,item.presentation].filter(Boolean).join(' · ');
@@ -173,83 +192,33 @@ export function renderPlanPdf(model:PublishedNutritionPlanDocumentModel,logo:str
  }
  if(model.plan.shoppingList){
   const list=model.plan.shoppingList;
-  layout.section('Tu carrito del súper',groceryPeriod(list));
+  layout.topic('Tu carrito del súper',groceryPeriod(list));
   layout.card('Antes de comprar',[{value:'Revisa lo que ya tienes en casa. Las cantidades corresponden a las porciones del plan y conservan el estado indicado, crudo o cocido; no son conversiones a peso de compra ni a tamaños de envase.'}],{tone:'mint',justify:true});
   for(const group of groupGroceries(list.items))for(let i=0;i<group.items.length;i+=12)layout.card(group.label+(i>0?' · continuación':''),group.items.slice(i,i+12).map(item=>({label:item.name,value:`${amount(item.quantity)} ${item.unit}`})),{tone:'mint',columns:2});
  }
  layout.flushSection();pdfFooters(pdf,design);return new Uint8Array(pdf.output('arraybuffer'));
 }
-export function escapeLatex(text:string):string {
- const escapes:Record<string,string>={'\\':'\\textbackslash{}','{':'\\{','}':'\\}','#':'\\#','$':'\\$','%':'\\%','&':'\\&','_':'\\_','~':'\\textasciitilde{}','^':'\\textasciicircum{}'};
- return text.replace(/[\\{}#$%&_~^]/g,c=>escapes[c]).replace(/\r\n?|\n/g,'\\par\n');
-}
-/** UTF-8 source, compile with LuaLaTeX. All dynamic text is escaped. */
-export function renderPlanTex(model:PublishedNutritionPlanDocumentModel,logo:string|null=null):string {
- const e=escapeLatex,p=model.professional,brand=p.businessName||p.fullName;
- const contact=[p.businessAddress,...(p.contactLines||[])].filter(Boolean).map(x=>e(x!)).join('\\par\n');
- const card=(title:string,body:string,mint=false)=>`\\begin{nuthcard}{${e(title)}}{${mint?'nuthmint':'white'}}\n${body}\n\\end{nuthcard}`;
- const field=(label:string,value:string)=>`{\\small\\bfseries\\color{nuthmuted} ${e(label)}}\\par\\nopagebreak[3]\n${e(value)}\\par\\medskip`;
- const blocks:string[]=[];
- for(const day of model.plan.days){
-  blocks.push(`\\section*{${e(day.name)}}`);
-  if(day.text!==undefined){blocks.push(card('Indicaciones del día',e(day.text)));continue;}
-  for(const meal of day.meals){
-   const alternatives=meal.ingredients.filter(i=>i.alternatives.length);
-   const content=[`{\\small\\color{nuthteal} ${e([meal.name,meal.time].filter(Boolean).join(' · '))}}\\par\\medskip`,field('Ingredientes y porciones',meal.ingredients.map(i=>`${amount(i.amount)} ${i.unit} - ${i.name}`).join('\n')),meal.instructions.length?field('Preparación',meal.instructions.join('\n\n')):'',alternatives.length?field('Puedes sustituir','Elige una alternativa; no la agregues a la porción.\n'+alternatives.map(i=>`${i.name}: ${i.alternatives.map(a=>`${amount(a.amount)} ${a.unit} de ${a.name}`).join(' o ')}.`).join('\n')):''];
-   blocks.push(card(meal.title,content.join('\n')));
-  }
- }
- if(model.plan.supplements?.length){
-  blocks.push('\\section*{Tu suplementación}', 'Cantidades diarias indicadas por tu nutriólogo.');
-  for(const item of model.plan.supplements)blocks.push(card(item.name,[field('Porción diaria',item.quantity),[item.brand,item.presentation].filter(Boolean).length?field('Producto',[item.brand,item.presentation].filter(Boolean).join(' · ')):'',item.instructions?field('Cómo tomarlo',item.instructions):''].join('\n'),true));
- }
- if(model.plan.shoppingList){
-  const list=model.plan.shoppingList;
-  blocks.push(card('Tu carrito del súper',e(groceryPeriod(list))+'\\par\n'+e('Revisa lo que ya tienes en casa. Se conserva el estado indicado, crudo o cocido; no son conversiones a peso de compra.')+'\\par\n',true));
-  for(const group of groupGroceries(list.items))blocks.push(card(group.label,group.items.map(item=>field(item.name,`${amount(item.quantity)} ${item.unit}`)).join('\n'),true));
- }
- // Embed the optional verified raster image as hexadecimal, never TeX commands
- // or external URLs. LuaLaTeX uses a unique temporary file and removes it after
- // embedding; no shell escape, persistent asset or user-controlled path.
- const logoHex=logo&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo)?Array.from(atob(logo.split(',')[1]),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join(''):null;
- const logoTex=logoHex?`\\directlua{local temp=os.tmpname(); os.remove(temp); local path="nuthrick-logo-"..temp:match("([^/]+)$")..".png"; local f=assert(io.open(path,"wb")); local bytes=("${logoHex}"):gsub("..",function(h) return string.char(tonumber(h,16)) end); f:write(bytes); f:close(); local picture=img.scan{filename=path,width=tex.sp("25mm")}; img.immediatewrite(picture); node.write(img.node(picture)); os.remove(path)}\\par`:'';
- return `%% Nuthrick card layout. UTF-8. Compile with LuaLaTeX; no shell escape required.
-\\documentclass[10pt,a4paper]{article}
-\\usepackage[margin=16mm,bottom=23mm,headheight=14pt]{geometry}
-\\usepackage{fontspec}
-\\IfFontExistsTF{TeX Gyre Heros}{\\setmainfont{TeX Gyre Heros}}{\\IfFontExistsTF{Latin Modern Sans}{\\setmainfont{Latin Modern Sans}}{\\setmainfont{lmroman10-regular.otf}[BoldFont=lmroman10-bold.otf]}}
-\\IfFileExists{spanish.ldf}{\\usepackage[spanish]{babel}}{}
-\\usepackage{xcolor,fancyhdr}
-
-\\definecolor{nuthgreen}{HTML}{203D48}
-\\definecolor{nuthmint}{HTML}{EDF6F0}
-\\definecolor{nuthblue}{HTML}{EDF5FA}
-\\definecolor{nuthline}{HTML}{DCE6E8}
-\\definecolor{nuthmuted}{HTML}{627681}
-\\definecolor{nuthteal}{HTML}{147E86}
-\\definecolor{nuthpaper}{HTML}{F7FAFB}
-\\pagecolor{nuthpaper}\\color{nuthgreen}
-\\newenvironment{nuthcard}[2]{\\par\\medskip\\noindent\\fcolorbox{nuthline}{#2}{\\parbox{\\dimexpr\\linewidth-2\\fboxsep-2\\fboxrule\\relax}{\\large\\bfseries #1}}\\par\\nopagebreak[4]\\smallskip}{\\par\\bigskip}
-\\pagestyle{fancy}\\fancyhf{}
-\\fancyhead[L]{\\small\\textcolor{nuthgreen}{${e(brand)}}}
-\\fancyfoot[L]{\\scriptsize Documento privado · Información clínica confidencial}
-\\fancyfoot[R]{\\scriptsize Página \\thepage{} de \\pageref{LastPage}}
-\\setlength{\\parindent}{0pt}\\setlength{\\parskip}{4pt}
-\\emergencystretch=3em
-\\begin{document}
-${logoTex}
-{\\large\\bfseries ${e(brand)}}\\par
-${[p.businessName?p.fullName:null,p.professionalTitle,p.licenseNumber?`Cédula profesional ${p.licenseNumber}`:null].filter(Boolean).map(x=>e(x!)).join(' · ')}\\par\\bigskip
-${contact?`{\\small ${contact}}\\par\\bigskip`:''}
-{\\LARGE\\bfseries Tu plan de alimentación}\\par
-Documento nutricional personalizado\\par
-\\begin{nuthcard}{${e(model.patientName)}}{nuthblue}
-${planIdentityFields(model).map(f=>field(f.label!,f.value)).join('\n')}
-\\end{nuthcard}
-${planClinicalFields(model).length?card('Objetivo y cuidados acordados',planClinicalFields(model).map(f=>field(f.label!,f.value)).join('\n')):''}
-${planGuidanceCards(model).map(item=>card(item.title,item.fields.map(f=>field(f.label||'',f.value)).join('\n'))).join('\n')}
-${model.nutrition?.energy?card('Prescripción diaria',field('Energía total',`${amount(model.nutrition.energy)} kcal / día`)+field('Macronutrientes totales · alimentos y suplementos',[['Carbohidratos',model.nutrition.carbohydrate],['Proteínas',model.nutrition.protein],['Grasas',model.nutrition.fat]].filter(([,v])=>v!==undefined).map(([k,v])=>`${k}: ${macroAmount(v as number)} g`).join(' · '))):''}
-${blocks.join('\n')}
-\\label{LastPage}\\end{document}
-`;
+export function renderPlanText(model: PublishedNutritionPlanDocumentModel): string {
+ const professional = model.professional;
+ const field = ({label,value}: DocumentField) => label ? `${label}: ${value}` : value;
+ const nutrition = model.nutrition;
+ const nutrients = [
+  { label: 'Energía total', value: nutrition?.energy ? `${amount(nutrition.energy)} kcal / día` : '' },
+  ...([['Carbohidratos',nutrition?.carbohydrate],['Proteínas',nutrition?.protein],['Grasas',nutrition?.fat]] as const)
+   .flatMap(([label,value]) => value === undefined ? [] : [{ label,value: `${macroAmount(value)} g` }]),
+ ].filter(item => item.value);
+ return [
+  'Nuthrick · Plan de alimentación',
+  `Paciente: ${model.patientName}`,
+  `Profesional: ${professional.fullName}`,
+  professional.professionalTitle ?? '',
+  professional.licenseNumber ? `Cédula profesional: ${professional.licenseNumber}` : '',
+  professional.businessName ?? '', professional.businessAddress ?? '', ...(professional.contactLines ?? []),
+  ...planIdentityFields(model).map(field),
+  ...planGuidanceTopics(model).flatMap(topic => ['',topic.title,...topic.cards.flatMap(card => [card.title,...card.fields.map(field)])]),
+  ...(nutrients.length ? ['', 'Prescripción nutricional', ...nutrients.map(field)] : []),
+  ...planDocumentBlocks(model).flatMap(block =>
+   ['day','meal','supplement-heading','supplement-title'].includes(block.kind) ? ['',block.text] : [block.text]),
+  '',
+ ].filter((line,index,all)=>line || (index>0 && all[index-1])).join('\n');
 }

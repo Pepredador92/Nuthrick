@@ -411,15 +411,15 @@ function ProgressEntry({ patient, consultation, source, showHistory, onStartEdit
     }
   }
 
-  async function exportWord() {
+  async function exportText() {
     if (lock.current) return;
     lock.current = true;
     onLocked(true);
     setBusy(true);
     setError("");
     try {
-      const { downloadProgressWord } = await import("@/src/features/progress/exportProgress");
-      await downloadProgressWord(patient, source, review, saved);
+      const { downloadProgressText } = await import("@/src/features/progress/exportProgress");
+      await downloadProgressText(patient, source, review, saved);
     } catch (cause) { setError(errorMessage(cause)); }
     finally { lock.current = false; onLocked(false); setBusy(false); }
   }
@@ -552,7 +552,7 @@ function ProgressEntry({ patient, consultation, source, showHistory, onStartEdit
           <button type="button" className="nuth-button" disabled={busy || !changed || invalid} onClick={() => void save()}>{busy ? "Guardando…" : "Guardar revisión"}</button>
         </> : <>
           <button type="button" className="nuth-button-secondary" disabled={busy} onClick={() => setPdf(true)}><FileDown size={16} /> Exportar PDF</button>
-          <button type="button" className="nuth-button-secondary" disabled={busy} onClick={() => void exportWord()}>{busy ? "Preparando Word…" : "Exportar Word"}</button>
+          <button type="button" className="nuth-button-secondary" disabled={busy} onClick={() => void exportText()}>{busy ? "Preparando TXT…" : "Exportar TXT"}</button>
           {canEdit && <button type="button" className="nuth-button" disabled={busy} onClick={() => beginEdit()}>Editar acuerdos</button>}
         </>}
       </div>

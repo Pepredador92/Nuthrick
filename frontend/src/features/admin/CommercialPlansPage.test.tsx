@@ -57,7 +57,7 @@ it("describes the returned capabilities without assuming a commercial plan name"
   show();
   await screen.findByText("Plan configurable");
   expect(screen.getByText("Consultas")).toBeInTheDocument();
-  expect(screen.getByText("PDF de planes")).toBeInTheDocument();
+  expect(screen.getByText("Planes en PDF y TXT")).toBeInTheDocument();
   expect(screen.queryByText("Superlink con chat")).not.toBeInTheDocument();
   expect(
     screen.queryByText("LaTeX para el profesional"),

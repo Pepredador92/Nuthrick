@@ -16,7 +16,7 @@ vi.mock("@/src/services/clinicalProgress", () => ({
 vi.mock("@/src/services/consultations", () => ({ getSnapshot: vi.fn(), listAnswers: vi.fn() }));
 vi.mock("@/src/features/progress/exportProgress", () => ({
   downloadProgressPdf: vi.fn(async () => {}),
-  downloadProgressWord: vi.fn(async () => {}),
+  downloadProgressText: vi.fn(async () => {}),
 }));
 
 const patient = { id: "patient", professional_id: "professional", full_name: "Paciente de prueba" } as Patient;
@@ -79,7 +79,7 @@ it("shows the previous note and updates the consultation summary after recording
 });
 
 it("records two different results, edits plain text, and opens the original and the saved version", async () => {
-  const { downloadProgressPdf, downloadProgressWord } = await import("@/src/features/progress/exportProgress");
+  const { downloadProgressPdf, downloadProgressText } = await import("@/src/features/progress/exportProgress");
   let review: ProgressReview;
   vi.mocked(saveProgressReview).mockImplementation(async (_patient, _source, visitId, id, document) => {
     review = { id, version: 1, review_consultation_id: visitId, review_consultation_date: visit.consultation_date, recorded_at: visit.consultation_date, document };
@@ -118,8 +118,8 @@ it("records two different results, edits plain text, and opens the original and 
     instructions: "Lleva también un ejemplo del menú.",
   }));
 
-  fireEvent.click(modal.getByRole("button", { name: "Exportar Word" }));
-  await waitFor(() => expect(downloadProgressWord).toHaveBeenCalledWith(patient, expect.anything(), review, review.document));
+  fireEvent.click(modal.getByRole("button", { name: "Exportar TXT" }));
+  await waitFor(() => expect(downloadProgressText).toHaveBeenCalledWith(patient, expect.anything(), review, review.document));
   fireEvent.click(modal.getByRole("button", { name: "Ver historial de revisiones" }));
   fireEvent.change(await modal.findByLabelText("Versión del registro"), { target: { value: "original" } });
   expect(modal.getByText(/Lleva el registro a tu próxima cita/)).toBeVisible();

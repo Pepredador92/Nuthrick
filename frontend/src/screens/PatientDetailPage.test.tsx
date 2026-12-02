@@ -2,7 +2,7 @@ import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {MemoryRouter,Route,Routes,useLocation} from 'react-router-dom';
 import {PatientDetailPage} from './PatientDetailPage';
-import {deleteConsultationRecord,renameConsultation} from '@/src/services/consultations';
+import {deleteConsultationRecord,renameConsultation,loadPatientAgreements} from '@/src/services/consultations';
 import {getPatient,listConsultations,updatePatient} from '@/src/services/patients';
 import {EvolutionExportDialog} from '@/src/components/patients/EvolutionExportDialog';
 import {loadProfessionalDocumentProfile} from '@/src/services/profile';
@@ -22,7 +22,7 @@ vi.mock('@/src/services/media',()=>({getSignedMediaUrl:vi.fn(),getSignedPatientP
 vi.mock('@/src/services/patientSupplementation',()=>({listPatientSupplementation:vi.fn(),savePatientSupplementation:vi.fn()}));
 vi.mock('@/src/features/supplements/exportSupplementation',()=>({downloadSupplementationPdf:vi.fn(),downloadSupplementationText:vi.fn()}));
 vi.mock('@/src/components/consultations/SnapshotHistory',()=>({SnapshotHistory:()=> <p>Cuestionario conservado de solo lectura</p>}));
-vi.mock('@/src/services/consultations',()=>({deleteConsultationRecord:vi.fn(),renameConsultation:vi.fn(),getSnapshot:vi.fn(),listAnswers:vi.fn()}));
+vi.mock('@/src/services/consultations',()=>({deleteConsultationRecord:vi.fn(),renameConsultation:vi.fn(),getSnapshot:vi.fn(),listAnswers:vi.fn(),loadPatientAgreements:vi.fn()}));
 vi.mock('@/src/services/patients',()=>({
  getPatient:vi.fn(async()=>({id:'patient',full_name:'Paciente de prueba',status:'active',birth_date:null,email:null,phone:null,gender:null,height_cm:null,timezone:'America/Mexico_City'})),
  listConsultations:vi.fn(async()=>[{id:'completed',patient_id:'patient',professional_id:'owner',consultation_date:'2026-09-15T10:00:00Z',consultation_type:'initial',sequence_number:1,status:'completed',summary:null}]),
@@ -166,27 +166,51 @@ describe('consultation status and history navigation',()=>{
   render(<MemoryRouter initialEntries={['/app/patients/patient']}><Routes><Route path="/app/patients/:patientId" element={<PatientDetailPage/>}/></Routes></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button',{name:'Historial'}));
   const history = within(screen.getByRole('dialog',{name:'Historial del paciente'}));
-  fireEvent.click(history.getByRole('button',{name:'Suplementación'}));
+  fireEvent.click(history.getByRole('button',{name:'Suplementación e indicaciones'}));
   const linkedCard = within((await history.findByText(supplementItem.product.name)).closest('article')!);
-  fireEvent.click(linkedCard.getByRole('button',{name:'Exportar indicaciones'}));
-  const dialog = () => within(screen.getByRole('dialog',{name:'Exportar suplementación'}));
+  fireEvent.click(linkedCard.getByRole('button',{name:'Exportar'}));
+  const dialog = () => within(screen.getByRole('dialog',{name:'Exportar suplementación e indicaciones'}));
   fireEvent.click(dialog().getByRole('button',{name:'Descargar TXT'}));
   await waitFor(()=>expect(downloadSupplementationText).toHaveBeenCalledWith(
-    patient, linked, expect.stringContaining('Consulta de inicio'),
+    patient, linked, expect.stringContaining('Consulta de inicio'), undefined,
   ));
   expect(downloadSupplementationPdf).not.toHaveBeenCalled();
-  await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Exportar suplementación'})).not.toBeInTheDocument());
+  await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Exportar suplementación e indicaciones'})).not.toBeInTheDocument());
 
   const independentCard = within(history.getByText('Suplemento independiente').closest('article')!);
-  fireEvent.click(independentCard.getByRole('button',{name:'Exportar indicaciones'}));
+  fireEvent.click(independentCard.getByRole('button',{name:'Exportar'}));
   fireEvent.click(dialog().getByRole('radio',{name:/Tradicional formal/}));
   fireEvent.click(dialog().getByRole('button',{name:'Descargar PDF'}));
-  await waitFor(()=>expect(downloadSupplementationPdf).toHaveBeenCalledWith(patient, independent, 'formal', undefined));
-  await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Exportar suplementación'})).not.toBeInTheDocument());
+  await waitFor(()=>expect(downloadSupplementationPdf).toHaveBeenCalledWith(patient, independent, 'formal', undefined, undefined));
+  await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Exportar suplementación e indicaciones'})).not.toBeInTheDocument());
 
   fireEvent.click(history.getByRole('button',{name:'Cerrar historial'}));
-  fireEvent.click(screen.getByRole('button',{name:'Historial de suplementación'}));
+  fireEvent.click(screen.getByRole('button',{name:'Suplementación e indicaciones'}));
   expect(await within(screen.getByRole('dialog',{name:'Historial del paciente'})).findByText('Suplemento independiente')).toBeVisible();
+ });
+ it.each([true, false])('exports finalized instructions with or without supplementation (combined: %s)', async combined=>{
+  const patient = {...heightTestPatient, professional_id:'owner'};
+  const record = {id:'linked', patient_id:'patient', consultation_id:'completed', items:[supplementItem], tags:[], created_at:'2026-11-25', updated_at:'2026-11-25'};
+  const text = 'Prepara la colación que acordamos.';
+  vi.mocked(getPatient).mockResolvedValue(patient);
+  vi.mocked(listPatientSupplementation).mockResolvedValue([record]);
+  vi.mocked(loadPatientAgreements).mockResolvedValue({revision:1, text});
+  render(<MemoryRouter initialEntries={['/app/patients/patient?view=history']}><Routes><Route path="/app/patients/:patientId" element={<PatientDetailPage/>}/></Routes></MemoryRouter>);
+  const history = within(await screen.findByRole('dialog',{name:'Historial del paciente'}));
+  fireEvent.click(history.getByRole('button',{name:'Suplementación e indicaciones'}));
+  await history.findByText(supplementItem.product.name);
+  fireEvent.click(history.getByRole('button',{name:'Exportar documentos'}));
+  const dialog = within(screen.getByRole('dialog',{name:'Exportar suplementación e indicaciones'}));
+  if (!combined) fireEvent.click(dialog.getByRole('checkbox',{name:'Suplementación'}));
+  fireEvent.click(dialog.getByRole('checkbox',{name:'Indicaciones del paciente'}));
+  const download = dialog.getByRole('button',{name:'Descargar TXT'});
+  await waitFor(()=>expect(download).toBeEnabled());
+  fireEvent.click(download);
+  await waitFor(()=>expect(downloadSupplementationText).toHaveBeenCalledWith(
+    patient, combined ? record : undefined, combined ? expect.stringContaining('Consulta de inicio') : undefined,
+    expect.objectContaining({consultationId:'completed', text}),
+  ));
+  expect(loadPatientAgreements).toHaveBeenCalledWith('patient','completed');
  });
  it('opens progress for the consultation selected in the history',async()=>{
   render(<MemoryRouter initialEntries={['/app/patients/patient?view=history']}><Routes><Route path="/app/patients/:patientId" element={<PatientDetailPage/>}/></Routes></MemoryRouter>);

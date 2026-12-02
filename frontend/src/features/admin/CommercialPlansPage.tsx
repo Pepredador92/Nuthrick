@@ -134,8 +134,7 @@ export function CommercialPlansPage() {
                   </li>
                 )}
                 {[
-                  ["exports", "PDF de planes"],
-                  ["exports.tex", "LaTeX para el profesional"],
+                  ["exports", "Planes en PDF y TXT"],
                   ["exports.advanced", "Exportaciones avanzadas"],
                 ]
                   .filter(([key]) => p.values[key] === true)

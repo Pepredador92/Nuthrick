@@ -30,14 +30,14 @@ type MailContext = {sender_email:string;reply_to:string;can_manage:boolean;test_
 const mailContext = (actor?: string) => rpc<MailContext>('operational_mail_context',{p_actor:actor??null});
 const key = () => env('AGENDA_ENCRYPTION_KEY');
 const base64Bytes=(bytes:Uint8Array)=>{let text='';for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(text);};
-async function planDocument(plan:unknown,professional:unknown,format:'pdf'|'tex',design:PdfDesign='current'):Promise<Json> {
-  const {buildPlanDocument,renderPlanPdf,renderPlanTex,planFileName}=await import('./plan-document.ts');
+async function planDocument(plan:unknown,professional:unknown,format:'pdf'|'txt',design:PdfDesign='current'):Promise<Json> {
+  const {buildPlanDocument,renderPlanPdf,renderPlanText,planFileName}=await import('./plan-document.ts');
   const {loadPlanDocumentContext}=await import('./plan-document-context.ts');
   const model=buildPlanDocument(plan,professional,await loadPlanDocumentContext(plan,db));
   let logo:string|null=null;
   const path=(professional as Json).logoPath;
   // Only an owner-bound storage path from the authorized SQL lookup, never a URL from the request.
-  if(typeof path==='string' && /^[a-f0-9-]+\/logo\/[A-Za-z0-9._-]+$/.test(path)) {
+  if(format==='pdf' && typeof path==='string' && /^[a-f0-9-]+\/logo\/[A-Za-z0-9._-]+$/.test(path)) {
     const {data}=await db.storage.from('professional-media').download(path);
     if(data && data.size<=3*1024*1024 && ['image/png','image/jpeg'].includes(data.type)) {
       try {
@@ -47,9 +47,9 @@ async function planDocument(plan:unknown,professional:unknown,format:'pdf'|'tex'
       } catch { /* Optional malformed or oversized branding never hides the plan. */ }
     }
   }
-  const bytes=format==='pdf'?renderPlanPdf(model,logo,design):new TextEncoder().encode(renderPlanTex(model,logo));
+  const bytes=format==='pdf'?renderPlanPdf(model,logo,design):new TextEncoder().encode(renderPlanText(model));
   if(bytes.length>8*1024*1024)throw new Error('document_too_large');
-  return {filename:planFileName(model,format),mime:format==='pdf'?'application/pdf':'application/x-tex;charset=utf-8',base64:base64Bytes(bytes)};
+  return {filename:planFileName(model,format),mime:format==='pdf'?'application/pdf':'text/plain;charset=utf-8',base64:base64Bytes(bytes)};
 }
 function validUUID(value: unknown): string { if(typeof value!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value)) throw new Error('invalid_id'); return value; }
 async function limit(bucket: string,max: number,seconds: number) {

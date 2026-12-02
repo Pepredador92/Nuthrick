@@ -516,7 +516,7 @@ function HistoryModal({
               ["timeline", "Todo"],
               ["consultations", "Consultas"],
               ["plans", "Planes"],
-              ["supplementation", "Suplementación"],
+              ["supplementation", "Suplementación e indicaciones"],
               ["notes", "Notas"],
             ] as const
           ).map(([key, label]) => (

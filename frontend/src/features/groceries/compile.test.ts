@@ -4,7 +4,7 @@ import { compileGroceries, parseGroceryIngredient } from './compile';
 import { grocerySourceKey, isGroceryList, patientGroceries } from '../../../../supabase/functions/_shared/groceries';
 import { isTextDiet, type TextDiet } from '../../../../supabase/functions/_shared/text-diet';
 import { projectPortalPlan } from '../../../../supabase/functions/agenda/portal-plan';
-import { buildPlanDocument, renderPlanPdf, renderPlanTex } from '../../../../supabase/functions/agenda/plan-document';
+import { buildPlanDocument, renderPlanPdf, renderPlanText } from '../../../../supabase/functions/agenda/plan-document';
 export const diets=[{id:'a',title:'Dieta 1',text:'Comida\n• 120 g de pollo cocido\n• ½ taza de arroz cocido\nPreparación: servir.'},{id:'b',title:'Dieta 2',text:'Comida\n• 0.2 kg de pollo cocido\n• 100 g de arroz crudo\n• 1 taza de arroz cocido\nPreparación: cocinar.'}];
 export const schedule=diets.map((d,i)=>({diet_id:d.id,title:d.title,days:i===0?3:2}));
 describe('shopping quantities',()=>{
@@ -28,9 +28,9 @@ it('binds the reviewed list to exact diet text and projects only patient-facing 
  expect(projectPortalPlan(raw)?.shoppingList).toEqual(patientGroceries(shopping_list,diets));
  expect(JSON.stringify(projectPortalPlan(raw)?.shoppingList)).not.toContain('source_key');
  const model=buildPlanDocument(raw,{});
- expect(renderPlanTex(model)).toContain('Tu carrito del súper');
- expect(renderPlanTex(model)).toContain('760 g');
- expect(renderPlanTex(model)).toContain('Carnes, pescado y huevo');
+ expect(renderPlanText(model)).toContain('Tu carrito del súper');
+ expect(renderPlanText(model)).toContain('760 g');
+ expect(renderPlanText(model)).toContain('Carnes, pescado y huevo');
  expect(new TextDecoder().decode(renderPlanPdf(model))).toContain('760 g');
  expect(isTextDiet({...draft,shopping_list:undefined})).toBe(true);
 });

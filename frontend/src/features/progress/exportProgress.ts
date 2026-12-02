@@ -66,8 +66,7 @@ export async function buildProgressPdf(patient: ExportPatient, source: ProgressS
   for (const section of sections) {
     if (!section.cards.length) continue;
     const singleBlock = section.title === "Indicaciones de la consulta" && section.cards.length === 1;
-    if (singleBlock && design === "formal") layout.ensure(45);
-    if (!singleBlock || design === "formal") layout.section(section.title);
+    layout.topic(section.title);
     for (const card of section.cards) {
       const [description, ...metadata] = card.fields;
       const summaries = metadata.filter(({ value }) => value.trim());
@@ -79,100 +78,23 @@ export async function buildProgressPdf(patient: ExportPatient, source: ProgressS
           .map(({ label, value }) => `${label}: ${value}`),
       ].filter(Boolean).join("\n");
       const fields = [{ value: [description.value, summary].filter((value) => value.trim()).join("\n") }];
-      layout.card(singleBlock && design === "current" ? section.title : card.title, fields, { ...cardOptions, flow: singleBlock });
+      layout.card(card.title, fields, { ...cardOptions, flow: singleBlock });
     }
   }
   pdfFooters(pdf, design, confidential);
   return pdf;
 }
 
-async function wordLogo(url?: string | null) {
-  if (!url) return null;
-  try {
-    const response = await fetch(url);
-    if (!response.ok) return null;
-    const bitmap = await createImageBitmap(await response.blob());
-    const scale = Math.min(120 / bitmap.width, 46 / bitmap.height, 1);
-    const canvas = window.document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) { bitmap.close(); return null; }
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-    return blob ? { data: await blob.arrayBuffer(), width: canvas.width, height: canvas.height } : null;
-  } catch {
-    return null;
-  }
-}
-
-export async function buildProgressWord(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument, professional: ProfessionalDocumentInfo) {
-  const { AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, Packer, PageNumber, Paragraph, TabStopType, TextRun } = await import("docx");
+export function progressTextExport(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument) {
   const { details, sections } = progressContent(patient, source, review, document);
-  const logo = await wordLogo(professional.logoUrl);
-  const identity = professional.businessName || professional.fullName || "Nuthrick";
-  const credential = [
-    professional.businessName ? professional.fullName : "",
-    professional.professionalTitle,
-    professional.licenseNumber ? `Cédula profesional ${professional.licenseNumber}` : "",
-  ].filter(Boolean).join(" · ");
-  const contacts = [professional.businessAddress, ...(professional.contactLines ?? [])].filter(Boolean).join(" · ");
-  const bodyField = ({ label, value }: DocumentField) => value.trim() ? value.split(/\r?\n/).map((line, index) => new Paragraph({
-    children: [
-      ...(label && index === 0 ? [new TextRun({ text: `${label}  `, bold: true })] : []),
-      new TextRun(line),
-    ],
-  })) : [];
-  const file = new Document({
-    title,
-    creator: identity,
-    styles: {
-      default: {
-        document: { run: { font: "Calibri", size: 22 }, paragraph: { spacing: { after: 65, line: 255 } } },
-        title: { run: { color: "000000", bold: true, size: 42 }, paragraph: { spacing: { after: 200 } } },
-        heading1: { run: { color: "000000", bold: true, size: 29 }, paragraph: { spacing: { before: 190, after: 100 }, keepNext: true } },
-        heading2: { run: { color: "000000", bold: true, size: 24 }, paragraph: { spacing: { before: 125, after: 80 }, keepNext: true } },
-      },
-    },
-    sections: [{
-      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1760, bottom: 1050, left: 960, right: 960, header: 420, footer: 420 } } },
-      headers: { default: new Header({ children: [
-        new Paragraph({
-          tabStops: [{ type: TabStopType.RIGHT, position: 9986 }],
-          children: [
-            new TextRun({ text: identity, bold: true, size: 27 }),
-            new TextRun("\t"),
-            logo ? new ImageRun({ data: logo.data, type: "png", transformation: { width: logo.width, height: logo.height } }) : new TextRun({ text: identity === "Nuthrick" ? "" : "Nuthrick", bold: true }),
-          ],
-        }),
-        new Paragraph({
-          border: { bottom: { color: "A8BEB1", space: 5, style: BorderStyle.SINGLE, size: 5 } },
-          children: [new TextRun({ text: [credential, `Generado el ${formatPatientDate(new Date().toISOString())}`].filter(Boolean).join(" · "), size: 17, color: "4D6256" })],
-        }),
-      ] }) },
-      footers: { default: new Footer({ children: [
-        new Paragraph({
-          border: { top: { color: "A8BEB1", space: 5, style: BorderStyle.SINGLE, size: 5 } },
-          alignment: AlignmentType.RIGHT,
-          children: [new TextRun({ children: [confidential, " · Página ", PageNumber.CURRENT], size: 16, color: "4D6256" })],
-        }),
-      ] }) },
-      children: [
-        new Paragraph({ text: title, heading: HeadingLevel.TITLE }),
-        ...details.flatMap(bodyField),
-        ...bodyField({ value: contacts }),
-        ...sections.flatMap((section) => section.cards.length ? [
-          new Paragraph({ text: section.title, heading: HeadingLevel.HEADING_1 }),
-          ...section.cards.flatMap((card) => [
-            ...(section.title === "Indicaciones de la consulta" ? [] : [new Paragraph({ text: card.title, heading: HeadingLevel.HEADING_2 })]),
-            ...card.fields.flatMap(bodyField),
-          ]),
-        ] : []),
-      ],
-    }],
-  });
-  return Packer.toArrayBuffer(file);
+  const fieldLine = ({ label, value }: DocumentField) => label ? `${label}: ${value}` : value;
+  return [
+    title, "", ...details.map(fieldLine),
+    ...sections.filter(section => section.cards.length).flatMap(section => ["", section.title,
+      ...section.cards.flatMap(card => ["", card.title, ...card.fields.filter(field => field.value.trim()).map(fieldLine)]),
+    ]),
+    "", confidential, "",
+  ].join("\n");
 }
 
 function filename(source: ProgressSource, review: ProgressReview | null, extension: string) {
@@ -185,8 +107,7 @@ export async function downloadProgressPdf(patient: ExportPatient, source: Progre
   downloadBlob(filename(source, review, "pdf"), pdf.output("blob"));
 }
 
-export async function downloadProgressWord(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument) {
-  const professional = await getProfessionalDocumentInfo(patient.professional_id);
-  const word = await buildProgressWord(patient, source, review, document, professional);
-  downloadBlob(filename(source, review, "docx"), new Blob([word], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+export function downloadProgressText(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument) {
+  const text = progressTextExport(patient, source, review, document);
+  downloadBlob(filename(source, review, "txt"), new Blob([text], { type: "text/plain;charset=utf-8" }));
 }
