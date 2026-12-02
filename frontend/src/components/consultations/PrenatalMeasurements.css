@@ -68,3 +68,29 @@ html[data-nuthrick-theme='night'] .prenatal-workspace {
 .prenatal-alert, .prenatal-notice { padding: .7rem .85rem; border: 1px solid var(--prenatal-border); border-radius: .65rem; background: var(--prenatal-surface); }
 .prenatal-alert { color: var(--prenatal-attention); }
 .prenatal-notice { color: var(--prenatal-range); }
+
+.prenatal-catalog-tile {
+  border-color: #dea7bc;
+  background: #fff0f5;
+  color: #592038;
+}
+.prenatal-catalog-badge {
+  border-radius: .5rem;
+  padding: .1rem .35rem;
+  background: #f6cddd;
+  color: #682044;
+  font-weight: 650;
+}
+.prenatal-catalog-tile .nuth-button {
+  background: #954064;
+  color: white;
+}
+html[data-nuthrick-theme="night"] .prenatal-catalog-tile {
+  border-color: #a46482;
+  background: #3c2031;
+  color: #ffe1ed;
+}
+html[data-nuthrick-theme="night"] .prenatal-catalog-badge {
+  background: #723c58;
+  color: #ffe4ef;
+}

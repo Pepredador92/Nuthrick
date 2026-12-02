@@ -7,6 +7,18 @@ export const prenatalOptionalFields = {
 
 export type PrenatalOptionalField = keyof typeof prenatalOptionalFields;
 export const defaultPrenatalOptionalFields = Object.keys(prenatalOptionalFields) as PrenatalOptionalField[];
+export const prenatalCommonWorkspaceCodes = ["weight", "height"];
+export const prenatalCoreWorkspaceCodes = ["prenatal_weeks", "prenatal_days", "prenatal_type", "prenatal_weight_kg", "prenatal_weight_source"];
+export const prenatalOptionalWorkspaceCodes: Record<PrenatalOptionalField, string[]> = {
+  arm: ["relaxed_arm_circumference"],
+  blood_pressure: ["systolic_blood_pressure", "diastolic_blood_pressure"],
+  edema: ["presence_of_edema"],
+  previous_weight: ["prenatal_previous_weight"],
+};
+export const prenatalWorkspaceCodes = new Set([
+  ...prenatalCommonWorkspaceCodes, ...prenatalCoreWorkspaceCodes, "physical_activity_level",
+  ...Object.values(prenatalOptionalWorkspaceCodes).flat(),
+]);
 export type PhysicalActivity = "inactive" | "low_active" | "active" | "very_active";
 export type PregnancyType = "single" | "multiple";
 export type WeightSource = "documented" | "reported" | "estimated" | "unspecified";
@@ -66,6 +78,10 @@ function normalizedAnswer(value: unknown) {
 export function extractPrenatalInterview(answers: Readonly<Record<string, unknown>>) {
   const typeAnswer = normalizedAnswer(answers.prenatal_type);
   const sourceAnswer = normalizedAnswer(answers.prenatal_weight_source);
+  const activityAnswer = normalizedAnswer(answers.prenatal_activity ?? answers.physical_activity_level);
+  const activity = (Object.keys(activityOptions) as PhysicalActivity[]).find(
+    (key) => key === activityAnswer || normalizedAnswer(activityOptions[key]) === activityAnswer
+  ) ?? null;
   const source: WeightSource | null = /estimad|tempran|primeras semanas|primer control prenatal/.test(sourceAnswer) ? "estimated"
     : /referid|recuerd/.test(sourceAnswer) && !/no (lo )?(recuerda|referido)/.test(sourceAnswer) ? "reported"
     : /medid|document|registro|expediente/.test(sourceAnswer) ? "documented" : null;
@@ -76,6 +92,7 @@ export function extractPrenatalInterview(answers: Readonly<Record<string, unknow
     type,
     preWeight: source ? clinicalNumber(answers.prenatal_weight_kg, 0.1, 1000) : null,
     source,
+    activity,
     typePending: typeAnswer === "por confirmar",
     gestationPending: normalizedAnswer(answers.life_stage) === "por confirmar",
   };

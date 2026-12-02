@@ -11,6 +11,13 @@ const api = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn(), saveWorkspace: vi.
 const calculationApi = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
 const bioimpedanceApi = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
 const patientApi = vi.hoisted(() => ({ update: vi.fn() }));
+const prenatalApi = vi.hoisted(() => ({ hasSaved: vi.fn(), load: vi.fn(), save: vi.fn(), saveWorkspace: vi.fn() }));
+vi.mock("@/src/services/prenatalMeasurements", () => ({
+  hasSavedPrenatalMeasurements: prenatalApi.hasSaved,
+  loadPrenatalMeasurements: prenatalApi.load,
+  savePrenatalMeasurements: prenatalApi.save,
+  savePrenatalWorkspace: prenatalApi.saveWorkspace,
+}));
 vi.mock("@/src/services/patients", () => ({ updatePatient: patientApi.update }));
 vi.mock("@/src/services/consultationMeasurements", async () => ({
   loadConsultationMeasurements: api.load,
@@ -43,6 +50,29 @@ const calculations = [
 const consultation = { id: "consultation", patient_id: "patient", consultation_date: "2026-09-04T12:00:00Z" } as Consultation;
 const patient = { id: "patient", full_name: "Paciente de prueba", weight_kg: 80, height_cm: 174, birth_date: "1992-06-10", equation_sex: "male" } as Patient;
 
+const prenatalCatalog = [
+  ["prenatal_weeks", "Semanas de gestación"],
+  ["prenatal_days", "Días adicionales de gestación"],
+  ["prenatal_type", "Tipo de embarazo"],
+  ["prenatal_weight_kg", "Peso pregestacional"],
+  ["prenatal_weight_source", "Origen del peso pregestacional"],
+  ["physical_activity_level", "Actividad física habitual"],
+  ["relaxed_arm_circumference", "Circunferencia media del brazo"],
+].map(([code, display_name]) => ({
+  ...catalog[0], id: code, code, display_name, name: display_name, unit: null, category: "clinical",
+  subcategory: code.startsWith("prenatal_") ? "prenatal" : "generales",
+}));
+const prenatal = {
+  clinicalDate: "2026-09-04", prenatalFields: null,
+  answers: { prenatal_weeks: 14, prenatal_days: 0, prenatal_activity: "Poco activa", prenatal_type: "Único",
+    prenatal_weight_kg: 60, prenatal_weight_source: "Medido antes del embarazo" },
+  openInterview: vi.fn(), beforeSave: async () => true,
+};
+const loadPrenatalCatalog = () => api.load.mockResolvedValue({
+  catalog: [...catalog, ...prenatalCatalog], values: [],
+  workspaceIds: ["weight", "height", "waist_circumference"], hasFollowup: false, followupIds: [], previousValues: {},
+});
+
 describe("ConsultationMeasurements", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -50,11 +80,79 @@ describe("ConsultationMeasurements", () => {
     api.load.mockResolvedValue({ catalog, values: [], workspaceIds: ["weight", "height"], hasFollowup: false, followupIds: [], previousValues: {} });
     api.save.mockImplementation(async (_consultation, payload: Record<string, number>) => Object.entries(payload).map(([measurement_type_id, value]) => ({ id: `measurement-${measurement_type_id}`, measurement_type_id, value })));
     patientApi.update.mockImplementation(async (_id, input: Partial<Patient>) => ({ ...patient, ...input }));
+    prenatalApi.hasSaved.mockResolvedValue(false);
+    prenatalApi.load.mockResolvedValue({ records: [], measurements: {} });
+    prenatalApi.saveWorkspace.mockImplementation(async (_consultation, ids: string[]) => ids);
     api.saveWorkspace.mockImplementation(async (ids: string[]) => ids);
     api.saveFollowup.mockResolvedValue(["weight"]);
     calculationApi.load.mockResolvedValue(calculations);
     calculationApi.save.mockResolvedValue([]);
     bioimpedanceApi.load.mockResolvedValue({ catalog: [], devices: [], measurements: [], standardByDevice: new Map(), sessions: [] });
+  });
+
+  it("uses pink catalogue entries to set a prenatal workspace for this consultation and reuses the interview", async () => {
+    loadPrenatalCatalog();
+    prenatalApi.save.mockResolvedValue({ records: [], measurements: { weight: 62, height: 160 } });
+    render(<ConsultationMeasurements consultation={consultation}
+      patient={{ ...patient, birth_date: "1998-01-01", height_cm: 160 }} prenatal={prenatal} />);
+    expect(await screen.findByRole("heading", { name: "Mediciones" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Abrir mediciones prenatales" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Editar espacio" }));
+    const editor = within(screen.getByRole("dialog", { name: "Editar espacio de trabajo" }));
+    expect(editor.getByText("Semanas de gestación").closest(".prenatal-catalog-tile")).not.toBeNull();
+    expect(editor.getByText("Actividad física habitual").closest(".prenatal-catalog-tile")).toBeNull();
+    expect(editor.getAllByText("Peso corporal").every(item => !item.closest(".prenatal-catalog-tile"))).toBe(true);
+    fireEvent.click(editor.getByRole("button", { name: "Agregar datos prenatales básicos" }));
+    fireEvent.click(editor.getByRole("button", { name: "Subir Semanas de gestación" }));
+    fireEvent.click(editor.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(await screen.findByRole("heading", { name: "Mediciones prenatales" })).toBeVisible();
+    expect(prenatalApi.saveWorkspace).toHaveBeenCalledWith("consultation",
+      ["weight", "prenatal_weeks", "height", "prenatal_days", "prenatal_type", "prenatal_weight_kg", "prenatal_weight_source", "physical_activity_level"]);
+    expect(api.saveWorkspace).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Semanas de gestación")).toHaveValue("14");
+    expect(screen.getByLabelText("Días adicionales")).toHaveValue("0");
+    expect(screen.getByLabelText("Actividad física habitual")).toHaveDisplayValue("Poco activa");
+    expect(screen.getByLabelText("Actividad física habitual")).toBeDisabled();
+    expect(screen.queryByLabelText(/^cintura/i)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Peso actual (kg)"), { target: { value: "62" } });
+    expect(screen.getByText("2,514 kcal/día")).toBeVisible();
+    expect(screen.getByText("Dentro del intervalo orientativo")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Seguimiento de ganancia gestacional" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar mediciones" }));
+    expect(await screen.findByText("Mediciones prenatales guardadas.")).toBeVisible();
+    expect(prenatalApi.save).toHaveBeenCalledWith("consultation", null, expect.objectContaining({
+      gestation_days: 98, activity: "low_active",
+    }), { weight: 62, height: 160 });
+  });
+
+  it("reopens a saved prenatal workspace with only its chosen fields", async () => {
+    loadPrenatalCatalog();
+    render(<ConsultationMeasurements consultation={{ ...consultation, prenatal_workspace_ids: ["weight", "height", "prenatal_weeks"] }}
+      patient={patient} prenatal={{ ...prenatal, answers: {} }} />);
+    expect(await screen.findByLabelText("Semanas de gestación")).not.toHaveAttribute("readonly");
+    expect(screen.queryByLabelText("Días adicionales")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Actividad física habitual")).not.toBeInTheDocument();
+    expect(prenatalApi.hasSaved).not.toHaveBeenCalled();
+  });
+
+  it("restores the personal and legacy prenatal workspaces and respects an explicit return to general measurements", async () => {
+    loadPrenatalCatalog();
+    prenatalApi.hasSaved.mockResolvedValue(true);
+    const personal = render(<ConsultationMeasurements consultation={consultation} patient={patient}
+      prenatal={{ ...prenatal, prenatalFields: ["arm"] }} />);
+    expect(await screen.findByLabelText("Circunferencia media del brazo (cm)")).toBeVisible();
+    expect(prenatalApi.hasSaved).not.toHaveBeenCalled();
+    personal.unmount();
+
+    const legacy = render(<ConsultationMeasurements consultation={consultation} patient={patient} prenatal={prenatal} />);
+    expect(await screen.findByRole("heading", { name: "Mediciones prenatales" })).toBeVisible();
+    expect(prenatalApi.hasSaved).toHaveBeenCalledWith("consultation");
+    legacy.unmount();
+
+    render(<ConsultationMeasurements consultation={{ ...consultation, prenatal_workspace_ids: [] }}
+      patient={patient} prenatal={{ ...prenatal, prenatalFields: ["arm"] }} />);
+    expect(await screen.findByRole("heading", { name: "Mediciones" })).toBeVisible();
   });
   it("shows immediate fields, excludes laboratories, and saves only captured values", async () => {
     render(<ConsultationMeasurements consultation={consultation} patient={patient} />);

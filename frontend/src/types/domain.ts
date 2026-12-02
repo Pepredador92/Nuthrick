@@ -185,6 +185,7 @@ export interface PatientMeasurement {
   created_at: string;
 }
 export interface Consultation {
+  prenatal_workspace_ids?: string[] | null;
   id: string;
   professional_id: string;
   patient_id: string;

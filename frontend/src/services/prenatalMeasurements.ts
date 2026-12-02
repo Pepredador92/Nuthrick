@@ -36,6 +36,15 @@ export async function hasSavedPrenatalMeasurements(consultationId: string) {
   return Boolean(data);
 }
 
+export async function savePrenatalWorkspace(consultationId: string, measurementTypeIds: string[]) {
+  const { data, error } = await supabase.rpc("save_prenatal_workspace", {
+    p_consultation_id: consultationId,
+    p_measurement_type_ids: measurementTypeIds,
+  });
+  if (error || !Array.isArray(data)) throw new Error("No pudimos guardar el espacio de Mediciones de esta consulta.");
+  return data as string[];
+}
+
 export async function loadPrenatalMeasurements(consultationId: string): Promise<PrenatalMeasurements> {
   const { data, error } = await supabase.rpc("load_prenatal_measurements", {
     p_consultation_id: consultationId,

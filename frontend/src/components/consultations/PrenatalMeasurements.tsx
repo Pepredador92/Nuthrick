@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Save } from "lucide-react";
+import { Save, Settings2 } from "lucide-react";
 import { ErrorState, LoadingState } from "@/src/components/ui/Status";
 import { Input } from "@/src/components/ui/FormField";
 import type { Consultation, Patient } from "@/src/types/domain";
 import { calculateAge, formatPatientDate } from "@/src/features/patients/patientUtils";
 import {
   activityOptions, clinicalNumber, daysBetween, driReferenceUrl, evaluatePrenatalMeasurements,
-  extractPrenatalInterview, gainVelocity, gestationalAge, maxReferenceGestation, prenatalOptionalFields, weightSourceOptions,
+  extractPrenatalInterview, gainVelocity, gestationalAge, maxReferenceGestation, prenatalCommonWorkspaceCodes,
+  prenatalCoreWorkspaceCodes, prenatalOptionalWorkspaceCodes, weightSourceOptions,
   type PhysicalActivity, type PregnancyType, type PrenatalOptionalField, type PrenatalWeightPoint, type WeightSource,
 } from "@/src/features/consultations/prenatalMeasurements";
 import {
@@ -21,7 +22,10 @@ type Props = {
   patient: Patient;
   clinicalDate: string;
   answers: Readonly<Record<string, unknown>>;
-  optionalFields: PrenatalOptionalField[];
+  optionalFields?: PrenatalOptionalField[];
+  workspaceCodes?: string[];
+  onEditWorkspace?: () => void;
+  workspaceSaving?: boolean;
   onPendingChange: (pending: boolean) => void;
   beforeSave: () => Promise<boolean>;
   openInterview: () => void;
@@ -99,7 +103,10 @@ function referenceGuidance(gestationPending: boolean, type: PregnancyType | null
   return null;
 }
 
-export function PrenatalMeasurements({ consultation, patient, clinicalDate, answers, optionalFields, onPendingChange, beforeSave, openInterview }: Props) {
+export function PrenatalMeasurements({
+  consultation, patient, clinicalDate, answers, optionalFields = [], workspaceCodes, onEditWorkspace, workspaceSaving,
+  onPendingChange, beforeSave, openInterview,
+}: Props) {
   const [data, setData] = useState(emptyData);
   const [pregnancy, setPregnancy] = useState("");
   const [draft, setDraft] = useState(pregnancyDraft);
@@ -138,6 +145,7 @@ export function PrenatalMeasurements({ consultation, patient, clinicalDate, answ
   const days = interview.days === null ? draft.days : String(interview.days);
   const gestation = gestationalAge(weeks, days);
   const type = interview.type ?? (interview.typePending ? null : draft.type || null);
+  const activity = interview.activity ?? (draft.activity || null);
   const preWeightText = interview.preWeight === null ? draft.preWeight : String(interview.preWeight);
   const preWeight = clinicalNumber(preWeightText, 0.1, 1000);
   const source = interview.preWeight === null ? draft.source : (interview.source ?? draft.source);
@@ -148,7 +156,7 @@ export function PrenatalMeasurements({ consultation, patient, clinicalDate, answ
   const height = clinicalNumber(heightText, 20, 300);
   const previousWeight = clinicalNumber(draft.previousWeight, 0.1, 1000);
   const results = evaluatePrenatalMeasurements({ age, height, preWeight, weight, days: gestation,
-    type: interview.gestationPending ? null : type, activity: draft.activity || null });
+    type: interview.gestationPending ? null : type, activity });
   const currentPoint = gestation === null || weight === null ? null : { days: gestation, weight, date: clinicalDate, current: true };
   const loggedBefore = data.records.filter((record) => record.pregnancy_id === pregnancy && record.consultation_id !== consultation.id && record.date < clinicalDate);
   const points = weightPoints(loggedBefore, currentPoint);
@@ -227,7 +235,7 @@ export function PrenatalMeasurements({ consultation, patient, clinicalDate, answ
         pregnancy_type: type,
         pre_pregnancy_weight: preWeight,
         weight_source: preWeight === null ? null : (source || "unspecified"),
-        activity: draft.activity || null,
+        activity,
         edema: draft.edema ? draft.edema === "true" : null,
         previous_weight: previousWeight,
         previous_date: draft.previousDate || null,
@@ -249,27 +257,44 @@ export function PrenatalMeasurements({ consultation, patient, clinicalDate, answ
   if (loading) return <LoadingState label="Cargando mediciones prenatales…" />;
   if (error && data === emptyData) return <ErrorState message={error} onRetry={() => { setLoading(true); setAttempt(attempt + 1); }} />;
 
-  const options = {
-    arm: <NumberField label="Circunferencia media del brazo (cm)" value={measurements.relaxed_arm_circumference ?? ""} onChange={(value) => editMeasurement("relaxed_arm_circumference", value)} />,
-    blood_pressure: <div className="prenatal-field-pair">
-      <NumberField label="Presión sistólica (mmHg)" value={measurements.systolic_blood_pressure ?? ""} onChange={(value) => editMeasurement("systolic_blood_pressure", value)} />
-      <NumberField label="Presión diastólica (mmHg)" value={measurements.diastolic_blood_pressure ?? ""} onChange={(value) => editMeasurement("diastolic_blood_pressure", value)} />
-    </div>,
-    edema: <Field label="Edema"><select className={selectClass} value={draft.edema} onChange={(event) => edit("edema", event.target.value)}>
+  const fields: Record<string, ReactNode> = {
+    weight: <NumberField label="Peso actual (kg)" value={measurements.weight ?? ""} onChange={(value) => editMeasurement("weight", value)} />,
+    height: <NumberField label="Talla (cm)" value={heightText} onChange={(value) => editMeasurement("height", value)} />,
+    prenatal_weeks: <NumberField label="Semanas de gestación" value={weeks} integer readOnly={interview.weeks !== null} onChange={(value) => edit("weeks", value)} />,
+    prenatal_days: <NumberField label="Días adicionales" value={days} integer readOnly={interview.days !== null} onChange={(value) => edit("days", value)} />,
+    prenatal_type: <Field label="Tipo de embarazo"><select className={selectClass} disabled={interview.type !== null || interview.typePending} value={type ?? ""} onChange={(event) => edit("type", event.target.value as PregnancyType | "")}>
+      <option value="">{interview.typePending ? "Por confirmar en la entrevista" : "Sin registrar"}</option><option value="single">Único</option><option value="multiple">Múltiple</option>
+    </select></Field>,
+    prenatal_weight_kg: <NumberField label="Peso pregestacional (kg)" value={preWeightText} readOnly={interview.preWeight !== null} onChange={(value) => edit("preWeight", value)} />,
+    prenatal_weight_source: <Field label="Origen del peso pregestacional"><select className={selectClass}
+      disabled={interview.preWeight !== null && interview.source !== null} value={source} onChange={(event) => edit("source", event.target.value as WeightSource | "")}>
+      <option value="">Sin registrar</option>
+      {Object.entries(weightSourceOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </select></Field>,
+    physical_activity_level: <Field label="Actividad física habitual"><select className={selectClass} value={activity ?? ""} disabled={interview.activity !== null} onChange={(event) => edit("activity", event.target.value as PhysicalActivity | "")}>
+      <option value="">Selecciona la actividad</option>
+      {Object.entries(activityOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </select></Field>,
+    relaxed_arm_circumference: <NumberField label="Circunferencia media del brazo (cm)" value={measurements.relaxed_arm_circumference ?? ""} onChange={(value) => editMeasurement("relaxed_arm_circumference", value)} />,
+    systolic_blood_pressure: <NumberField label="Presión sistólica (mmHg)" value={measurements.systolic_blood_pressure ?? ""} onChange={(value) => editMeasurement("systolic_blood_pressure", value)} />,
+    diastolic_blood_pressure: <NumberField label="Presión diastólica (mmHg)" value={measurements.diastolic_blood_pressure ?? ""} onChange={(value) => editMeasurement("diastolic_blood_pressure", value)} />,
+    presence_of_edema: <Field label="Edema"><select className={selectClass} value={draft.edema} onChange={(event) => edit("edema", event.target.value)}>
       <option value="">Sin registrar</option><option value="false">Ausente</option><option value="true">Presente</option>
     </select></Field>,
-    previous_weight: <div className="prenatal-field-pair">
+    prenatal_previous_weight: <div className="prenatal-field-pair">
       <NumberField label="Peso anterior del mismo embarazo (kg)" value={draft.previousWeight} onChange={(value) => edit("previousWeight", value)} />
       <Field label="Fecha del peso anterior"><Input className="mt-1.5" type="date" value={draft.previousDate} max={clinicalDate} onChange={(event) => edit("previousDate", event.target.value)} /></Field>
     </div>,
   };
+  const fieldCodes = workspaceCodes ?? [...prenatalCommonWorkspaceCodes, ...prenatalCoreWorkspaceCodes, "physical_activity_level",
+    ...optionalFields.flatMap(field => prenatalOptionalWorkspaceCodes[field])];
 
   const energyPending = interview.gestationPending ? "Confirma la gestación en la entrevista."
     : gestation !== null && (gestation < 98 || gestation > maxReferenceGestation)
     ? "La estimación gestacional está disponible de la semana 14 a la 42."
     : type === "multiple" || (age !== null && age < 18)
       ? "La estimación de este espacio corresponde a pacientes adultas con embarazo único."
-      : `Falta ${[age === null && "edad", height === null && "talla", preWeight === null && "peso pregestacional", weight === null && "peso actual", gestation === null && "edad gestacional", type === null && "tipo de embarazo", !draft.activity && "actividad habitual"].filter(Boolean).join(", ")}.`;
+      : `Falta ${[age === null && "edad", height === null && "talla", preWeight === null && "peso pregestacional", weight === null && "peso actual", gestation === null && "edad gestacional", type === null && "tipo de embarazo", activity === null && "actividad habitual"].filter(Boolean).join(", ")}.`;
   const referenceNotice = referenceGuidance(interview.gestationPending, type, age, height);
   const gainNotice = results.range ? null : referenceNotice ?? (gestation === null
     ? "Registra la edad gestacional para mostrar el intervalo orientativo de esta consulta."
@@ -285,14 +310,17 @@ export function PrenatalMeasurements({ consultation, patient, clinicalDate, answ
   return <section className="prenatal-workspace min-w-0" aria-label="Mediciones prenatales">
     <header className="consultation-section-banner prenatal-banner">
       <div><h2>Mediciones prenatales</h2><p>Registra el peso de la consulta y revisa su evolución durante el embarazo.</p></div>
-      <button type="button" className="nuth-button" disabled={saving} onClick={() => void save()}><Save size={16} />{saving ? "Guardando…" : "Guardar mediciones"}</button>
+      <div className="flex flex-wrap gap-2">
+        {onEditWorkspace && <button type="button" className="nuth-button-secondary" disabled={saving || workspaceSaving} onClick={onEditWorkspace}><Settings2 size={16} /> Editar espacio</button>}
+        <button type="button" className="nuth-button" disabled={saving || workspaceSaving} onClick={() => void save()}><Save size={16} />{saving ? "Guardando…" : "Guardar mediciones"}</button>
+      </div>
     </header>
     {error && <p className="prenatal-alert" role="alert">{error}</p>}
     {notice && <p className="prenatal-notice" role="status">{notice}</p>}
     <fieldset className="prenatal-card prenatal-capture" disabled={saving}>
       <div className="prenatal-capture-top">
         <h3>Datos para la valoración</h3>
-        {(interview.weeks !== null || interview.preWeight !== null || interview.type !== null || interview.typePending || interview.gestationPending) &&
+        {(interview.weeks !== null || interview.days !== null || interview.activity !== null || interview.preWeight !== null || interview.type !== null || interview.typePending || interview.gestationPending) &&
           <button type="button" className="nuth-button-secondary" onClick={openInterview}>Editar datos de la entrevista</button>}
       </div>
       {episodes.some((episode) => episode.consultation_id !== consultation.id) &&
@@ -304,30 +332,11 @@ export function PrenatalMeasurements({ consultation, patient, clinicalDate, answ
           </select>
         </Field>}
       <div className="prenatal-fields">
-        <NumberField label="Peso actual (kg)" value={measurements.weight ?? ""} onChange={(value) => editMeasurement("weight", value)} />
-        <NumberField label="Talla (cm)" value={heightText} onChange={(value) => editMeasurement("height", value)} />
-        <div className="prenatal-field-pair">
-          <NumberField label="Semanas de gestación" value={weeks} integer readOnly={interview.weeks !== null} onChange={(value) => edit("weeks", value)} />
-          <NumberField label="Días adicionales" value={days} integer readOnly={interview.days !== null} onChange={(value) => edit("days", value)} />
-        </div>
-        <Field label="Tipo de embarazo"><select className={selectClass} disabled={interview.type !== null || interview.typePending} value={type ?? ""} onChange={(event) => edit("type", event.target.value as PregnancyType | "")}>
-          <option value="">{interview.typePending ? "Por confirmar en la entrevista" : "Sin registrar"}</option><option value="single">Único</option><option value="multiple">Múltiple</option>
-        </select></Field>
-        <NumberField label="Peso pregestacional (kg)" value={preWeightText} readOnly={interview.preWeight !== null} onChange={(value) => edit("preWeight", value)} />
-        <Field label="Origen del peso pregestacional"><select className={selectClass}
-          disabled={interview.preWeight !== null && interview.source !== null} value={source} onChange={(event) => edit("source", event.target.value as WeightSource | "")}>
-          <option value="">Sin registrar</option>
-          {Object.entries(weightSourceOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></Field>
-        <Field label="Actividad física habitual"><select className={selectClass} value={draft.activity} onChange={(event) => edit("activity", event.target.value as PhysicalActivity | "")}>
-          <option value="">Selecciona la actividad</option>
-          {Object.entries(activityOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></Field>
         <p className="prenatal-age"><strong>Edad en esta consulta</strong><span>{age === null ? "Completa la fecha de nacimiento en la ficha" : `${age} años`}</span></p>
+        {fieldCodes.map(code => fields[code] && <div key={code} className="min-w-0">{fields[code]}</div>)}
       </div>
-      {optionalFields.length > 0 && <details className="prenatal-optional"><summary>Mediciones complementarias</summary>
-        <div className="prenatal-fields">{optionalFields.map((field) => <div key={field} aria-label={prenatalOptionalFields[field]}>{options[field]}</div>)}</div>
-      </details>}
+      {workspaceCodes && prenatalCoreWorkspaceCodes.some(code => !workspaceCodes.includes(code)) &&
+        <p className="prenatal-muted">Puedes agregar los datos prenatales que te falten desde Editar espacio.</p>}
     </fieldset>
     <div className="prenatal-results" aria-label="Resultados prenatales">
       <section className="prenatal-card">

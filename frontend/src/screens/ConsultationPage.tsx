@@ -42,7 +42,7 @@ import { SnapshotHistory } from "@/src/components/consultations/SnapshotHistory"
 import { ConsultationCloseDialog, type ConsultationCloseDestination } from "@/src/components/consultations/ConsultationCloseDialog";
 import { ConsultationExitDialog } from "@/src/components/consultations/ConsultationExitDialog";
 import { ConsultationNotes } from "@/src/components/consultations/ConsultationNotes";
-import { ConsultationMeasurementWorkspace } from "@/src/components/consultations/ConsultationMeasurementWorkspace";
+import { ConsultationMeasurements } from "@/src/components/consultations/ConsultationMeasurements";
 import type { PrenatalOptionalField } from "@/src/features/consultations/prenatalMeasurements";
 import { LaboratoryReports } from "@/src/components/consultations/LaboratoryReports";
 import { PatientEvolutionTable } from "@/src/components/patients/PatientEvolutionTable";
@@ -1384,14 +1384,17 @@ function ConsultationEditor() {
       </div>}
       {measurementsOpened && (
         <div data-consultation-module="measurements" tabIndex={-1} className="mt-6" hidden={module !== "measurements"}>
-          <ConsultationMeasurementWorkspace key={consultation.id} consultation={consultation} patient={patient}
-            clinicalDate={clinicalDate} answers={values} prenatalFields={prenatalMeasurements} pending={measurementsPending}
+          <ConsultationMeasurements key={consultation.id} consultation={consultation} patient={patient}
             onPendingChange={setMeasurementsPending} onPatientChange={setPatient}
-            beforeSave={saveAll} openInterview={() => {
-              void goModule("interview");
-              const prenatalSection = sections.findIndex((section) => section.questions.some((question) => question.question_key.startsWith("prenatal_")));
-              const lifeStageSection = sections.findIndex((section) => section.questions.some((question) => question.question_key === "life_stage"));
-              void goTo(prenatalSection < 0 ? Math.max(0, lifeStageSection) : prenatalSection);
+            prenatal={{
+              clinicalDate, answers: values, prenatalFields: prenatalMeasurements, beforeSave: saveAll,
+              openInterview: () => {
+                void goModule("interview");
+                const prenatalSection = sections.findIndex((section) => section.questions.some((question) =>
+                  question.question_key.startsWith("prenatal_") || question.question_key === "physical_activity_level"));
+                const lifeStageSection = sections.findIndex((section) => section.questions.some((question) => question.question_key === "life_stage"));
+                void goTo(prenatalSection < 0 ? Math.max(0, lifeStageSection) : prenatalSection);
+              },
             }} />
         </div>
       )}
