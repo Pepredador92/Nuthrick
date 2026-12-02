@@ -61,6 +61,71 @@
   padding: 18px 24px;
   border-top: 1px solid var(--nuth-line);
 }
+.plan-export-content {
+  border: 1px solid var(--nuth-line);
+  border-radius: 14px;
+  font-size: 13px;
+}
+.plan-export-fixed,
+.plan-export-sections > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  min-height: 40px;
+}
+.plan-export-fixed {
+  font-weight: 650;
+}
+.plan-export-fixed small {
+  margin-left: auto;
+  color: var(--nuth-muted);
+  text-align: right;
+}
+.plan-export-sections > li {
+  justify-content: space-between;
+  border-top: 1px solid var(--nuth-line);
+}
+.plan-export-sections label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.plan-export-sections input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--nuth-action);
+}
+.plan-export-move {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.plan-export-move button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--nuth-line);
+}
+.plan-export-move button:not(:disabled):hover {
+  background: var(--nuth-line);
+}
+.plan-export-move button:disabled {
+  opacity: .35;
+}
+.plan-export-message {
+  padding: 10px;
+  border-top: 1px solid var(--nuth-line);
+}
+.plan-export-message button {
+  margin-top: 8px;
+}
 .pdf-design-selector {
   min-width: 0;
 }
@@ -206,6 +271,16 @@
   .pdf-export-shell > footer {
     padding: 14px 16px;
     flex-wrap: wrap;
+  }
+  .pdf-export-shell:has(.plan-export-content) > footer {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .pdf-export-shell:has(.plan-export-content) > footer > button {
+    min-width: 0;
+    justify-content: center;
+    padding-inline: 8px;
+    font-size: 12px;
   }
   .pdf-design-options {
     gap: 8px;

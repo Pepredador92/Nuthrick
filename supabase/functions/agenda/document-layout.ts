@@ -113,6 +113,7 @@ export class DocumentLayout {
     const rowGap = compactFields ? 2 : 2.8;
     const bodySize = options.metrics ? 14 : compactFields ? 9.5 : this.formal ? 10.5 : 10;
     const bodyHeight = options.metrics ? 6.5 : compactFields ? 4.2 : this.formal ? 4.8 : 4.6;
+    const labelStep = options.metrics ? 6 : 3.4;
     const rows: Array<Array<{ label: string[]; body: DocumentTextLine[]; spaceBefore: number }>> = [];
     for (let index = 0; index < fields.length; index += columns) {
       rows.push(fields.slice(index, index + columns).map(field => {
@@ -126,7 +127,7 @@ export class DocumentLayout {
       }));
     }
     if (!rows.length) rows.push([{ label: [], body: [], spaceBefore: 0 }]);
-    const cellHeight = (cell: (typeof rows)[number][number]) => cell.spaceBefore + cell.label.length * 3.4 + Math.max(0, cell.body.length - 1) * bodyHeight + (cell.body.length ? 2 : 0);
+    const cellHeight = (cell: (typeof rows)[number][number]) => cell.spaceBefore + cell.label.length * labelStep + Math.max(0, cell.body.length - 1) * bodyHeight + (cell.body.length ? 2 : 0);
     const attachedToHeading = Boolean(this.pendingSection);
     const totalHeight = rows.reduce((sum, row) => sum + Math.max(...row.map(cellHeight)) + rowGap, 0) + headerHeight + padding;
     this.flushSection(options.flow ? Math.min(totalHeight, 55) : totalHeight);
@@ -146,7 +147,7 @@ export class DocumentLayout {
         if (used + height <= available) { chunks.push(row); used += height; rowIndex++; continue; }
         if (chunks.length && height <= newPageCapacity - headerHeight - padding) break;
         // A long answer gets continuation cards instead of clipping or shrinking.
-        const labelHeight = Math.max(...row.map(cell => cell.spaceBefore + cell.label.length * 3.4));
+        const labelHeight = Math.max(...row.map(cell => cell.spaceBefore + cell.label.length * labelStep));
         const count = Math.max(1, Math.floor((available - used - labelHeight - rowGap) / bodyHeight));
         if (chunks.length && count < 3) break;
         chunks.push(row.map(cell => ({ ...cell, body: cell.body.slice(0, count) })));
@@ -169,7 +170,7 @@ export class DocumentLayout {
           const y = atY + cell.spaceBefore;
           if (cell.label.length) this.text(cell.label, x, y, 7.5, true, documentColors.muted);
           this.pdf.setTextColor(...documentRgb(documentColors.ink));
-          cell.body.forEach((line, i) => drawDocumentTextLine(this.pdf, line, x, y + cell.label.length * 3.4 + i * bodyHeight, colWidth, this.font, bodySize));
+          cell.body.forEach((line, i) => drawDocumentTextLine(this.pdf, line, x, y + cell.label.length * labelStep + i * bodyHeight, colWidth, this.font, bodySize));
         });
         atY += Math.max(...row.map(cellHeight)) + rowGap;
       }

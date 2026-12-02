@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {buildPlanDocument,planDocumentBlocks,planFileName,renderPlanPdf,renderPlanText} from '../../../supabase/functions/agenda/plan-document';
+import {availablePlanExportSections,buildPlanDocument,planDocumentBlocks,planFileName,renderPlanPdf,renderPlanText} from '../../../supabase/functions/agenda/plan-document';
 const raw=(food:string,versionNumber:number)=>({versionNumber,publishedAt:'2026-09-21T18:00:00Z',snapshot:{plan:{title:'Plan_A #1 $500 50%'},patient:{full_name:'José & María'},professional:{full_name:'Nutrióloga Ñ',professional_title:'Nutrición'},prescription:{meal_distribution:{meal_times:[{id:'meal',display_name:'Comida',display_order:0}]}},calendar:[{day:'mon',assignments:[{meal_time_id:'meal',option_snapshot:{name:'Mi comida',entries:[{id:'food',name_snapshot:food,quantity:2,unit:'cup',food_snapshot:{group_code:'CEREALS_NO_FAT'}}]}}]}],debug:'SECRET'}});
 it('projects only the immutable snapshot and uses the same clinical blocks for PDF and TXT',()=>{
  const one=buildPlanDocument(raw('Arroz',1),{}),two=buildPlanDocument(raw('Tortillas',2),{});
@@ -45,5 +45,40 @@ it('puts the presentation before a single continuous dosing instruction in the p
   expect(pdf).toContain('Toma una cápsula al día con el desayuno durante dos meses.');
   expect(pdf.indexOf('Frasco de 60 cápsulas')).toBeLessThan(pdf.indexOf('Toma una cápsula'));
   expect(pdf).not.toContain('Porción diaria');
+ }
+});
+
+it('keeps patient details fixed, uses the selected order, and puts the first menu below the prescription',()=>{
+ const model=buildPlanDocument(raw('Arroz',1),{}, {
+  birthDate:'1990-06-15',pes:'Diagnóstico que se omitirá',objective:'Objetivo que se omitirá',instructions:'Sigue las indicaciones de prueba.',
+ });
+ model.nutrition={energy:2200,carbohydrate:302.5,protein:82.5,fat:73.3};
+ model.plan.supplements=[{name:'Suplemento de prueba',brand:'',presentation:'Frasco de 30 cápsulas',quantity:'',instructions:'Pauta de prueba.'}];
+ const selection=['supplements','instructions','meals'] as const;
+ expect(availablePlanExportSections(model)).toEqual(['diagnosis','objectives','instructions','supplements','meals']);
+ const txt=renderPlanText(model,selection);
+ const headings=['Paciente: José & María','Suplemento de prueba','Indicaciones para el paciente','Prescripción nutricional','Mi comida'];
+ const positions=headings.map(heading=>txt.indexOf(heading));
+ expect(positions.every(position=>position>=0)).toBe(true);
+ expect(positions).toEqual([...positions].sort((a,b)=>a-b));
+ expect(txt).not.toContain('que se omitirá');
+ expect(renderPlanText(model,[])).toContain('Fecha de nacimiento');
+ expect(renderPlanText(model,[])).not.toContain('Mi comida');
+ for(const design of ['current','formal'] as const){
+  const pages=new TextDecoder('windows-1252').decode(renderPlanPdf(model,null,design,selection)).match(/stream\n[\s\S]*?\nendstream/g)??[];
+  expect(pages).toHaveLength(2);
+  const [firstPage='',secondPage='']=pages;
+  expect(firstPage).toContain('DATOS DEL PACIENTE Y DEL PLAN');
+  expect(firstPage).toContain('Suplemento de prueba');
+  expect(firstPage).toContain('Indicaciones para el paciente');
+  expect(firstPage.indexOf('Suplemento de prueba')).toBeLessThan(firstPage.indexOf('Indicaciones para el paciente'));
+  expect(firstPage).not.toContain('Prescripción nutricional');
+  expect(secondPage).toContain('Prescripción nutricional');
+  expect(secondPage).toContain('Mi comida');
+  expect(secondPage.indexOf('Prescripción nutricional')).toBeLessThan(secondPage.indexOf('Mi comida'));
+  expect(pages.join('\n')).not.toContain('que se omitirá');
+  const mealsOnly=new TextDecoder('windows-1252').decode(renderPlanPdf(model,null,design,['meals'])).match(/stream\n[\s\S]*?\nendstream/g)??[];
+  expect(mealsOnly).toHaveLength(1);
+  expect(mealsOnly[0]).toContain('Mi comida');
  }
 });

@@ -1,4 +1,5 @@
 import type {PdfDesign} from './document-design.ts';
+import type {PlanExportSection} from './plan-export-sections.ts';
 import { productOriginAllowed, siteOrigin } from '../_shared/site.ts';
 import { createClient } from '@supabase/supabase-js';
 import { patientRegistrationMessages } from '../_shared/patient-registration.ts';
@@ -30,10 +31,18 @@ type MailContext = {sender_email:string;reply_to:string;can_manage:boolean;test_
 const mailContext = (actor?: string) => rpc<MailContext>('operational_mail_context',{p_actor:actor??null});
 const key = () => env('AGENDA_ENCRYPTION_KEY');
 const base64Bytes=(bytes:Uint8Array)=>{let text='';for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(text);};
-async function planDocument(plan:unknown,professional:unknown,format:'pdf'|'txt',design:PdfDesign='current'):Promise<Json> {
-  const {buildPlanDocument,renderPlanPdf,renderPlanText,planFileName}=await import('./plan-document.ts');
+async function planDocumentModel(plan:unknown,professional:unknown) {
+  const {buildPlanDocument}=await import('./plan-document.ts');
   const {loadPlanDocumentContext}=await import('./plan-document-context.ts');
-  const model=buildPlanDocument(plan,professional,await loadPlanDocumentContext(plan,db));
+  return buildPlanDocument(plan,professional,await loadPlanDocumentContext(plan,db));
+}
+async function planDocumentSections(plan:unknown,professional:unknown) {
+  const {availablePlanExportSections}=await import('./plan-document.ts');
+  return availablePlanExportSections(await planDocumentModel(plan,professional));
+}
+async function planDocument(plan:unknown,professional:unknown,format:'pdf'|'txt',design:PdfDesign,sections?:readonly PlanExportSection[]):Promise<Json> {
+  const {renderPlanPdf,renderPlanText,planFileName}=await import('./plan-document.ts');
+  const model=await planDocumentModel(plan,professional);
   let logo:string|null=null;
   const path=(professional as Json).logoPath;
   // Only an owner-bound storage path from the authorized SQL lookup, never a URL from the request.
@@ -47,7 +56,7 @@ async function planDocument(plan:unknown,professional:unknown,format:'pdf'|'txt'
       } catch { /* Optional malformed or oversized branding never hides the plan. */ }
     }
   }
-  const bytes=format==='pdf'?renderPlanPdf(model,logo,design):new TextEncoder().encode(renderPlanText(model));
+  const bytes=format==='pdf'?renderPlanPdf(model,logo,design,sections):new TextEncoder().encode(renderPlanText(model,sections));
   if(bytes.length>8*1024*1024)throw new Error('document_too_large');
   return {filename:planFileName(model,format),mime:format==='pdf'?'application/pdf':'text/plain;charset=utf-8',base64:base64Bytes(bytes)};
 }
@@ -313,7 +322,7 @@ async function handleAgenda(req: Request) {
       return respond(result);
     }
     if(op.startsWith('portal_')) {
-      try { return respond(await portalRequest(req,body,{rpc:args=>rpc('patient_portal',args),presence:args=>rpc('portal_professional_presence',args),owner:async req=>(await ownerFromRequest(req)).id,limit,mail:sendPortalMail,key:key(),document:planDocument})); }
+      try { return respond(await portalRequest(req,body,{rpc:args=>rpc('patient_portal',args),presence:args=>rpc('portal_professional_presence',args),owner:async req=>(await ownerFromRequest(req)).id,limit,mail:sendPortalMail,key:key(),document:planDocument,documentSections:planDocumentSections})); }
       catch(error) {
         const code=error instanceof Error?error.message:'';
         const safe=['portal_unavailable','email_required','stale_revision','invalid_consultation','invalid_plan','invalid_goal','document_too_large','identity_confirmation_required','invalid_input','invalid_code','invalid_action','unauthorized','rate_limited','note_limit','idempotency_mismatch','mail_not_connected','mail_send_failed','mail_delivery_unknown','email_test_mode'];

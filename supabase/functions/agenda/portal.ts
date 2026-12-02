@@ -2,6 +2,7 @@ import {pdfDesign,type PdfDesign} from './document-design.ts';
 import { codeHash, encrypt, decrypt, secretToken, sha256, normalizeEmail } from './security.ts';
 import { sanitizePortalContent, uuid } from './portal-content.ts';
 import { projectPortalPlan } from './portal-plan.ts';
+import { readPlanExportSections, type PlanExportSection } from './plan-export-sections.ts';
 
 type Json = Record<string, unknown>;
 type Dependencies = {
@@ -11,7 +12,8 @@ type Dependencies = {
   mail: (to: string, subject: string, message: string, id: string) => Promise<string>;
   presence?: (data: Json) => Promise<Json>;
   key: string;
-  document?: (plan:unknown,professional:unknown,format:'pdf'|'txt',design?:PdfDesign)=>Promise<Json>;
+  document?: (plan:unknown,professional:unknown,format:'pdf'|'txt',design:PdfDesign,sections?:readonly PlanExportSection[])=>Promise<Json>;
+  documentSections?: (plan:unknown,professional:unknown)=>Promise<PlanExportSection[]>;
 };
 const token = (v: unknown) => {
   if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{40,100}$/.test(v)) throw new Error('portal_unavailable');
@@ -75,11 +77,12 @@ export async function portalRequest(req: Request, body: Json, deps: Dependencies
     return result;
   }
   const allowed = body.op === 'portal_owner'
-    ? ['view', 'link', 'revoke', 'publish', 'messages', 'message', 'read', 'issue_code', 'plan', 'plan_options', 'plan_preview', 'share_plan','goal_candidates','clinical_candidates','plan_history','plan_version','export_plan']
+    ? ['view', 'link', 'revoke', 'publish', 'messages', 'message', 'read', 'issue_code', 'plan', 'plan_options', 'plan_preview', 'share_plan','goal_candidates','clinical_candidates','plan_history','plan_version','export_plan','plan_export_sections']
     : ['view', 'messages', 'message', 'read', 'notes', 'note', 'delete_note', 'logout', 'plan','export_plan'];
   if (!allowed.includes(action)) throw new Error('invalid_action');
   // Whitelist each payload; never spread untrusted JSON into actor fields.
   let data: Json = {};
+  let sections: PlanExportSection[] | undefined;
   if(action==='plan_history') {
     if(body.retireVersionId!==undefined) {
       if(body.offset!==undefined)throw new Error('invalid_input');
@@ -95,7 +98,8 @@ export async function portalRequest(req: Request, body: Json, deps: Dependencies
     if(body.format==='pdf')pdfDesign(body.design);
     else if(body.design!==undefined)throw new Error('invalid_input');
     if(body.format!=='pdf' && body.format!=='txt')throw new Error('invalid_action');
-    if(!owner && ('planId' in body || 'versionId' in body))throw new Error('invalid_action');
+    if(!owner && ('planId' in body || 'versionId' in body || 'sections' in body))throw new Error('invalid_action');
+    if(body.sections!==undefined)sections=readPlanExportSections(body.sections);
     data={format:body.format,...(owner?{versionId:uuid(body.versionId)}:{})};
     await deps.limit(`portal:export:${actor.owner||actor.sessionHash}`,10,300);
   }
@@ -132,13 +136,20 @@ export async function portalRequest(req: Request, body: Json, deps: Dependencies
     if (typeof cursor.at !== 'string' || cursor.at.length > 40 || !Number.isFinite(Date.parse(cursor.at))) throw new Error('invalid_input');
     data = { [body.before ? 'before' : 'after']: { id: uuid(cursor.id), at: cursor.at } };
   }
+  if(action==='plan_export_sections') {
+    if(!deps.documentSections)throw new Error('document_unavailable');
+    const versionId=uuid(body.versionId);
+    await deps.limit(`portal:export-sections:${actor.owner}`,30,300);
+    const {plan,professional}=await call('export_plan',{...actor,versionId,format:'pdf'});
+    return {sections:await deps.documentSections(plan,professional)};
+  }
   const result = await call(action, { ...actor, ...data });
   if (action === 'plan' || action === 'plan_preview' || action==='plan_version') return {plan:projectPortalPlan(result.plan)};
   if(action==='export_plan') {
     if(!deps.document)throw new Error('document_unavailable');
     const guidance = await call('view', actor);
     let document:Json;
-    try { document=await deps.document(result.plan,result.professional,body.format as 'pdf'|'txt',pdfDesign(body.design)); }
+    try { document=await deps.document(result.plan,result.professional,body.format as 'pdf'|'txt',pdfDesign(body.design),sections); }
     catch(error) {
       // Operational diagnostics only: never log document data or error messages,
       // which can contain user-provided text or storage identifiers.

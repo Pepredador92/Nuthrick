@@ -7,6 +7,7 @@ import {jsPDF} from 'jspdf';
 import {type DocumentField} from './document-layout.ts';
 import {pdfLayout,pdfFooters} from './pdf-layout.ts';
 import type {PdfDesign} from './document-design.ts';
+import {planExportSectionLabels,type PlanExportSection} from './plan-export-sections.ts';
 export type PlanDocumentContext = ClinicalGuidance & {
  birthDate?:string;sex?:string;recordReference?:string;
  consultationLabel?:string;consultationDate?:string;
@@ -49,16 +50,16 @@ const amount=(value:number)=>new Intl.NumberFormat('es-MX',{maximumFractionDigit
 const macroAmount=(value:number)=>new Intl.NumberFormat('es-MX',{maximumFractionDigits:1}).format(value);
 export type PlanDocumentBlock={kind:'day'|'meal'|'title'|'text'|'label'|'supplement-heading'|'supplement-title'|'supplement-text';text:string};
 /** Content blocks for plain-text exports. */
-export function planDocumentBlocks(model:PublishedNutritionPlanDocumentModel):PlanDocumentBlock[] {
+export function planDocumentBlocks(model:PublishedNutritionPlanDocumentModel,section?:'meals'|'supplements'|'shopping'):PlanDocumentBlock[] {
  const blocks:PlanDocumentBlock[]=[];
- if(model.plan.supplements?.length){
+ if((!section||section==='supplements')&&model.plan.supplements?.length){
   blocks.push({kind:'supplement-heading',text:'TU SUPLEMENTACIÓN'});
   for(const item of model.plan.supplements){
    blocks.push({kind:'supplement-title',text:item.name});
    for(const field of supplementDocumentFields(item))blocks.push({kind:'supplement-text',text:`${field.label}: ${field.value}`});
   }
  }
- for(const day of model.plan.days){
+ if(!section||section==='meals')for(const day of model.plan.days){
   blocks.push({kind:'day',text:day.name});
   if(day.text!==undefined){for(const line of day.text.split('\n'))blocks.push({kind:'text',text:line||' '});continue;}
   for(const meal of day.meals){
@@ -69,7 +70,7 @@ export function planDocumentBlocks(model:PublishedNutritionPlanDocumentModel):Pl
    if(alternatives.length){blocks.push({kind:'label',text:'Sustituciones'},{kind:'text',text:'Elige una alternativa; no la agregues a la porción.'});for(const i of alternatives)blocks.push({kind:'text',text:`${i.name}: ${i.alternatives.map(a=>`${amount(a.amount)} ${a.unit} de ${a.name}`).join(' o ')}.`});}
   }
  }
- if(model.plan.shoppingList){
+ if((!section||section==='shopping')&&model.plan.shoppingList){
   const list=model.plan.shoppingList;
   blocks.push({kind:'day',text:'Tu carrito del súper'},{kind:'text',text:groceryPeriod(list)});
   for(const group of groupGroceries(list.items)){blocks.push({kind:'label',text:group.label});for(const item of group.items)blocks.push({kind:'text',text:`${item.name} - ${amount(item.quantity)} ${item.unit}`});}
@@ -131,11 +132,33 @@ function planGuidanceTopics(model: PublishedNutritionPlanDocumentModel) {
  const goals = guidance.filter(card => card.title.startsWith('Objetivo '));
  const strategies = guidance.filter(card => card.title.startsWith('Estrategia '));
  return [
-  {title:'Diagnóstico nutricional',cards:diagnosis.length ? [{title:'PES aprobado',fields:diagnosis}] : []},
-  {title:'Objetivos acordados',cards:objective.length ? [{title:'Objetivo acordado',fields:objective},...goals] : goals},
-  {title:'Estrategias acordadas',cards:strategies},
-  {title:'Indicaciones para el paciente',cards:instructions.length ? [{title:'Indicaciones acordadas',fields:instructions}] : []},
+  {id:'diagnosis' as const,cards:diagnosis.length ? [{title:'PES aprobado',fields:diagnosis}] : []},
+  {id:'objectives' as const,cards:objective.length ? [{title:'Objetivo acordado',fields:objective},...goals] : goals},
+  {id:'strategies' as const,cards:strategies},
+  {id:'instructions' as const,cards:instructions.length ? [{title:'Indicaciones acordadas',fields:instructions}] : []},
  ].filter(topic => topic.cards.length);
+}
+
+function prescriptionFields(model:PublishedNutritionPlanDocumentModel) {
+ const nutrition=model.nutrition;
+ const energy=nutrition?.energy ? [{label:'Energía total',value:`${amount(nutrition.energy)} kcal / día`}] : [];
+ const macros=([['Carbohidratos',nutrition?.carbohydrate],['Proteínas',nutrition?.protein],['Grasas',nutrition?.fat]] as const)
+  .flatMap(([label,value])=>value===undefined?[]:[{label,value:`${macroAmount(value)} g`}]);
+ return {energy,macros};
+}
+
+export function availablePlanExportSections(model:PublishedNutritionPlanDocumentModel):PlanExportSection[] {
+ const {energy,macros}=prescriptionFields(model);
+ const available=new Set<PlanExportSection>(planGuidanceTopics(model).map(topic=>topic.id));
+ if(model.plan.supplements?.length)available.add('supplements');
+ if(model.plan.days.length||energy.length||macros.length)available.add('meals');
+ if(model.plan.shoppingList)available.add('shopping');
+ return [...available];
+}
+
+function orderedPlanExportSections(model:PublishedNutritionPlanDocumentModel,selection?:readonly PlanExportSection[]) {
+ const available=availablePlanExportSections(model);
+ return selection?.filter(section=>available.includes(section))??available;
 }
 /** Recognize the saved text-diet format without changing its clinical wording. */
 function textDietCards(text:string):{title:string;fields:DocumentField[]}[] {
@@ -150,25 +173,44 @@ function textDietCards(text:string):{title:string;fields:DocumentField[]}[] {
   return {title:meal?lines[0]:'Indicaciones del día',fields:[...(before.trim()?[{value:before}]:[]),{label:'Preparación',value:body,inlineLabel:true,spaceBefore:3}]};
  });
 }
-export function renderPlanPdf(model:PublishedNutritionPlanDocumentModel,logo:string|null=null,design:PdfDesign='current'):Uint8Array {
+export function renderPlanPdf(model:PublishedNutritionPlanDocumentModel,logo:string|null=null,design:PdfDesign='current',selection?:readonly PlanExportSection[]):Uint8Array {
  const pdf=new jsPDF({unit:'mm',format:'a4'}),layout=pdfLayout(pdf,model.professional,logo,design,{contacts:true,title:'Plan de alimentación',continuation:model.patientName});
  layout.section('Plan de alimentación','Documento nutricional personalizado');
  layout.card(model.patientName,planIdentityFields(model),{tone:'blue',columns:3,eyebrow:'DATOS DEL PACIENTE Y DEL PLAN'});
- for(const topic of planGuidanceTopics(model)){
-  layout.topic(topic.title);
-  for(const card of topic.cards)layout.card(card.title,card.fields,{tone:'mint',flow:true,justify:true});
+ const guidance=planGuidanceTopics(model);
+ for(const [index,section] of orderedPlanExportSections(model,selection).entries()){
+  if(section==='meals'){
+   renderMealPlanPdf(layout,model,index>0);
+  }else if(section==='supplements'){
+   layout.section('Tu suplementación');
+   for(const item of model.plan.supplements??[])layout.card(item.name,supplementDocumentFields(item),{tone:'mint',flow:true});
+  }else if(section==='shopping'&&model.plan.shoppingList){
+   const list=model.plan.shoppingList;
+   layout.section('Tu carrito del súper',groceryPeriod(list));
+   layout.card('Antes de comprar',[{value:'Revisa lo que ya tienes en casa. Las cantidades corresponden a las porciones del plan y conservan el estado indicado, crudo o cocido; no son conversiones a peso de compra ni a tamaños de envase.'}],{tone:'mint',justify:true});
+   for(const group of groupGroceries(list.items))for(let i=0;i<group.items.length;i+=12)layout.card(group.label+(i>0?' · continuación':''),group.items.slice(i,i+12).map(item=>({label:item.name,value:`${amount(item.quantity)} ${item.unit}`})),{tone:'mint',columns:2});
+  }else{
+   const topic=guidance.find(item=>item.id===section);
+   if(!topic)continue;
+   layout.section(planExportSectionLabels[topic.id]);
+   for(const card of topic.cards)layout.card(card.title,card.fields,{tone:'mint',flow:true,justify:true});
+  }
  }
- const n=model.nutrition;
- if(n?.energy&&n.energy>0){
-  layout.topic('Prescripción nutricional');
-  layout.card('Prescripción diaria',[{label:'Energía total',value:`${amount(n.energy)} kcal / día`}]);
-  const macros=[['Carbohidratos',n.carbohydrate],['Proteínas',n.protein],['Grasas',n.fat]].filter(([,value])=>value!==undefined).map(([label,value])=>({label:label as string,value:`${macroAmount(value as number)} g`}));
+ layout.flushSection();pdfFooters(pdf,design);return new Uint8Array(pdf.output('arraybuffer'));
+}
+
+function renderMealPlanPdf(layout:ReturnType<typeof pdfLayout>,model:PublishedNutritionPlanDocumentModel,startNewPage:boolean) {
+ const {energy,macros}=prescriptionFields(model);
+ if(startNewPage)layout.newPage();
+ if(energy.length||macros.length){
+  layout.section('Prescripción nutricional');
+  if(energy.length)layout.card('Prescripción diaria',energy);
   if(macros.length)layout.card('Macronutrientes totales',macros,{eyebrow:'Alimentos y suplementos',columns:3,metrics:true,tone:'mint'});
  }
  for(const day of model.plan.days){
-  layout.topic(day.name);
+  layout.section(day.name);
   if(day.text!==undefined){
-   for(const card of textDietCards(day.text))layout.card(card.title,card.fields,{justify:true,spaceAfter:8});
+   for(const card of textDietCards(day.text))layout.card(card.title,card.fields,{flow:true,justify:true,spaceAfter:8});
    continue;
   }
   for(const meal of day.meals){
@@ -176,32 +218,14 @@ export function renderPlanPdf(model:PublishedNutritionPlanDocumentModel,logo:str
    if(meal.instructions.length)fields.push({label:'Preparación',value:meal.instructions.join('\n\n'),inlineLabel:true,spaceBefore:3});
    const alternatives=meal.ingredients.filter(i=>i.alternatives.length);
    if(alternatives.length)fields.push({label:'Puedes sustituir',value:'Elige una alternativa; no la agregues a la porción.\n'+alternatives.map(i=>`${i.name}: ${i.alternatives.map(a=>`${amount(a.amount)} ${a.unit} de ${a.name}`).join(' o ')}.`).join('\n')});
-   layout.card(meal.title,fields,{eyebrow:[day.name,meal.name,meal.time].filter(Boolean).join(' · '),justify:true,spaceAfter:8});
+   layout.card(meal.title,fields,{eyebrow:[day.name,meal.name,meal.time].filter(Boolean).join(' · '),flow:true,justify:true,spaceAfter:8});
   }
  }
- if(model.plan.supplements?.length){
-  layout.topic('Tu suplementación');
-  for(const item of model.plan.supplements){
-   layout.card(item.name,supplementDocumentFields(item),{tone:'mint',flow:true});
-  }
- }
- if(model.plan.shoppingList){
-  const list=model.plan.shoppingList;
-  layout.topic('Tu carrito del súper',groceryPeriod(list));
-  layout.card('Antes de comprar',[{value:'Revisa lo que ya tienes en casa. Las cantidades corresponden a las porciones del plan y conservan el estado indicado, crudo o cocido; no son conversiones a peso de compra ni a tamaños de envase.'}],{tone:'mint',justify:true});
-  for(const group of groupGroceries(list.items))for(let i=0;i<group.items.length;i+=12)layout.card(group.label+(i>0?' · continuación':''),group.items.slice(i,i+12).map(item=>({label:item.name,value:`${amount(item.quantity)} ${item.unit}`})),{tone:'mint',columns:2});
- }
- layout.flushSection();pdfFooters(pdf,design);return new Uint8Array(pdf.output('arraybuffer'));
 }
-export function renderPlanText(model: PublishedNutritionPlanDocumentModel): string {
+export function renderPlanText(model:PublishedNutritionPlanDocumentModel,selection?:readonly PlanExportSection[]):string {
  const professional = model.professional;
  const field = ({label,value}: DocumentField) => label ? `${label}: ${value}` : value;
- const nutrition = model.nutrition;
- const nutrients = [
-  { label: 'Energía total', value: nutrition?.energy ? `${amount(nutrition.energy)} kcal / día` : '' },
-  ...([['Carbohidratos',nutrition?.carbohydrate],['Proteínas',nutrition?.protein],['Grasas',nutrition?.fat]] as const)
-   .flatMap(([label,value]) => value === undefined ? [] : [{ label,value: `${macroAmount(value)} g` }]),
- ].filter(item => item.value);
+ const guidance=planGuidanceTopics(model);
  return [
   'Nuthrick · Plan de alimentación',
   `Paciente: ${model.patientName}`,
@@ -210,10 +234,19 @@ export function renderPlanText(model: PublishedNutritionPlanDocumentModel): stri
   professional.licenseNumber ? `Cédula profesional: ${professional.licenseNumber}` : '',
   professional.businessName ?? '', professional.businessAddress ?? '', ...(professional.contactLines ?? []),
   ...planIdentityFields(model).map(field),
-  ...planGuidanceTopics(model).flatMap(topic => ['',topic.title,...topic.cards.flatMap(card => [card.title,...card.fields.map(field)])]),
-  ...(nutrients.length ? ['', 'Prescripción nutricional', ...nutrients.map(field)] : []),
-  ...planDocumentBlocks(model).flatMap(block =>
-   ['day','meal','supplement-heading','supplement-title'].includes(block.kind) ? ['',block.text] : [block.text]),
+  ...orderedPlanExportSections(model,selection).flatMap(section=>{
+   if(section==='meals'||section==='supplements'||section==='shopping'){
+    const {energy,macros}=prescriptionFields(model);
+    const nutrients=[...energy,...macros];
+    return [
+     ...(section==='meals'&&nutrients.length?['','Prescripción nutricional',...nutrients.map(field)]:[]),
+     ...planDocumentBlocks(model,section).flatMap(block=>
+      ['day','meal','supplement-heading','supplement-title'].includes(block.kind)?['',block.text]:[block.text]),
+    ];
+   }
+   const topic=guidance.find(item=>item.id===section);
+   return topic?['',planExportSectionLabels[topic.id],...topic.cards.flatMap(card=>[card.title,...card.fields.map(field)])]:[];
+  }),
   '',
  ].filter((line,index,all)=>line || (index>0 && all[index-1])).join('\n');
 }

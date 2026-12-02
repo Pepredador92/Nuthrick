@@ -3,7 +3,11 @@ import {fireEvent,render,screen,within} from '@testing-library/react';
 import {PublishedPlanHistory} from './PublishedPlanHistory';
 import {portalAction} from '@/src/services/patientPortal';
 const {versions}=vi.hoisted(()=>({versions:[{id:'v2',title:'Plan dos',version_number:2,published_at:'2026-09-21'},{id:'v1',title:'Plan uno',version_number:1,published_at:'2026-09-01'}]}));
-vi.mock('@/src/services/patientPortal',()=>({portalAction:vi.fn(async(_a,action,data)=>action==='plan_history'?data?.retireVersionId?{ok:true,removedFromSharedPlan:data.retireVersionId==='v2'}:{versions}:{plan:{title:data?.versionId==='v1'?'Arroz de v1':'Tortillas de v2',versionNumber:data?.versionId==='v1'?1:2,publishedAt:'2026-09-01',days:[]}})}));
+vi.mock('@/src/services/patientPortal',()=>({portalAction:vi.fn(async(_a,action,data)=>{
+ if(action==='plan_history')return data?.retireVersionId?{ok:true,removedFromSharedPlan:data.retireVersionId==='v2'}:{versions};
+ if(action==='plan_export_sections')return {sections:['meals']};
+ return {plan:{title:data?.versionId==='v1'?'Arroz de v1':'Tortillas de v2',versionNumber:data?.versionId==='v1'?1:2,publishedAt:'2026-09-01',days:[]}};
+})}));
 it('lists published versions separately and opens the selected immutable version without editing',async()=>{
  render(<PublishedPlanHistory patientId="p"/>);
  const old=(await screen.findByText('Plan uno')).closest('article')!;
@@ -13,7 +17,9 @@ it('lists published versions separately and opens the selected immutable version
  expect(portalAction).toHaveBeenCalledWith({patientId:'p'},'plan_version',{versionId:'v1'});
  fireEvent.click(screen.getByRole('button',{name:'Cerrar plan'}));
  fireEvent.click(within(old).getByRole('button',{name:'Exportar plan'}));
- expect(screen.getByRole('button',{name:'Descargar PDF'})).toBeVisible();expect(screen.getByRole('button',{name:'Descargar TXT'})).toBeVisible();
+ expect(await screen.findByRole('checkbox',{name:'Prescripción y dietas'})).toBeChecked();
+ expect(portalAction).toHaveBeenCalledWith({patientId:'p'},'plan_export_sections',{versionId:'v1'});
+ expect(screen.getByRole('button',{name:'Descargar PDF'})).toBeEnabled();expect(screen.getByRole('button',{name:'Descargar TXT'})).toBeEnabled();
 });
 
 it('retires an obsolete publication from history after confirmation',async()=>{

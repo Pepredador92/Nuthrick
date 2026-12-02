@@ -33,7 +33,7 @@ describe("patient-only portal boundary", () => {
       const d={...dependencies(),document:vi.fn(async()=>({base64:'SAFE'}))};
       d.rpc.mockImplementation(async data=>data.p_action==='view'?{revision:1,shared:{}}:{plan:{versionNumber:2},professional:{fullName:'Authorized professional'}});
       await portalRequest(req,{op:'portal_patient',session:secretToken(),action:'export_plan',format:'pdf',design,professional:{fullName:'Injected'}},d);
-      expect(d.document).toHaveBeenCalledWith({versionNumber:2},{fullName:'Authorized professional'},'pdf',design);
+      expect(d.document).toHaveBeenCalledWith({versionNumber:2},{fullName:'Authorized professional'},'pdf',design,undefined);
     }
     const d=dependencies();
     await expect(portalRequest(req,{op:'portal_patient',session:secretToken(),action:'export_plan',format:'pdf',design:'https://example.invalid/template'},d)).rejects.toThrow('invalid_input');
@@ -48,9 +48,37 @@ describe("patient-only portal boundary", () => {
         ? { revision: 1, shared: {} }
         : { plan: { versionNumber: 2 }, professional: { fullName: 'Authorized professional' } });
       await expect(portalRequest(req, { ...actor, action: 'export_plan', format: 'txt' }, d)).resolves.toEqual(document);
-      expect(d.document).toHaveBeenCalledWith({ versionNumber: 2 }, { fullName: 'Authorized professional' }, 'txt', 'current');
+      expect(d.document).toHaveBeenCalledWith({ versionNumber: 2 }, { fullName: 'Authorized professional' }, 'txt', 'current',undefined);
       expect(d.rpc.mock.calls[0][0].p_data).toMatchObject({ format: 'txt' });
     }
+  });
+
+  it('lists only section IDs for the authorized published version',async()=>{
+    const plan={versionNumber:2},professional={fullName:'Authorized professional'};
+    const d={...dependencies(),documentSections:vi.fn(async()=>['meals' as const])};
+    d.rpc.mockResolvedValueOnce({plan,professional});
+    const query={action:'plan_export_sections',versionId:owner};
+    await expect(portalRequest(req,{op:'portal_patient',session:secretToken(),...query},d)).rejects.toThrow('invalid_action');
+    expect(d.rpc).not.toHaveBeenCalled();
+    await expect(portalRequest(req,{op:'portal_owner',patientId,...query},d)).resolves.toEqual({sections:['meals']});
+    expect(d.rpc).toHaveBeenCalledExactlyOnceWith({p_action:'export_plan',p_data:{owner,patientId,versionId:owner,format:'pdf'}});
+    expect(d.documentSections).toHaveBeenCalledExactlyOnceWith(plan,professional);
+  });
+
+  it('keeps section selection out of authorization and sends only validated IDs to the renderer',async()=>{
+    const d={...dependencies(),document:vi.fn(async()=>({base64:'SAFE'}))};
+    const query={action:'export_plan',format:'pdf'};
+    const actor={op:'portal_owner',patientId,versionId:owner};
+    for (const sections of [null,'meals',['meals','meals'],['constructor'],['identity']]) {
+      await expect(portalRequest(req,{...actor,...query,sections},d)).rejects.toThrow('invalid_input');
+    }
+    await expect(portalRequest(req,{op:'portal_patient',session:secretToken(),...query,sections:['meals']},d)).rejects.toThrow('invalid_action');
+    expect(d.rpc).not.toHaveBeenCalled();
+    const plan={versionNumber:2},professional={fullName:'Authorized professional'},sections=['instructions','meals'];
+    d.rpc.mockImplementation(async data=>data.p_action==='view'?{revision:0,shared:{}}:{plan,professional});
+    await expect(portalRequest(req,{...actor,...query,sections},d)).resolves.toEqual({base64:'SAFE'});
+    expect(d.document).toHaveBeenCalledExactlyOnceWith(plan,professional,'pdf','current',sections);
+    expect(d.rpc.mock.calls[0][0].p_data).not.toHaveProperty('sections');
   });
 
   it('rejects patient version injection and TEX before reading a plan',async()=>{
