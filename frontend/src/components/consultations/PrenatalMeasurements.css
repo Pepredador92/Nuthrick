@@ -34,8 +34,11 @@ html[data-nuthrick-theme='night'] .prenatal-workspace {
 .prenatal-fields, .prenatal-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .85rem; }
 .prenatal-capture > .prenatal-field { max-width: 28rem; margin-bottom: .85rem; }
 .prenatal-field { display: block; min-width: 0; font-size: .875rem; font-weight: 600; }
-.prenatal-field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
-.prenatal-field-pair input { min-width: 0; }
+.prenatal-weekly-editor, .prenatal-weekly-list, .prenatal-weekly-pending { display: grid; gap: .65rem; margin-top: .85rem; }
+.prenatal-weekly-list { padding: 0; list-style: none; }
+.prenatal-weekly-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; border-top: 1px solid var(--prenatal-border); padding-top: .65rem; }
+.prenatal-weekly-list li > span { display: grid; gap: .2rem; font-size: .875rem; }
+.prenatal-weekly-pending { border-top: 1px solid var(--prenatal-border); padding-top: .65rem; }
 .prenatal-age { display: grid; align-content: center; gap: .25rem; color: var(--prenatal-muted); }
 .prenatal-optional, .prenatal-chart-values { border-top: 1px solid var(--prenatal-border); margin-top: 1rem; padding-top: .8rem; }
 .prenatal-optional summary, .prenatal-chart-values summary { font-size: .875rem; font-weight: 650; cursor: pointer; }

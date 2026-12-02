@@ -56,6 +56,7 @@ const prenatalCatalog = [
   ["prenatal_type", "Tipo de embarazo"],
   ["prenatal_weight_kg", "Peso pregestacional"],
   ["prenatal_weight_source", "Origen del peso pregestacional"],
+  ["prenatal_previous_weight", "Pesos por semana de gestación"],
   ["physical_activity_level", "Actividad física habitual"],
   ["relaxed_arm_circumference", "Circunferencia media del brazo"],
 ].map(([code, display_name]) => ({
@@ -108,7 +109,7 @@ describe("ConsultationMeasurements", () => {
 
     expect(await screen.findByRole("heading", { name: "Mediciones prenatales" })).toBeVisible();
     expect(prenatalApi.saveWorkspace).toHaveBeenCalledWith("consultation",
-      ["weight", "prenatal_weeks", "height", "prenatal_days", "prenatal_type", "prenatal_weight_kg", "prenatal_weight_source", "physical_activity_level"]);
+      ["weight", "prenatal_weeks", "height", "prenatal_days", "prenatal_type", "prenatal_weight_kg", "prenatal_weight_source", "physical_activity_level", "prenatal_previous_weight"]);
     expect(api.saveWorkspace).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Semanas de gestación")).toHaveValue("14");
     expect(screen.getByLabelText("Días adicionales")).toHaveValue("0");
@@ -119,6 +120,7 @@ describe("ConsultationMeasurements", () => {
     expect(screen.getByText("2,514 kcal/día")).toBeVisible();
     expect(screen.getByText("Dentro del intervalo orientativo")).toBeVisible();
     expect(screen.getByRole("heading", { name: "Seguimiento de ganancia gestacional" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Pesos por semana de gestación" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Guardar mediciones" }));
     expect(await screen.findByText("Mediciones prenatales guardadas.")).toBeVisible();
     expect(prenatalApi.save).toHaveBeenCalledWith("consultation", null, expect.objectContaining({

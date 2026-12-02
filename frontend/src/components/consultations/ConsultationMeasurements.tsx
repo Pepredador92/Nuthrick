@@ -359,7 +359,7 @@ export function ConsultationMeasurements({ consultation, patient, onPendingChang
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h5 className="text-sm font-semibold text-[#173d36]">Datos de gestación</h5>
                     <button type="button" className="nuth-button-secondary !px-3 !py-2 !text-xs"
-                      onClick={() => addDraftFields(idsForCodes([...prenatalCoreWorkspaceCodes, "physical_activity_level"]))}>
+                      onClick={() => addDraftFields(idsForCodes([...prenatalCoreWorkspaceCodes, "physical_activity_level", ...prenatalOptionalWorkspaceCodes.previous_weight]))}>
                       Agregar datos prenatales básicos
                     </button>
                   </div>

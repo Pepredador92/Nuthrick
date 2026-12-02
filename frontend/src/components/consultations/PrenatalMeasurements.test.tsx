@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Consultation, Patient } from "@/src/types/domain";
 import type { PrenatalContext, PrenatalRecord } from "@/src/services/prenatalMeasurements";
@@ -141,21 +141,61 @@ describe("private prenatal workspace", () => {
     expect(chart("Seguimiento de ganancia gestacional").getByText("Evolución de la paciente")).toBeVisible();
   });
 
-  it("saves an incomplete visit and rejects an invalid previous date without losing the draft", async () => {
+  it("saves an incomplete visit and preserves a previously dated weight", async () => {
+    const legacy = { ...first, consultation_id: consultation.id, date: "2026-11-27", previous_weight: 61, previous_date: "2026-11-10" };
+    api.load.mockResolvedValue({ records: [legacy], measurements: {} });
     api.save.mockResolvedValue({ records: [], measurements: { weight: 62 } });
     renderWorkspace();
     await screen.findByRole("heading", { name: "Mediciones prenatales" });
     write("Peso actual (kg)", "62");
-    write("Peso anterior del mismo embarazo (kg)", "61");
-    write("Fecha del peso anterior", "2026-11-27");
+    expect(screen.queryByLabelText("Fecha del peso anterior")).not.toBeInTheDocument();
+    expect(chart("Seguimiento de ganancia gestacional").getByText("61.00 kg")).toBeInTheDocument();
+    write("Actividad física habitual", "");
     fireEvent.click(screen.getByRole("button", { name: "Guardar mediciones" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("una fecha anterior");
-    expect(api.save).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Peso actual (kg)")).toHaveValue("62");
-    write("Peso anterior del mismo embarazo (kg)", "");
-    write("Fecha del peso anterior", "");
-    fireEvent.click(screen.getByRole("button", { name: "Guardar mediciones" }));
-    await waitFor(() => expect(api.save).toHaveBeenCalledWith("current", null,
-      expect.objectContaining({ gestation_days: null, pre_pregnancy_weight: null }), { weight: 62, height: 160 }));
+    await screen.findByText("Mediciones prenatales guardadas.");
+    expect(api.save).toHaveBeenCalledWith("current", "pregnancy",
+      expect.objectContaining({ activity: null, previous_weight: 61, previous_date: "2026-11-10" }), { weight: 62, height: 160 });
+  });
+
+  it("adds, edits and removes weights by gestational week, and saves the chart history", async () => {
+    const visit = { ...first, consultation_id: consultation.id, date: "2026-11-27", gestation_days: 98 };
+    const existing = { gestation_days: 77, days_known: true, weight: 61 };
+    const unrelated = { ...existing, pregnancy_id: another.pregnancy_id, weight: 91 };
+    const data = { records: [visit, another], measurements: { weight: 62, height: 160 } };
+    api.load.mockResolvedValue({ ...data, weekly_weights: [{ ...existing, pregnancy_id: visit.pregnancy_id }, unrelated] });
+    api.save.mockImplementation(async (_visit, _pregnancy, _context, _values, weights) => ({
+      ...data, weekly_weights: weights.next.map((point: typeof existing) => ({ ...point, pregnancy_id: visit.pregnancy_id })),
+    }));
+    renderWorkspace();
+    const panel = await screen.findByRole("region", { name: "Pesos por semana de gestación" });
+    const click = (name: string) => fireEvent.click(within(panel).getByRole("button", { name }));
+    expect(panel).not.toHaveTextContent("91 kg");
+
+    click("Agregar peso");
+    write("Semana del registro", "15");
+    write("Peso del registro (kg)", "61,4");
+    click("Agregar al registro");
+    expect(within(panel).getByRole("alert")).toHaveTextContent("ya haya transcurrido");
+    write("Semana del registro", "12");
+    click("Agregar al registro");
+    expect(chart("Seguimiento de ganancia gestacional").getByText("61.40 kg")).toBeInTheDocument();
+    expect(screen.getByText("333 g/semana")).toBeVisible();
+
+    click("Editar peso de Semana 12 · días sin registrar");
+    write("Días del registro (opcional)", "2");
+    write("Peso del registro (kg)", "61.5");
+    click("Aplicar cambios");
+    expect(chart("Seguimiento de ganancia gestacional").getByText("Semana 12 + 2 días")).toBeInTheDocument();
+    click("Quitar peso de Semana 11");
+    click("Sí, quitar");
+    expect(chart("Seguimiento de ganancia gestacional").queryByText("61.00 kg")).not.toBeInTheDocument();
+    expect(chart("Ganancia de peso acumulada").getByText("+2.0 kg")).toBeVisible();
+
+    click("Guardar cambios de peso");
+    await screen.findByText("Mediciones prenatales guardadas.");
+    expect(api.save).toHaveBeenCalledWith("current", "pregnancy", initialContext, data.measurements, {
+      expected: [existing], next: [{ gestation_days: 86, days_known: true, weight: 61.5 }],
+    });
+    expect(within(panel).getByRole("button", { name: "Editar peso de Semana 12 + 2 días" })).toBeVisible();
   });
 });

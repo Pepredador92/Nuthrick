@@ -2,6 +2,7 @@ import { supabase } from "@/src/lib/supabase";
 import {
   type PhysicalActivity,
   type PregnancyType,
+  type PrenatalWeeklyWeight,
   type WeightSource,
 } from "@/src/features/consultations/prenatalMeasurements";
 
@@ -27,6 +28,7 @@ export type PrenatalRecord = PrenatalContext & {
 export type PrenatalMeasurements = {
   records: PrenatalRecord[];
   measurements: Record<string, number | null>;
+  weekly_weights?: (PrenatalWeeklyWeight & { pregnancy_id: string })[];
 };
 
 export async function hasSavedPrenatalMeasurements(consultationId: string) {
@@ -56,16 +58,21 @@ export async function loadPrenatalMeasurements(consultationId: string): Promise<
 export async function savePrenatalMeasurements(
   consultationId: string, pregnancyId: string | null, context: PrenatalContext,
   measurements: Record<string, number | null>,
+  weights?: { expected: PrenatalWeeklyWeight[]; next: PrenatalWeeklyWeight[] },
 ): Promise<PrenatalMeasurements> {
-  const { data, error } = await supabase.rpc("save_prenatal_measurements", {
+  const args = {
     p_consultation_id: consultationId,
     p_pregnancy_id: pregnancyId,
     p_context: context,
     p_measurements: measurements,
-  });
+  };
+  const { data, error } = weights
+    ? await supabase.rpc("save_prenatal_measurements_with_weights", { ...args, p_expected: weights.expected, p_weights: weights.next })
+    : await supabase.rpc("save_prenatal_measurements", args);
   if (error || !data) {
     if (error?.code === "42501") throw new Error("Esta consulta ya no está disponible para guardar mediciones.");
-    if (error?.code === "23514") throw new Error("Revisa las fechas y los valores capturados antes de guardar.");
+    if (error?.code === "40001") throw new Error("Los pesos se actualizaron en otra consulta o pestaña. Abre Mediciones de nuevo para consultar la versión guardada.");
+    if (error?.code === "23514") throw new Error("Revisa la semana y los valores capturados antes de guardar.");
     throw new Error("No pudimos guardar las mediciones prenatales. Tus cambios siguen en pantalla.");
   }
   return data;

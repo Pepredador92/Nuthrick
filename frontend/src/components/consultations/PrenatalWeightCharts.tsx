@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  expectedGain, iomReferenceUrl,
+  expectedGain, gestationalWeekLabel, iomReferenceUrl,
   type ClinicalRange, type PrenatalWeightPoint,
 } from "@/src/features/consultations/prenatalMeasurements";
 import { formatPatientDate } from "@/src/features/patients/patientUtils";
@@ -85,7 +85,9 @@ export function PrenatalEvolutionChart({ points, baseline, rate, pointNotice, re
   const x = (week: number) => left + (week - minWeek) / (maxWeek - minWeek) * (width - left - right);
   const y = (gain: number) => bottom - (gain - lower) / (upper - lower) * (bottom - top);
   const start = rate && expectedGain(13 * 7, rate);
-  const ticks = width < 425 ? [14, 22, 30, 40] : [14, 18, 22, 26, 30, 34, 38, 40];
+  const ticks = minWeek < 13 || maxWeek > 40
+    ? [...new Set([minWeek, ...Array.from({ length: 8 }, (_, i) => 5 * (i + 1)).filter(week => week > minWeek && (width >= 425 || week % 10 === 0)), maxWeek])]
+    : width < 425 ? [14, 22, 30, 40] : [14, 18, 22, 26, 30, 34, 38, 40];
   const chartPoints = points.map((point) => ({ ...point, x: x(point.days / 7), y: y(point.weight - baseline) }));
   const showData = points.length > 0;
 
@@ -104,8 +106,8 @@ export function PrenatalEvolutionChart({ points, baseline, rate, pointNotice, re
           {start && bandEnd && <path className="prenatal-band" d={`M ${x(13)} ${y(start[0])} L ${x(40)} ${y(bandEnd[0])} L ${x(40)} ${y(bandEnd[1])} L ${x(13)} ${y(start[1])} Z`} />}
           {showData && <polyline className="prenatal-line" points={chartPoints.map((point) => `${point.x},${point.y}`).join(" ")} />}
           {chartPoints.map((point) => (
-            <circle key={point.date} className="prenatal-point" data-current={point.current || undefined} cx={point.x} cy={point.y} r={point.current ? 5.5 : 4.5}>
-              <title>{formatPatientDate(point.date)} · Semana {Math.floor(point.days / 7)} + {point.days % 7} días · {signedKg(point.weight - baseline)}</title>
+            <circle key={point.id} className="prenatal-point" data-current={point.current || undefined} cx={point.x} cy={point.y} r={point.current ? 5.5 : 4.5}>
+              <title>{gestationalWeekLabel(point.days, point.daysKnown)} · {formatKg(point.weight, 2)} kg · {signedKg(point.weight - baseline)}{point.date ? ` · ${formatPatientDate(point.date)}` : ""}</title>
             </circle>
           ))}
           {ticks.map((week) => <text key={week} x={x(week)} y={bottom + 18} textAnchor="middle">{week}</text>)}
@@ -121,8 +123,11 @@ export function PrenatalEvolutionChart({ points, baseline, rate, pointNotice, re
       {referenceNotice && <p className="prenatal-muted">{referenceNotice}</p>}
       {showData && <details className="prenatal-chart-values">
         <summary>Ver valores de la gráfica</summary>
-        <table><thead><tr><th>Fecha</th><th>Semana</th><th>Ganancia</th></tr></thead><tbody>
-          {points.map((point) => <tr key={point.date}><td>{formatPatientDate(point.date)}</td><td>{Math.floor(point.days / 7)}+{point.days % 7}</td><td>{signedKg(point.weight - baseline)}</td></tr>)}
+        <table><thead><tr><th>Edad gestacional</th><th>Peso</th><th>Ganancia</th></tr></thead><tbody>
+          {points.map((point) => <tr key={point.id}>
+            <td>{gestationalWeekLabel(point.days, point.daysKnown)}{point.date && <small className="block prenatal-muted">{formatPatientDate(point.date)}</small>}</td>
+            <td>{formatKg(point.weight, 2)} kg</td><td>{signedKg(point.weight - baseline)}</td>
+          </tr>)}
         </tbody></table>
       </details>}
     </section>

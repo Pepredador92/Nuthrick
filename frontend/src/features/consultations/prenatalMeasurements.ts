@@ -2,7 +2,7 @@ export const prenatalOptionalFields = {
   arm: "Circunferencia media del brazo",
   blood_pressure: "Presión arterial",
   edema: "Edema",
-  previous_weight: "Peso anterior del mismo embarazo",
+  previous_weight: "Pesos por semana de gestación",
 } as const;
 
 export type PrenatalOptionalField = keyof typeof prenatalOptionalFields;
@@ -130,7 +130,13 @@ export function evaluatePrenatalMeasurements(input: {
   return { bmi, category, gain, reference, range, energy, position };
 }
 
-export type PrenatalWeightPoint = { days: number; weight: number; date: string; current?: boolean };
+export type PrenatalWeeklyWeight = { gestation_days: number; days_known: boolean; weight: number };
+export type PrenatalWeightPoint = { id: string; days: number; weight: number; date?: string; daysKnown?: boolean; current?: boolean };
+
+export function gestationalWeekLabel(days: number, daysKnown = true) {
+  const week = `Semana ${Math.floor(days / 7)}`;
+  return !daysKnown ? `${week} · días sin registrar` : days % 7 ? `${week} + ${days % 7} días` : week;
+}
 
 export function daysBetween(first: string, last: string) {
   return Math.round((Date.parse(last + "T00:00:00Z") - Date.parse(first + "T00:00:00Z")) / 86_400_000);
@@ -138,6 +144,7 @@ export function daysBetween(first: string, last: string) {
 
 export function gainVelocity(points: readonly PrenatalWeightPoint[], current: PrenatalWeightPoint | null) {
   if (!current) return null;
-  const previous = points.findLast((point) => point.days < current.days && point.date < current.date);
+  const previous = points.findLast((point) => point.daysKnown !== false && point.days < current.days
+    && (!point.date || !current.date || point.date < current.date));
   return previous ? { rate: (current.weight - previous.weight) * 7 / (current.days - previous.days), previous } : null;
 }

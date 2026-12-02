@@ -6,15 +6,16 @@ import type { Consultation, Patient } from "@/src/types/domain";
 import { calculateAge, formatPatientDate } from "@/src/features/patients/patientUtils";
 import {
   activityOptions, clinicalNumber, daysBetween, driReferenceUrl, evaluatePrenatalMeasurements,
-  extractPrenatalInterview, gainVelocity, gestationalAge, maxReferenceGestation, prenatalCommonWorkspaceCodes,
+  extractPrenatalInterview, gainVelocity, gestationalAge, gestationalWeekLabel, maxReferenceGestation, prenatalCommonWorkspaceCodes,
   prenatalCoreWorkspaceCodes, prenatalOptionalWorkspaceCodes, weightSourceOptions,
-  type PhysicalActivity, type PregnancyType, type PrenatalOptionalField, type PrenatalWeightPoint, type WeightSource,
+  type PhysicalActivity, type PregnancyType, type PrenatalOptionalField, type PrenatalWeeklyWeight, type PrenatalWeightPoint, type WeightSource,
 } from "@/src/features/consultations/prenatalMeasurements";
 import {
   loadPrenatalMeasurements, savePrenatalMeasurements,
-  type PrenatalRecord, type PrenatalMeasurements as MeasurementData,
+  type PrenatalContext, type PrenatalRecord, type PrenatalMeasurements as MeasurementData,
 } from "@/src/services/prenatalMeasurements";
 import { formatKg, PrenatalEvolutionChart, PrenatalGainChart } from "./PrenatalWeightCharts";
+import { PrenatalWeeklyWeights } from "./PrenatalWeeklyWeights";
 import "./PrenatalMeasurements.css";
 
 type Props = {
@@ -38,8 +39,6 @@ type PrenatalDraft = {
   source: WeightSource | "";
   activity: PhysicalActivity | "";
   edema: string;
-  previousDate: string;
-  previousWeight: string;
 };
 
 const newPregnancy = "new";
@@ -67,29 +66,30 @@ function pregnancyDraft(record?: PrenatalRecord): PrenatalDraft {
     source: record?.weight_source ?? "",
     activity: record?.activity ?? "",
     edema: record?.edema == null ? "" : String(record.edema),
-    previousDate: record?.previous_date ?? "",
-    previousWeight: textValue(record?.previous_weight),
   };
 }
 
-function weightPoints(records: PrenatalRecord[], current: PrenatalWeightPoint | null) {
+function weightPoints(records: PrenatalRecord[], current: PrenatalWeightPoint | null, weekly: PrenatalWeeklyWeight[], gestation: number | null) {
   const points = new Map<string, PrenatalWeightPoint>();
   const chronological = records.toReversed();
   for (const record of chronological) {
     if (record.previous_weight !== null && record.previous_date && record.gestation_days !== null) {
       const days = record.gestation_days - daysBetween(record.previous_date, record.date);
       if (days >= 0 && days < record.gestation_days) {
-        points.set(record.previous_date, { date: record.previous_date, days, weight: record.previous_weight });
+        points.set(record.previous_date, { id: `visit:${record.previous_date}`, date: record.previous_date, days, weight: record.previous_weight });
       }
     }
   }
   for (const record of chronological) {
     if (record.weight !== null && record.gestation_days !== null) {
-      points.set(record.date, { date: record.date, days: record.gestation_days, weight: record.weight });
+      points.set(record.date, { id: `visit:${record.date}`, date: record.date, days: record.gestation_days, weight: record.weight });
     }
   }
-  if (current) points.set(current.date, current);
-  return [...points.values()].sort((a, b) => a.days - b.days || a.date.localeCompare(b.date));
+  if (current?.date) points.set(current.date, current);
+  const byWeek = weekly.filter(point => gestation === null || point.gestation_days <= gestation).map(point => ({
+    id: `week:${point.gestation_days}`, days: point.gestation_days, daysKnown: point.days_known, weight: point.weight,
+  }));
+  return [...byWeek, ...points.values()].sort((a, b) => a.days - b.days);
 }
 
 function referenceGuidance(gestationPending: boolean, type: PregnancyType | null, age: number | null, height: number | null) {
@@ -111,6 +111,8 @@ export function PrenatalMeasurements({
   const [pregnancy, setPregnancy] = useState("");
   const [draft, setDraft] = useState(pregnancyDraft);
   const [measurements, setMeasurements] = useState<Record<string, string>>({});
+  const [editedWeights, setEditedWeights] = useState<PrenatalWeeklyWeight[] | null>(null);
+  const [editingWeight, setEditingWeight] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -126,6 +128,8 @@ export function PrenatalMeasurements({
       setData(result);
       setPregnancy(current?.pregnancy_id ?? (result.records.length ? "" : newPregnancy));
       setDraft(pregnancyDraft(current));
+      setEditedWeights(null);
+      setEditingWeight(false);
       setMeasurements(Object.fromEntries(Object.entries(result.measurements).map(([key, value]) => [key, textValue(value)])));
       setError("");
       setLoading(false);
@@ -137,7 +141,8 @@ export function PrenatalMeasurements({
     return () => { active = false; };
   }, [consultation.id, attempt]);
 
-  useEffect(() => { onPendingChange(dirty || saving || loading); }, [dirty, saving, loading, onPendingChange]);
+  const pending = dirty || editedWeights !== null || editingWeight || saving || loading;
+  useEffect(() => { onPendingChange(pending); }, [pending, onPendingChange]);
 
   const interview = extractPrenatalInterview(answers);
   const age = calculateAge(patient.birth_date, new Date(clinicalDate + "T12:00:00"));
@@ -154,24 +159,19 @@ export function PrenatalMeasurements({
     && record.consultation_id !== consultation.id && record.date < clinicalDate && record.height !== null)?.height;
   const heightText = measurements.height ?? textValue(patient.height_cm ?? lastHeight);
   const height = clinicalNumber(heightText, 20, 300);
-  const previousWeight = clinicalNumber(draft.previousWeight, 0.1, 1000);
   const results = evaluatePrenatalMeasurements({ age, height, preWeight, weight, days: gestation,
     type: interview.gestationPending ? null : type, activity });
-  const currentPoint = gestation === null || weight === null ? null : { days: gestation, weight, date: clinicalDate, current: true };
+  const currentPoint = gestation === null || weight === null ? null : { id: `visit:${clinicalDate}`, days: gestation, weight, date: clinicalDate, current: true };
+  const currentRecord = data.records.find((record) => record.consultation_id === consultation.id);
+  const savedWeights = (data.weekly_weights ?? []).flatMap(({ pregnancy_id, ...point }) => pregnancy_id === pregnancy ? [point] : []);
+  const weeklyWeights = editedWeights ?? savedWeights;
   const loggedBefore = data.records.filter((record) => record.pregnancy_id === pregnancy && record.consultation_id !== consultation.id && record.date < clinicalDate);
-  const points = weightPoints(loggedBefore, currentPoint);
-  if (previousWeight !== null && draft.previousDate && gestation !== null) {
-    const elapsed = daysBetween(draft.previousDate, clinicalDate);
-    if (elapsed > 0 && elapsed <= gestation && !points.some((point) => point.date === draft.previousDate)) {
-      points.push({ date: draft.previousDate, days: gestation - elapsed, weight: previousWeight });
-      points.sort((a, b) => a.days - b.days || a.date.localeCompare(b.date));
-    }
-  }
+  const legacy = currentRecord && gestation !== null ? [{ ...currentRecord, date: clinicalDate, gestation_days: gestation, weight: null }] : [];
+  const points = weightPoints([...legacy, ...loggedBefore], currentPoint, weeklyWeights, gestation);
   const canCompareHistory = Boolean(pregnancy);
   const velocity = canCompareHistory ? gainVelocity(points, currentPoint) : null;
-  const weekLabel = gestation === null ? null : `Semana ${Math.floor(gestation / 7)}${gestation % 7 ? ` + ${gestation % 7} días` : ""}`;
+  const weekLabel = gestation === null ? null : gestationalWeekLabel(gestation);
   const episodes = [...new Map(data.records.toReversed().map((record) => [record.pregnancy_id, record])).values()].reverse();
-  const currentRecord = data.records.find((record) => record.consultation_id === consultation.id);
 
   const markEdited = () => { setDirty(true); setNotice(""); setError(""); };
   const edit = <K extends keyof typeof draft,>(key: K, value: (typeof draft)[K]) => {
@@ -190,25 +190,22 @@ export function PrenatalMeasurements({
     else setDraft((current) => ({
       ...current, type: existing.find((record) => record.pregnancy_type)?.pregnancy_type ?? "",
       preWeight: textValue(baseline?.pre_pregnancy_weight), source: baseline?.weight_source ?? "",
-      previousDate: "", previousWeight: "",
     }));
     markEdited();
   };
 
   const save = async () => {
-    if (saving) return;
+    if (saving || editingWeight) return;
     if (!pregnancy) { setError("Elige a qué embarazo corresponde esta medición."); return; }
     if ((weeks !== "" || days !== "") && gestation === null) {
       setError("Revisa la edad gestacional. Usa semanas completas y de 0 a 6 días adicionales.");
       return;
     }
     if (preWeightText.trim() && preWeight === null) { setError("Revisa el peso pregestacional en kg."); return; }
-    if (draft.previousDate || draft.previousWeight.trim()) {
-      const elapsed = daysBetween(draft.previousDate, clinicalDate);
-      if (previousWeight === null || !draft.previousDate || !Number.isFinite(elapsed) || elapsed <= 0 || (gestation !== null && elapsed > gestation)) {
-        setError("Registra un peso válido y una fecha anterior de este mismo embarazo.");
-        return;
-      }
+    if (editedWeights && gestation !== null && editedWeights.some(point => point.gestation_days > gestation
+      && !savedWeights.some(saved => saved.gestation_days === point.gestation_days && saved.weight === point.weight && saved.days_known === point.days_known))) {
+      setError("Revisa que los nuevos pesos correspondan a semanas o días que ya hayan transcurrido.");
+      return;
     }
     const payload: Record<string, number | null> = {};
     const specs = [
@@ -230,22 +227,27 @@ export function PrenatalMeasurements({
         setError("Guarda los datos de la consulta antes de guardar las mediciones.");
         return;
       }
-      const saved = await savePrenatalMeasurements(consultation.id, pregnancy === newPregnancy ? null : pregnancy, {
+      const context: PrenatalContext = {
         gestation_days: gestation,
         pregnancy_type: type,
         pre_pregnancy_weight: preWeight,
         weight_source: preWeight === null ? null : (source || "unspecified"),
         activity,
         edema: draft.edema ? draft.edema === "true" : null,
-        previous_weight: previousWeight,
-        previous_date: draft.previousDate || null,
-      }, payload);
+        previous_weight: currentRecord?.previous_weight ?? null,
+        previous_date: currentRecord?.previous_date ?? null,
+      };
+      const pregnancyId = pregnancy === newPregnancy ? null : pregnancy;
+      const saved = editedWeights === null
+        ? await savePrenatalMeasurements(consultation.id, pregnancyId, context, payload)
+        : await savePrenatalMeasurements(consultation.id, pregnancyId, context, payload, { expected: savedWeights, next: editedWeights });
       const current = saved.records.find((record) => record.consultation_id === consultation.id);
       setData(saved);
       setPregnancy(current?.pregnancy_id ?? pregnancy);
       setDraft(pregnancyDraft(current));
       setMeasurements(Object.fromEntries(Object.entries(saved.measurements).map(([key, value]) => [key, textValue(value)])));
       setDirty(false);
+      setEditedWeights(null);
       setNotice("Mediciones prenatales guardadas.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No pudimos guardar las mediciones.");
@@ -281,10 +283,6 @@ export function PrenatalMeasurements({
     presence_of_edema: <Field label="Edema"><select className={selectClass} value={draft.edema} onChange={(event) => edit("edema", event.target.value)}>
       <option value="">Sin registrar</option><option value="false">Ausente</option><option value="true">Presente</option>
     </select></Field>,
-    prenatal_previous_weight: <div className="prenatal-field-pair">
-      <NumberField label="Peso anterior del mismo embarazo (kg)" value={draft.previousWeight} onChange={(value) => edit("previousWeight", value)} />
-      <Field label="Fecha del peso anterior"><Input className="mt-1.5" type="date" value={draft.previousDate} max={clinicalDate} onChange={(event) => edit("previousDate", event.target.value)} /></Field>
-    </div>,
   };
   const fieldCodes = workspaceCodes ?? [...prenatalCommonWorkspaceCodes, ...prenatalCoreWorkspaceCodes, "physical_activity_level",
     ...optionalFields.flatMap(field => prenatalOptionalWorkspaceCodes[field])];
@@ -312,7 +310,7 @@ export function PrenatalMeasurements({
       <div><h2>Mediciones prenatales</h2><p>Registra el peso de la consulta y revisa su evolución durante el embarazo.</p></div>
       <div className="flex flex-wrap gap-2">
         {onEditWorkspace && <button type="button" className="nuth-button-secondary" disabled={saving || workspaceSaving} onClick={onEditWorkspace}><Settings2 size={16} /> Editar espacio</button>}
-        <button type="button" className="nuth-button" disabled={saving || workspaceSaving} onClick={() => void save()}><Save size={16} />{saving ? "Guardando…" : "Guardar mediciones"}</button>
+        <button type="button" className="nuth-button" disabled={saving || workspaceSaving || editingWeight} onClick={() => void save()}><Save size={16} />{saving ? "Guardando…" : "Guardar mediciones"}</button>
       </div>
     </header>
     {error && <p className="prenatal-alert" role="alert">{error}</p>}
@@ -325,7 +323,7 @@ export function PrenatalMeasurements({
       </div>
       {episodes.some((episode) => episode.consultation_id !== consultation.id) &&
         <Field label="Embarazo al que corresponde la medición">
-          <select className={selectClass} value={pregnancy} onChange={(event) => changePregnancy(event.target.value)}>
+          <select className={selectClass} value={pregnancy} disabled={editedWeights !== null || editingWeight} onChange={(event) => changePregnancy(event.target.value)}>
             <option value="" disabled>Selecciona un embarazo</option>
             {episodes.map((episode) => <option key={episode.pregnancy_id} value={episode.pregnancy_id}>Registro del {formatPatientDate(episode.date)}</option>)}
             {!currentRecord && <option value={newPregnancy}>Registrar un embarazo nuevo</option>}
@@ -338,6 +336,10 @@ export function PrenatalMeasurements({
       {workspaceCodes && prenatalCoreWorkspaceCodes.some(code => !workspaceCodes.includes(code)) &&
         <p className="prenatal-muted">Puedes agregar los datos prenatales que te falten desde Editar espacio.</p>}
     </fieldset>
+    {(fieldCodes.includes("prenatal_previous_weight") || savedWeights.length > 0 || editedWeights !== null) && <PrenatalWeeklyWeights key={pregnancy} weights={weeklyWeights} gestation={gestation} disabled={saving || workspaceSaving === true || !pregnancy}
+      pending={editedWeights !== null} onSave={() => void save()}
+      onChange={(weights) => { setEditedWeights(weights); setError(""); setNotice(""); }}
+      onEditing={setEditingWeight} onDiscard={() => { setEditedWeights(null); setError(""); }} />}
     <div className="prenatal-results" aria-label="Resultados prenatales">
       <section className="prenatal-card">
         <h3>IMC pregestacional</h3>
@@ -348,8 +350,8 @@ export function PrenatalMeasurements({
       </section>
       <section className="prenatal-card">
         <h3>Ritmo entre mediciones</h3>
-        {velocity ? <><strong className="prenatal-result-value">{Math.round(velocity.rate * 1000).toLocaleString("es-MX")} g/semana</strong><p className="prenatal-muted">Desde el {formatPatientDate(velocity.previous.date)}</p></>
-          : <p className="prenatal-muted">Se calcula con dos pesos fechados de este embarazo.</p>}
+        {velocity ? <><strong className="prenatal-result-value">{Math.round(velocity.rate * 1000).toLocaleString("es-MX")} g/semana</strong><p className="prenatal-muted">Desde {gestationalWeekLabel(velocity.previous.days).toLocaleLowerCase("es-MX")}</p></>
+          : <p className="prenatal-muted">Se calcula con dos pesos de este embarazo con edades gestacionales distintas.</p>}
         {results.reference && <p className="prenatal-muted">Referencia del 2.º y 3.º trimestre · {results.reference.rate.map((rate) => Math.round(1000 * rate)).join(" a ")} g/semana</p>}
       </section>
       <section className="prenatal-card">
