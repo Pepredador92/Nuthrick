@@ -23,6 +23,7 @@ export type PrenatalRecord = PrenatalContext & {
   date: string;
   weight: number | null;
   height: number | null;
+  arm_circumference?: number | null;
 };
 
 export type PrenatalMeasurements = {

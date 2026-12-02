@@ -23,6 +23,7 @@ export type PhysicalActivity = "inactive" | "low_active" | "active" | "very_acti
 export type PregnancyType = "single" | "multiple";
 export type WeightSource = "documented" | "reported" | "estimated" | "unspecified";
 export type ClinicalRange = readonly [number, number];
+export const prenatalReferenceStartWeek = 13;
 export const maxReferenceGestation = 42 * 7 + 6;
 
 export const activityOptions: Record<PhysicalActivity, string> = {
@@ -100,8 +101,8 @@ export function extractPrenatalInterview(answers: Readonly<Record<string, unknow
 
 /** Linear approximation of IOM 2009 trimester gain and rates. */
 export function expectedGain(days: number, rate: ClinicalRange): ClinicalRange | null {
-  if (days < 13 * 7 || days > maxReferenceGestation) return null;
-  const elapsed = days / 7 - 13;
+  if (days < prenatalReferenceStartWeek * 7 || days > maxReferenceGestation) return null;
+  const elapsed = days / 7 - prenatalReferenceStartWeek;
   return [0.5 + elapsed * rate[0], 2 + elapsed * rate[1]];
 }
 
@@ -131,7 +132,9 @@ export function evaluatePrenatalMeasurements(input: {
 }
 
 export type PrenatalWeeklyWeight = { gestation_days: number; days_known: boolean; weight: number };
-export type PrenatalWeightPoint = { id: string; days: number; weight: number; date?: string; daysKnown?: boolean; current?: boolean };
+export type PrenatalObservation = { id: string; days: number; date?: string; daysKnown?: boolean; current?: boolean };
+export type PrenatalWeightPoint = PrenatalObservation & { weight: number };
+export type PrenatalArmPoint = PrenatalObservation & { circumference: number };
 
 export function gestationalWeekLabel(days: number, daysKnown = true) {
   const week = `Semana ${Math.floor(days / 7)}`;

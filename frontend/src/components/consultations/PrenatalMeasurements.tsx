@@ -8,13 +8,14 @@ import {
   activityOptions, clinicalNumber, daysBetween, driReferenceUrl, evaluatePrenatalMeasurements,
   extractPrenatalInterview, gainVelocity, gestationalAge, gestationalWeekLabel, maxReferenceGestation, prenatalCommonWorkspaceCodes,
   prenatalCoreWorkspaceCodes, prenatalOptionalWorkspaceCodes, weightSourceOptions,
-  type PhysicalActivity, type PregnancyType, type PrenatalOptionalField, type PrenatalWeeklyWeight, type PrenatalWeightPoint, type WeightSource,
+  type PhysicalActivity, type PregnancyType, type PrenatalArmPoint, type PrenatalOptionalField, type PrenatalWeeklyWeight,
+  type PrenatalWeightPoint, type WeightSource,
 } from "@/src/features/consultations/prenatalMeasurements";
 import {
   loadPrenatalMeasurements, savePrenatalMeasurements,
   type PrenatalContext, type PrenatalRecord, type PrenatalMeasurements as MeasurementData,
 } from "@/src/services/prenatalMeasurements";
-import { formatKg, PrenatalEvolutionChart, PrenatalGainChart } from "./PrenatalWeightCharts";
+import { formatKg, PrenatalArmEvolutionChart, PrenatalEvolutionChart, PrenatalGainChart } from "./PrenatalWeightCharts";
 import { PrenatalWeeklyWeights } from "./PrenatalWeeklyWeights";
 import "./PrenatalMeasurements.css";
 
@@ -69,7 +70,7 @@ function pregnancyDraft(record?: PrenatalRecord): PrenatalDraft {
   };
 }
 
-function weightPoints(records: PrenatalRecord[], current: PrenatalWeightPoint | null, weekly: PrenatalWeeklyWeight[], gestation: number | null) {
+function weightPoints(records: PrenatalRecord[], current: PrenatalWeightPoint | null, weekly: PrenatalWeeklyWeight[]) {
   const points = new Map<string, PrenatalWeightPoint>();
   const chronological = records.toReversed();
   for (const record of chronological) {
@@ -86,7 +87,7 @@ function weightPoints(records: PrenatalRecord[], current: PrenatalWeightPoint | 
     }
   }
   if (current?.date) points.set(current.date, current);
-  const byWeek = weekly.filter(point => gestation === null || point.gestation_days <= gestation).map(point => ({
+  const byWeek = weekly.map(point => ({
     id: `week:${point.gestation_days}`, days: point.gestation_days, daysKnown: point.days_known, weight: point.weight,
   }));
   return [...byWeek, ...points.values()].sort((a, b) => a.days - b.days);
@@ -165,9 +166,20 @@ export function PrenatalMeasurements({
   const currentRecord = data.records.find((record) => record.consultation_id === consultation.id);
   const savedWeights = (data.weekly_weights ?? []).flatMap(({ pregnancy_id, ...point }) => pregnancy_id === pregnancy ? [point] : []);
   const weeklyWeights = editedWeights ?? savedWeights;
-  const loggedBefore = data.records.filter((record) => record.pregnancy_id === pregnancy && record.consultation_id !== consultation.id && record.date < clinicalDate);
-  const legacy = currentRecord && gestation !== null ? [{ ...currentRecord, date: clinicalDate, gestation_days: gestation, weight: null }] : [];
-  const points = weightPoints([...legacy, ...loggedBefore], currentPoint, weeklyWeights, gestation);
+  const pregnancyVisits = data.records.filter((record) => record.pregnancy_id === pregnancy && record.consultation_id !== consultation.id);
+  const legacy = currentRecord && currentRecord.pregnancy_id === pregnancy && gestation !== null
+    ? [{ ...currentRecord, date: clinicalDate, gestation_days: gestation, weight: null }] : [];
+  const points = weightPoints([...legacy, ...pregnancyVisits], currentPoint, weeklyWeights);
+  const armPoints: PrenatalArmPoint[] = pregnancyVisits.flatMap(record => {
+    const circumference = clinicalNumber(record.arm_circumference, 0.1, 150);
+    return record.gestation_days !== null && circumference !== null
+      ? [{ id: record.consultation_id, days: record.gestation_days, date: record.date, circumference }] : [];
+  });
+  const currentArm = clinicalNumber(measurements.relaxed_arm_circumference, 0.1, 150);
+  if (gestation !== null && currentArm !== null) armPoints.push({
+    id: consultation.id, days: gestation, date: clinicalDate, circumference: currentArm, current: true,
+  });
+  armPoints.sort((a, b) => a.days - b.days);
   const canCompareHistory = Boolean(pregnancy);
   const velocity = canCompareHistory ? gainVelocity(points, currentPoint) : null;
   const weekLabel = gestation === null ? null : gestationalWeekLabel(gestation);
@@ -369,5 +381,6 @@ export function PrenatalMeasurements({
       ? <PrenatalEvolutionChart points={points} baseline={preWeight} rate={results.reference?.rate ?? null}
         pointNotice={pointNotice} referenceNotice={referenceNotice} />
       : <section className="prenatal-card"><h3>Seguimiento de ganancia gestacional</h3><p className="prenatal-muted">{canCompareHistory ? "Registra el peso pregestacional para ver la ganancia por semana." : "Selecciona el embarazo para ver su evolución."}</p></section>}
+    {canCompareHistory && <PrenatalArmEvolutionChart points={armPoints} />}
   </section>;
 }

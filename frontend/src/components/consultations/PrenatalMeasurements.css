@@ -57,6 +57,12 @@ html[data-nuthrick-theme='night'] .prenatal-workspace {
 .prenatal-plot { margin-top: .7rem; min-width: 0; }
 .prenatal-plot svg { display: block; }
 .prenatal-plot text { fill: var(--prenatal-muted); font-size: 12px; }
+.prenatal-chart-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.prenatal-plot .prenatal-point-label { fill: var(--prenatal-ink); font-weight: 700; paint-order: stroke; stroke: var(--prenatal-surface); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.prenatal-plot .prenatal-reference-tick { fill: var(--prenatal-range); font-weight: 750; }
+.prenatal-plot-marker { cursor: pointer; }
+.prenatal-plot-marker:focus-visible .prenatal-point, .prenatal-plot-marker[aria-pressed='true'] .prenatal-point { stroke: var(--prenatal-ink); stroke-width: 3; }
+.prenatal-plot-selection { color: var(--prenatal-patient); font-weight: 650; }
 .prenatal-gridline { stroke: var(--prenatal-border); stroke-dasharray: 4 5; }
 .prenatal-band { fill: var(--prenatal-range-fill); stroke: var(--prenatal-range); stroke-width: 1.5; }
 .prenatal-line { fill: none; stroke: var(--prenatal-patient); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }

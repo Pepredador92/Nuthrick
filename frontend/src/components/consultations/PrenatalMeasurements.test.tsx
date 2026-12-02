@@ -23,7 +23,7 @@ const first: PrenatalRecord = {
 const another: PrenatalRecord = { ...first, consultation_id: "other", pregnancy_id: "other-pregnancy", date: "2026-11-12", gestation_days: 112, weight: 90 };
 
 const renderWorkspace = (answers: Record<string, unknown> = {}) => render(<PrenatalMeasurements
-  consultation={consultation} patient={patient} answers={answers} clinicalDate="2026-11-27" optionalFields={["previous_weight"]}
+  consultation={consultation} patient={patient} answers={answers} clinicalDate="2026-11-27" optionalFields={["previous_weight", "arm"]}
   beforeSave={async () => true} onPendingChange={vi.fn()} openInterview={vi.fn()} />);
 const write = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const chart = (name: string) => within(screen.getByRole("heading", { name }).closest("section")!);
@@ -94,6 +94,51 @@ describe("private prenatal workspace", () => {
     expect(data.getByText("+2.0 kg")).toBeInTheDocument();
     expect(data.getByText("+3.6 kg")).toBeInTheDocument();
     expect(container.querySelectorAll(".prenatal-point")).toHaveLength(2);
+  });
+
+  it("plots retrospectively captured weights by gestational age, with readable labels and the reference start", async () => {
+    const visit = { ...first, consultation_id: consultation.id, date: "2026-11-27", gestation_days: 96, weight: 64 };
+    api.load.mockResolvedValue({ records: [visit], measurements: { weight: 64 }, weekly_weights: [
+      { pregnancy_id: visit.pregnancy_id, gestation_days: 35, days_known: false, weight: 65 },
+      { pregnancy_id: visit.pregnancy_id, gestation_days: 28, days_known: false, weight: 65.7 },
+    ] });
+    const { container } = renderWorkspace();
+    await screen.findByRole("heading", { name: "Seguimiento de ganancia gestacional" });
+    const history = chart("Seguimiento de ganancia gestacional");
+    expect(history.getAllByRole("button", { name: /^Semana/ }).map(button => button.getAttribute("aria-label"))).toEqual([
+      expect.stringContaining("Semana 4 · días sin registrar · +5.7 kg"),
+      expect.stringContaining("Semana 5 · días sin registrar · +5.0 kg"),
+      expect.stringContaining("Semana 13 + 5 días · +4.0 kg"),
+    ]);
+    expect(Array.from(container.querySelectorAll(".prenatal-point-label")).map(label => label.textContent)).toEqual([
+      "+4.0 kg", "+5.7 kg", "+5.0 kg",
+    ]);
+    expect(container.querySelector(".prenatal-reference-tick")).toHaveTextContent("13");
+    expect(Array.from(container.querySelectorAll(".prenatal-week-tick")).map(tick => tick.textContent)).toEqual(expect.arrayContaining(["4", "5", "13"]));
+    expect(history.queryByText("40", { exact: true })).not.toBeInTheDocument();
+    fireEvent.click(history.getByRole("button", { name: "Ver hasta la semana 40" }));
+    expect(history.getByText("40", { exact: true })).toBeInTheDocument();
+    fireEvent.keyDown(history.getByRole("button", { name: /^Semana 13/ }), { key: "Enter" });
+    expect(history.getByRole("status")).toHaveTextContent("Peso 64.00 kg");
+  });
+
+  it("shows later measurements of the same pregnancy and draws arm history independently of weight", async () => {
+    const visit = { ...first, consultation_id: consultation.id, date: "2026-11-27", gestation_days: 112, weight: 64 };
+    const later = { ...first, consultation_id: "later", date: "2026-12-25", gestation_days: 140, weight: 65, arm_circumference: 31.1 };
+    api.load.mockResolvedValue({ records: [later, visit, { ...another, arm_circumference: 55 }],
+      measurements: { weight: 64 }, weekly_weights: [
+        { pregnancy_id: visit.pregnancy_id, gestation_days: 126, days_known: true, weight: 64.5 },
+      ] });
+    renderWorkspace();
+    await screen.findByRole("heading", { name: "Seguimiento de ganancia gestacional" });
+    expect(screen.queryByRole("heading", { name: "Circunferencia del brazo relajado" })).not.toBeInTheDocument();
+    expect(chart("Seguimiento de ganancia gestacional").getByRole("button", { name: /^Semana 18.*\+4\.5 kg/ })).toBeInTheDocument();
+    expect(chart("Seguimiento de ganancia gestacional").getByRole("button", { name: /^Semana 20.*\+5\.0 kg/ })).toBeInTheDocument();
+    write("Circunferencia media del brazo (cm)", "31.8");
+    const arm = chart("Circunferencia del brazo relajado");
+    expect(arm.getByRole("button", { name: /^Semana 16.*31\.8 cm/ })).toBeVisible();
+    expect(arm.getByRole("button", { name: /^Semana 20.*31\.1 cm/ })).toBeVisible();
+    expect(arm.queryByText(/55 cm|Intervalo orientativo/)).not.toBeInTheDocument();
   });
 
   it("explains the missing data under each chart and clears the notices when the data is entered", async () => {
