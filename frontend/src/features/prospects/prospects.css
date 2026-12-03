@@ -1,0 +1,49 @@
+.support-dialog.prospect-dialog {
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(720px, calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))));
+  background: var(--nuth-surface, #fff);
+  color: var(--nuth-ink, #173d36);
+  border-color: var(--nuth-line, #dce6df);
+  font-family: var(--font-sans, Arial), sans-serif;
+}
+.support-dialog.prospect-dialog::backdrop { background: #102d275c; }
+.prospect-dialog .prospect-dialog-shell { max-height: inherit; }
+.prospect-header {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .75rem;
+  border-bottom: 1px solid var(--nuth-line, #dce6df);
+  padding: 1rem 1.25rem;
+}
+.prospect-title {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.prospect-title svg { flex: none; }
+.prospect-welcome { display: grid; gap: .65rem; padding: .85rem 1.25rem; font-size: .875rem; }
+.prospect-close { padding: .45rem; border-radius: .65rem; }
+.prospect-close:hover { background: var(--nuth-surface-soft, #f3f7f4); }
+.prospect-muted { color: var(--nuth-muted, #566c65); }
+.prospect-faq, .prospect-answer {
+  display: block;
+  border: 1px solid var(--nuth-line, #d7e4da);
+  border-radius: .75rem;
+  padding: .55rem .75rem;
+  overflow-wrap: anywhere;
+}
+.prospect-faq { width: 100%; text-align: left; font-size: .875rem; }
+.prospect-faq:hover, .prospect-faq[aria-expanded='true'], .prospect-faq[aria-pressed='true'], .prospect-answer { background: var(--nuth-surface-soft, #f3f7f4); }
+.prospect-dialog .prospect-composer { background: var(--nuth-surface, #fff); border-color: var(--nuth-line, #dce6df); }
+.prospect-dialog .prospect-messages { flex: none; min-height: 0; max-height: min(250px, 38dvh); }
+.prospect-messages .support-message { background: var(--nuth-surface-soft, #f3f7f4); border-color: var(--nuth-line, #dce6df); }
+.prospect-messages .support-message-own { background: color-mix(in srgb, var(--nuth-surface, #fff) 85%, var(--nuth-action, #116f74)); }

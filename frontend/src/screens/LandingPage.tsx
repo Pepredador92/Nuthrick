@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Public links cross the SSR marketing / React Router product boundary. */
 import { ArrowRight, CalendarCheck, ClipboardList, MessageCircle, Sparkles, Target } from 'lucide-react';
 import { LandingHeader } from '@/src/components/marketing/LandingHeader';
+import { ProspectChat } from '@/src/features/prospects/ProspectChat';
 import { Brand, BrandMark } from '@/src/components/ui/Brand';
 import { publicPrice, type PublicPlan } from '@/src/lib/publicCommercial';
 
@@ -18,7 +19,7 @@ const journey = [
 ] as const;
 
 export function LandingPage({ plans = [], supportEmail = null }: { plans?: PublicPlan[]; supportEmail?: string | null }) {
-  return <div className="landing landing-discovery">
+  return <><div className="landing landing-discovery">
     <a href="#contenido" className="landing-skip">Saltar al contenido</a>
     <LandingHeader />
     <main id="contenido">
@@ -97,5 +98,5 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
       </section>
     </main>
     <footer className="landing-footer"><div className="landing-shell"><div><a href="/" aria-label="Nuthrick, inicio"><Brand /></a><p>Más presente en consulta.<br />Más tiempo para ti.</p><small>© 2026 Nuthrick</small></div><nav aria-label="Enlaces del pie"><a href="/login">Iniciar sesión</a><a href="/planes">Ver planes</a><a href="/register">Crear mi cuenta</a><a href="/privacy">Privacidad</a><a href="/terms">Términos</a><a href="/refunds">Reembolsos</a>{supportEmail && <a href={`mailto:${supportEmail}`}>Contacto</a>}</nav></div></footer>
-  </div>;
+  </div><ProspectChat /></>;
 }

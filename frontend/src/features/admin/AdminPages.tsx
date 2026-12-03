@@ -234,6 +234,7 @@ export function AdminHome() {
             ["access", "Accesos", "Otorga pruebas y crea códigos beta."],
             ["credits", "IA y créditos", "Consulta consumo y ajusta créditos."],
             ["support", "Atención a nutriólogos", "Responde dudas y consulta el historial de soporte."],
+            ["prospects", "Atención a prospectos", "Atiende a quienes escriben desde la página de inicio."],
           ].map(([path, title, text]) => (
             <Link className="admin-card" to={`/admin/${path}`} key={path}>
               <div className="flex justify-between">

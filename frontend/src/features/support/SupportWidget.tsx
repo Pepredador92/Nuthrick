@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { supportSource, supportStatuses, supportTopics } from './api';
 import { SupportComposer, SupportConversation } from './SupportConversation';
 import { useSupport } from './SupportProvider';
-import './support.css';
+import { SupportLauncher } from './SupportLauncher';
 import { useSupportContent, supportHours, SupportFAQ } from './SupportContent';
 import type { SupportAnswer } from './api';
 function SupportDialog({close}:{close:()=>void}){
@@ -29,5 +29,7 @@ function SupportWelcome({source,onSent,answers}:{source:string;onSent:()=>Promis
 }
 export function SupportWidget(){
  const [open,setOpen]=useState(false);const {unread}=useSupport();
- return <><button type="button" className="support-launcher" aria-label={unread?`Soporte, ${unread} mensajes sin leer`:'Abrir soporte'} aria-haspopup="dialog" onClick={()=>setOpen(true)}><Headphones size={21} aria-hidden="true"/><span>Ayuda</span>{unread>0&&<span className="rounded-full bg-[#efbd6b] px-2 text-xs text-[#173d36]">{unread>99?'99+':unread}</span>}</button>{open&&<SupportDialog close={()=>setOpen(false)}/>}</>;
+ return <><SupportLauncher label="Ayuda" accessibleName={unread ? `Soporte, ${unread} mensajes sin leer` : 'Abrir soporte'} onClick={() => setOpen(true)}>
+  {unread > 0 && <span className="rounded-full bg-[#efbd6b] px-2 text-xs text-[#173d36]">{unread > 99 ? '99+' : unread}</span>}
+ </SupportLauncher>{open&&<SupportDialog close={()=>setOpen(false)}/>}</>;
 }

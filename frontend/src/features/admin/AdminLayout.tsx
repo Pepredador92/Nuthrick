@@ -15,6 +15,7 @@ import {
   ClipboardCheck,
   Activity,
   Headphones,
+  MessagesSquare,
   GraduationCap,
   Megaphone,
   FlaskConical,
@@ -22,6 +23,7 @@ import {
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import "./admin.css";
+import { ProspectUnread } from '@/src/features/prospects/ProspectUnread';
 import { SupportProvider, SupportUnread } from '@/src/features/support/SupportProvider';
 import { ThemeSwitcher } from '@/src/features/theme/ThemeSwitcher';
 const nav = [
@@ -29,6 +31,7 @@ const nav = [
   ["simulator", "Simulador de usuario", FlaskConical],
   ["professionals", "Profesionales", Users],
   ["support", "Atención a nutriólogos", Headphones],
+  ["prospects", "Atención a prospectos", MessagesSquare],
   ["training", "Capacitación", GraduationCap],
   ["announcements", "Anuncios y avisos", Megaphone],
   ["plans", "Planes", Layers],
@@ -63,6 +66,7 @@ export function AdminLayout() {
               <Icon size={18} />
               {label}
               {path==='support'&&<SupportUnread/>}
+              {path==='prospects'&&<ProspectUnread/>}
             </NavLink>
           ))}
         </nav>

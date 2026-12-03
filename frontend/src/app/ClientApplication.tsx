@@ -40,6 +40,7 @@ import { PatientMessagesPage } from "@/src/screens/PatientMessagesPage";
 
 import { AccessProvider, AdminGuard, ProfessionalAccessGate } from '@/src/features/admin/AccessProvider';
 import { AdminLayout } from '@/src/features/admin/AdminLayout';
+import { AdminProspectsPage } from '@/src/features/prospects/AdminProspectsPage';
 import { AdminSupportPage } from '@/src/features/support/AdminSupportPage';
 import { AdminHome, ProfessionalsPage, PlansPage, PlanEditorPage, CreditsPage } from '@/src/features/admin/AdminPages';
 import { ProfessionalPage } from '@/src/features/admin/ProfessionalPage';
@@ -124,6 +125,7 @@ function BrowserApplication() {
               <Route index element={<AdminHome />} />
               <Route path="simulator" element={<SimulatorAdminPage />} />
               <Route path="support" element={<AdminSupportPage />} />
+              <Route path="prospects" element={<AdminProspectsPage />} />
               <Route path="training" element={<TrainingAdminPage />} />
               <Route path="announcements" element={<AnnouncementsAdminPage />} />
               <Route path="professionals" element={<ProfessionalsPage />} />
