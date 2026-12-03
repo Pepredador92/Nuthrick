@@ -200,7 +200,7 @@ html[data-nuthrick-theme='night'] .support-message,
 html[data-nuthrick-theme='night'] .support-composer { background: var(--nuth-surface-soft); color: var(--nuth-ink); border-color: var(--nuth-line); }
 html[data-nuthrick-theme='night'] .support-message-own { background: #214b47; }
 
-html[data-nuthrick-theme='night'] :is(.billing-benefits, .billing-retention, .commercial-plan-trial, .commercial-costs, .commercial-costs-unit, .billing-confirm, .prelive-check, .prelive-banner, .credits-package, .credits-package.selected, .commercial-costs-results article) {
+html[data-nuthrick-theme='night'] :is(.billing-benefits, .billing-retention, .commercial-costs, .commercial-costs-unit, .billing-confirm, .prelive-check, .prelive-banner, .credits-package, .credits-package.selected, .commercial-costs-results article) {
   background: var(--nuth-surface);
   color: var(--nuth-ink);
   border-color: var(--nuth-line);
@@ -209,7 +209,6 @@ html[data-nuthrick-theme='night'] :is(.billing-stats dt, .billing-table th, .cre
 html[data-nuthrick-theme='night'] :is(.credits-total, .operations-metrics strong, .operations-case-grid strong, .commercial-costs h3, .commercial-costs h4) { color: var(--nuth-ink); }
 html[data-nuthrick-theme='night'] :is(.billing-table th, .billing-table td, .credits-history li, .operations-row, .commercial-costs-margin) { border-color: var(--nuth-line); }
 html[data-nuthrick-theme='night'] .billing-test { background: #393427; color: #f8e6a9; border-color: #8d7544; }
-html[data-nuthrick-theme='night'] .commercial-plan-trial { background: #214a41; }
 html[data-nuthrick-theme='night'] .commercial-costs-margin.negative { color: #f0aea1; }
 
 html[data-nuthrick-theme='night'] .commercial-plans {
