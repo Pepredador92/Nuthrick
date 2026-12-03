@@ -30,20 +30,55 @@
   line-height: 1.35;
 }
 .prospect-title svg { flex: none; }
-.prospect-welcome { display: grid; gap: .65rem; padding: .85rem 1.25rem; font-size: .875rem; }
 .prospect-close { padding: .45rem; border-radius: .65rem; }
 .prospect-close:hover { background: var(--nuth-surface-soft, #f3f7f4); }
 .prospect-muted { color: var(--nuth-muted, #566c65); }
-.prospect-faq, .prospect-answer {
+.prospect-thread {
   display: block;
   border: 1px solid var(--nuth-line, #d7e4da);
   border-radius: .75rem;
   padding: .55rem .75rem;
   overflow-wrap: anywhere;
 }
-.prospect-faq { width: 100%; text-align: left; font-size: .875rem; }
-.prospect-faq:hover, .prospect-faq[aria-expanded='true'], .prospect-faq[aria-pressed='true'], .prospect-answer { background: var(--nuth-surface-soft, #f3f7f4); }
+.prospect-thread { width: 100%; text-align: left; font-size: .875rem; }
+.prospect-thread:hover, .prospect-thread[aria-pressed='true'] { background: var(--nuth-surface-soft, #f3f7f4); }
 .prospect-dialog .prospect-composer { background: var(--nuth-surface, #fff); border-color: var(--nuth-line, #dce6df); }
 .prospect-dialog .prospect-messages { flex: none; min-height: 0; max-height: min(250px, 38dvh); }
 .prospect-messages .support-message { background: var(--nuth-surface-soft, #f3f7f4); border-color: var(--nuth-line, #dce6df); }
 .prospect-messages .support-message-own { background: color-mix(in srgb, var(--nuth-surface, #fff) 85%, var(--nuth-action, #116f74)); }
+
+.prospect-guide, .prospect-follow-up {
+  display: grid;
+  gap: .65rem;
+  padding: .8rem 1.25rem;
+  border-top: 1px solid var(--nuth-line, #dce6df);
+}
+.prospect-options { display: flex; flex-wrap: wrap; gap: .4rem; }
+.prospect-option {
+  padding: .45rem .68rem;
+  border: 1px solid var(--nuth-line, #d7e4da);
+  border-radius: 999px;
+  text-align: left;
+  font-size: .8rem;
+  font-weight: 650;
+}
+.prospect-option:hover { background: var(--nuth-surface-soft, #f3f7f4); }
+.prospect-option:disabled { opacity: .62; }
+.prospect-trial {
+  padding: .65rem .8rem;
+  border-radius: .75rem;
+  background: var(--nuth-surface-soft, #edf6ef);
+  font-size: .85rem;
+}
+.prospect-trial p { margin-top: .2rem; color: var(--nuth-muted, #566c65); font-size: .75rem; }
+.prospect-costs { display: grid; gap: .4rem; font-size: .82rem; }
+.prospect-costs li { display: grid; gap: .15rem; border-bottom: 1px solid var(--nuth-line, #dce6df); padding-bottom: .4rem; }
+.prospect-plan-link { justify-self: start; padding: .5rem .75rem; font-size: .82rem; }
+.prospect-contact-fields { display: grid; gap: .55rem; }
+
+@media (min-width: 640px) {
+  .support-dialog.prospect-dialog { width: 560px; max-height: min(790px, calc(100dvh - 40px)); }
+  .prospect-dialog .prospect-messages { max-height: min(350px, 42dvh); }
+  .prospect-text-entry { min-height: 92px; }
+  .prospect-contact-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

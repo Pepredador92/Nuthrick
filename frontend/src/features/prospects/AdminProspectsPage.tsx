@@ -7,7 +7,7 @@ import {
   prospectAdminRequest, prospectInboxChanged, prospectInboxSize, prospectMessageLimit, prospectStatuses,
   type ProspectDetail, type ProspectStatus, type ProspectThread,
 } from './api';
-import { ProspectFaqSettings } from './ProspectFaqSettings';
+import { ProspectGuideSettings } from './ProspectGuideSettings';
 import { ProspectTranscript } from './ProspectTranscript';
 import { useProspectPolling } from './useProspectPolling';
 import './prospects.css';
@@ -86,9 +86,12 @@ function ThreadConversation({ threadId }: { threadId: string }) {
     {detail && <>
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[#dbe5df] p-4">
         <div className="min-w-0">
-          <h2 className="font-semibold">Visitante del landing</h2>
-          <p className="prospect-muted mt-1 break-all text-sm">{detail.thread.email ?? 'Sin correo de seguimiento'}</p>
-          {detail.thread.email && <a className="admin-link" href={`mailto:${encodeURIComponent(detail.thread.email).replace('%40', '@')}`}>Abrir correo</a>}
+          <h2 className="break-words font-semibold">{detail.thread.contact_name ?? 'Visitante del landing'}</h2>
+          <div className="mt-2 grid gap-1 text-sm">
+            {detail.thread.email && <a className="admin-link break-all" href={`mailto:${encodeURIComponent(detail.thread.email).replace('%40', '@')}`}>{detail.thread.email}</a>}
+            {detail.thread.phone && <a className="admin-link" href={`https://wa.me/${detail.thread.phone.slice(1)}`} target="_blank" rel="noreferrer">WhatsApp · {detail.thread.phone}</a>}
+            {!detail.thread.email && !detail.thread.phone && <p className="prospect-muted">Sin datos de contacto</p>}
+          </div>
           <p className="prospect-muted mt-1 text-xs">{prospectStatuses[detail.thread.status]}</p>
         </div>
         {detail.thread.status === 'resolved'
@@ -132,7 +135,7 @@ function ProspectInbox() {
   return <>
     <div className="mb-4 flex flex-wrap items-end gap-3">
       <label className="min-w-0 flex-1 text-sm">Buscar conversación
-        <input className="nuth-input mt-1" placeholder="Correo o mensaje" value={search}
+        <input className="nuth-input mt-1" placeholder="Nombre, correo, WhatsApp o mensaje" value={search}
           onChange={event => { setSearch(event.target.value); setOffset(0); }} />
       </label>
       <label className="text-sm">Estado
@@ -150,9 +153,9 @@ function ProspectInbox() {
         {threads?.length === 0 && <p className="prospect-muted p-3 text-sm">No hay conversaciones con estos filtros.</p>}
         {threads && <ul className="max-h-[65dvh] space-y-2 overflow-auto">
           {threads.map(thread => <li key={thread.id}>
-            <button type="button" className="prospect-faq" aria-pressed={selected === thread.id} onClick={() => setSelected(thread.id)}>
+            <button type="button" className="prospect-thread" aria-pressed={selected === thread.id} onClick={() => setSelected(thread.id)}>
               <span className="flex flex-wrap items-center gap-2">
-                <strong className="min-w-0 break-all">{thread.email ?? 'Visitante'}</strong>
+                <strong className="min-w-0 break-words">{thread.contact_name ?? thread.email ?? thread.phone ?? 'Visitante'}</strong>
                 {thread.unread && <span className="rounded-full bg-[#efbd6b] px-2 text-xs font-semibold text-[#173d36]">Sin leer</span>}
               </span>
               <span className="prospect-muted mt-1 block text-xs">{prospectStatuses[thread.status]} · {supportDate(thread.updated_at)}</span>
@@ -172,15 +175,15 @@ function ProspectInbox() {
 }
 
 export function AdminProspectsPage() {
-  const [tab, setTab] = useState<'inbox' | 'faqs'>('inbox');
+  const [tab, setTab] = useState<'inbox' | 'guide'>('inbox');
   return <>
     <Heading eyebrow="Atención" title="Atención a prospectos" text="Responde a quienes escriben desde la página de inicio." />
     <nav aria-label="Secciones de atención a prospectos" className="mb-5 flex flex-wrap gap-2">
       <button type="button" className={`admin-button ${tab === 'inbox' ? '' : 'secondary'}`} aria-pressed={tab === 'inbox'}
         onClick={() => setTab('inbox')}>Conversaciones</button>
-      <button type="button" className={`admin-button ${tab === 'faqs' ? '' : 'secondary'}`} aria-pressed={tab === 'faqs'}
-        onClick={() => setTab('faqs')}>Respuestas rápidas</button>
+      <button type="button" className={`admin-button ${tab === 'guide' ? '' : 'secondary'}`} aria-pressed={tab === 'guide'}
+        onClick={() => setTab('guide')}>Guía automática</button>
     </nav>
-    {tab === 'inbox' ? <ProspectInbox /> : <ProspectFaqSettings />}
+    {tab === 'inbox' ? <ProspectInbox /> : <ProspectGuideSettings />}
   </>;
 }

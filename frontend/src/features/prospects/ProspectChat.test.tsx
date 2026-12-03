@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProspectChat } from './ProspectChat';
-import { ProspectFaqSettings } from './ProspectFaqSettings';
-import type { ProspectDetail, ProspectFaq } from './api';
+import { ProspectGuideSettings } from './ProspectGuideSettings';
+import type { ProspectDetail, ProspectGuideCopy } from './api';
 
 const api = vi.hoisted(() => ({ visitor: vi.fn(), admin: vi.fn() }));
 vi.mock('./api', async original => ({
@@ -11,72 +11,90 @@ vi.mock('./api', async original => ({
   prospectAdminRequest: api.admin,
 }));
 
-const faq: ProspectFaq = {
-  id: 'faq-one', question: '¿Cómo me registro?', answer: 'Selecciona un plan para comenzar.',
-  revision: 1, active: true, position: 10,
-};
+const copy: ProspectGuideCopy = { step: 'welcome', label: 'Bienvenida', body: '¿En qué te podemos ayudar?', revision: 1 };
+const date = '2026-12-03T18:00:00Z';
 const detail: ProspectDetail = {
-  thread: { id: 'first', email: 'visitante@example.test', status: 'answered', updated_at: '2026-12-03T18:00:00Z' },
+  thread: { id: 'first', email: null, contact_name: null, phone: null, status: 'new', updated_at: date },
   messages: [
-    { seq: 1, sender: 'visitor', body: 'Me detuve en el registro.', created_at: '2026-12-03T17:02:00Z' },
-    { seq: 2, sender: 'team', body: 'Revisemos en qué paso te quedaste.', created_at: '2026-12-03T17:03:00Z' },
+    { seq: 1, sender: 'visitor', body: 'Hola', created_at: date },
+    { seq: 2, sender: 'assistant', body: '¡Hola! ¿En qué te podemos ayudar?', created_at: date },
   ],
   hasMore: false,
+  guide: { step: 'welcome', options: [{ id: 'plans', label: 'Ver costos' }, { id: 'handoff', label: 'Hablar con el equipo' }] },
 };
+const plans = [{ id: 'essential', name: 'Esencial', monthly_price: 349, annual_price: null,
+  currency: 'MXN', values: {}, welcome_trial_days: 30 }];
 
 beforeEach(() => {
   api.visitor.mockReset();
   api.admin.mockReset();
   localStorage.clear();
-  api.visitor.mockImplementation(async action => action === 'faqs' ? [faq] : null);
-  api.admin.mockImplementation(async action => action === 'faqs' ? [faq] : { ...faq, active: false, revision: 2 });
+  api.visitor.mockResolvedValue(null);
+  api.admin.mockImplementation(async (action, data) => action === 'guide_copy' ? [copy] : { ...copy, body: data.body, revision: 2 });
 });
 
-describe('prospect chat', () => {
-  it('opens the floating launcher as a dialog and shows configured answers without creating a conversation', async () => {
-    render(<ProspectChat />);
+async function openChat() {
+  fireEvent.click(screen.getByRole('button', { name: '¿Tienes dudas?' }));
+  return within(await screen.findByRole('dialog', { name: 'Ayuda con Nuthrick' }));
+}
+
+describe('guided prospect chat', () => {
+  it('lets the visitor start by writing, then shows costs and links to registration', async () => {
+    let current: ProspectDetail | null = null;
+    api.visitor.mockImplementation(async (action, { choice }) => {
+      if (action === 'guided_detail') return current;
+      if (action === 'guided_send') current = detail;
+      if (action === 'guide_choice') current = { ...detail, guide: choice === 'plans'
+        ? { step: 'plans', options: [{ id: 'register', label: 'Empezar registro' }] }
+        : { step: 'register', options: [{ id: 'welcome', label: 'Volver al inicio' }] } };
+      return { saved: true };
+    });
+    render(<ProspectChat plans={plans} />);
     expect(api.visitor).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: '¿Tienes dudas?' }));
-    const chat = await screen.findByRole('dialog', { name: 'Ayuda con Nuthrick' });
-    fireEvent.click(await within(chat).findByRole('button', { name: faq.question }));
-    expect(within(chat).getByText(faq.answer)).toBeVisible();
-    expect(api.visitor).not.toHaveBeenCalledWith('send', expect.anything());
-    fireEvent.click(within(chat).getByRole('button', { name: 'Hablar con el equipo' }));
-    expect(within(chat).getByRole('textbox', { name: 'Escribe al equipo' })).toHaveFocus();
-    fireEvent.click(within(chat).getByRole('button', { name: 'Cerrar chat' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const chat = await openChat();
+    expect(chat.queryByText('Respuestas rápidas')).not.toBeInTheDocument();
+    expect(chat.queryByRole('button', { name: 'Ver costos' })).not.toBeInTheDocument();
+    fireEvent.change(chat.getByRole('textbox', { name: 'Escribe al equipo' }), { target: { value: 'Hola' } });
+    fireEvent.click(chat.getByRole('button', { name: 'Enviar' }));
+    expect(await chat.findByText('Asistente de Nuthrick')).toBeVisible();
+    fireEvent.click(chat.getByRole('button', { name: 'Ver costos' }));
+    expect(await chat.findByText('Primer mes gratis · $0 hoy')).toBeVisible();
+    expect(chat.getByText('$349 MXN/mes')).toBeVisible();
+    fireEvent.click(chat.getByRole('button', { name: 'Empezar registro' }));
+    expect(await chat.findByRole('link', { name: 'Elegir plan y empezar gratis' })).toHaveAttribute('href', '/planes');
   });
 
-  it('reuses the same visitor session when reopening and shows replies sent by the team', async () => {
+  it('lets a prospect leave contact details without completing the guide', async () => {
     let current: ProspectDetail | null = null;
     api.visitor.mockImplementation(async action => {
-      if (action === 'faqs') return [faq];
-      if (action === 'send') { current = detail; return { seq: 1 }; }
+      if (action === 'guide_contact') {
+        current = { ...detail, guide: { step: 'handoff', options: [] },
+          thread: { ...detail.thread, contact_name: 'Ana', phone: '+525512345678' } };
+        return { saved: true };
+      }
       return current;
     });
     render(<ProspectChat />);
-    fireEvent.click(screen.getByRole('button', { name: '¿Tienes dudas?' }));
-    const chat = await screen.findByRole('dialog', { name: 'Ayuda con Nuthrick' });
-    fireEvent.click(within(chat).getByRole('button', { name: 'Agregar mi correo' }));
-    fireEvent.change(within(chat).getByRole('textbox', { name: 'Correo para seguimiento (opcional)' }),
-      { target: { value: 'visitante@example.test' } });
-    fireEvent.change(within(chat).getByRole('textbox', { name: 'Escribe al equipo' }), { target: { value: 'Me detuve en el registro.' } });
-    fireEvent.click(within(chat).getByRole('button', { name: 'Enviar' }));
-    expect(await within(chat).findByText('Revisemos en qué paso te quedaste.')).toBeVisible();
-    const sent = api.visitor.mock.calls.find(([action]) => action === 'send')?.[1];
-    expect(sent).toMatchObject({ token: expect.stringMatching(/^[a-f0-9]{64}$/), body: 'Me detuve en el registro.', email: 'visitante@example.test' });
-    fireEvent.click(within(chat).getByRole('button', { name: 'Cerrar chat' }));
-    fireEvent.click(screen.getByRole('button', { name: '¿Tienes dudas?' }));
-    await waitFor(() => expect(api.visitor).toHaveBeenLastCalledWith('detail', { token: sent.token }, expect.any(AbortSignal)));
+    const chat = await openChat();
+    fireEvent.click(chat.getByRole('button', { name: 'Dejar mis datos' }));
+    fireEvent.change(chat.getByRole('textbox', { name: 'Nombre' }), { target: { value: 'Ana' } });
+    expect(chat.getByRole('button', { name: 'Guardar mis datos' })).toBeDisabled();
+    fireEvent.change(chat.getByRole('textbox', { name: 'Número de WhatsApp' }), { target: { value: '5512345678' } });
+    fireEvent.click(chat.getByRole('button', { name: 'Guardar mis datos' }));
+    expect(await chat.findByText('Guardamos tus datos. El equipo podrá ponerse en contacto contigo.')).toBeVisible();
+    const sent = api.visitor.mock.calls.find(([action]) => action === 'guide_contact')?.[1];
+    expect(sent).toMatchObject({ token: expect.stringMatching(/^[a-f0-9]{64}$/), name: 'Ana', phone: '5512345678', email: '' });
+    fireEvent.click(chat.getByRole('button', { name: 'Cerrar chat' }));
+    await openChat();
+    await waitFor(() => expect(api.visitor).toHaveBeenLastCalledWith('guided_detail', { token: sent.token }, expect.any(AbortSignal)));
   });
 
-  it('lets administration hide a public response with the current revision', async () => {
-    render(<ProspectFaqSettings />);
-    expect(await screen.findByText(faq.question)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: /^Editar$/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Mostrar en el chat público' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar respuesta' }));
-    expect(await screen.findByText(/Oculta · Orden/)).toBeVisible();
-    expect(api.admin).toHaveBeenCalledWith('save_faq', expect.objectContaining({ id: faq.id, revision: 1, active: false }));
+  it('lets administration edit the messages used by the guide', async () => {
+    render(<ProspectGuideSettings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Bienvenida' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Mensaje automático' }), { target: { value: '¡Bienvenido a Nuthrick!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar mensaje' }));
+    expect(await screen.findByText('Mensaje guardado.')).toBeVisible();
+    expect(api.admin).toHaveBeenCalledWith('save_guide_copy', { step: 'welcome', body: '¡Bienvenido a Nuthrick!', revision: 1 });
   });
 });

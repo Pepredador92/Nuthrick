@@ -2,12 +2,16 @@ import { supabase } from '@/src/lib/supabase';
 
 export const prospectStatuses = { new: 'Pendiente', answered: 'Respondida', resolved: 'Resuelta' };
 export type ProspectStatus = keyof typeof prospectStatuses;
-export type PublicFaq = { id: string; question: string; answer: string };
-export type ProspectFaq = PublicFaq & { active: boolean; position: number; revision: number };
-export type ProspectConversation = { id: string; email: string | null; status: ProspectStatus; updated_at: string };
+export type GuideStep = 'welcome' | 'about' | 'features' | 'plans' | 'register' | 'handoff';
+export type ProspectGuideCopy = { step: GuideStep; label: string; body: string; revision: number };
+export type ProspectGuide = { step: GuideStep; options: { id: GuideStep; label: string }[] };
+export type ProspectConversation = {
+  id: string; email: string | null; contact_name: string | null; phone: string | null;
+  status: ProspectStatus; updated_at: string;
+};
 export type ProspectThread = ProspectConversation & { preview: string; unread: boolean; revision: number };
-export type ProspectMessage = { seq: number; body: string; sender: 'visitor' | 'team'; created_at: string };
-export type ProspectDetail<Thread = ProspectConversation> = { thread: Thread; messages: ProspectMessage[]; hasMore: boolean };
+export type ProspectMessage = { seq: number; body: string; sender: 'visitor' | 'team' | 'assistant'; created_at: string };
+export type ProspectDetail<Thread = ProspectConversation> = { thread: Thread; messages: ProspectMessage[]; hasMore: boolean; guide?: ProspectGuide };
 
 export const prospectMessageLimit = 2400;
 export const prospectInboxSize = 30;
@@ -15,13 +19,15 @@ export const prospectInboxChanged = 'nuthrick:prospect-inbox-changed';
 
 const errors: Record<string, string> = {
   invalid_email: 'Revisa el correo e inténtalo de nuevo.',
+  invalid_contact: 'Escribe tu nombre y un correo o un número de WhatsApp.',
+  invalid_phone: 'Revisa el número de WhatsApp e incluye el código de país si corresponde.',
+  guide_unavailable: 'La conversación cambió. Puedes seguir escribiendo al equipo.',
   invalid_message: 'Escribe un mensaje de hasta 2,400 caracteres.',
   rate_limited: 'Espera un momento antes de enviar otro mensaje.',
   stale_thread: 'La conversación cambió. Revísala antes de continuar.',
   stale_content: 'Esta respuesta cambió. Actualiza la lista antes de guardar.',
   message_changed: 'El mensaje cambió. Revísalo antes de volver a enviarlo.',
   invalid_answer: 'Revisa la pregunta, la respuesta y el orden.',
-  answer_limit: 'Llegaste al límite de 40 respuestas. Puedes editar o quitar una existente.',
   admin_required: 'Solo administración puede acceder a la bandeja de prospectos.',
   not_found: 'Este registro ya no está disponible.',
 };

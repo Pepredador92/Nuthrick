@@ -49,7 +49,9 @@ export function ProspectTranscript({ detail, own, onOlder }: {
     <div className="contents" role="log" aria-label="Mensajes de la conversación">
       {messages.map(message => <article key={message.seq} className={`support-message ${message.sender === own ? 'support-message-own' : ''}`}>
         <header className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
-          <strong>{message.sender === own ? 'Tú' : message.sender === 'team' ? 'Equipo de Nuthrick' : 'Visitante'}</strong>
+          <strong>{message.sender === own ? 'Tú' : {
+            team: 'Equipo de Nuthrick', visitor: 'Visitante', assistant: 'Asistente de Nuthrick',
+          }[message.sender]}</strong>
           <time dateTime={message.created_at} className="prospect-muted">{supportDate(message.created_at)}</time>
         </header>
         <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{message.body}</p>
