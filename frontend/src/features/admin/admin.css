@@ -372,6 +372,39 @@
   background: #f0f4e8;
   border-radius: 8px;
 }
+.admin-card.admin-activity {
+  padding-block: 14px;
+}
+.admin-activity > summary {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.admin-activity > summary::-webkit-details-marker {
+  display: none;
+}
+.admin-activity > summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.admin-activity > summary h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin: 0;
+}
+.admin-activity > summary svg {
+  flex-shrink: 0;
+}
+.admin-activity[open] > summary svg {
+  transform: rotate(180deg);
+}
+.admin-activity-history {
+  padding-block: 12px 8px;
+}
 .admin-audit {
   border-left: 2px solid #dce5d2;
   padding: 0 0 20px 17px;

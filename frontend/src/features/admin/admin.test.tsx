@@ -14,7 +14,7 @@ import {
   type Catalog,
   type ProfessionalDetail,
 } from "./api";
-import { PlanEditorPage, ProfessionalsPage } from "./AdminPages";
+import { AdminHome, PlanEditorPage, ProfessionalsPage } from "./AdminPages";
 import { ProfessionalPage } from "./ProfessionalPage";
 import { CodesPage } from "./CodesPage";
 const mocks = vi.hoisted(() => ({
@@ -130,10 +130,20 @@ beforeEach(() => {
                   catalog,
                   professional,
                   professionals: { items: [professional], total: 1 },
+                  overview: { registered: 5, active: 2, trial: 3, suspended: 0 },
+                  audit: [{
+                    id: 1,
+                    action: "adjust_credits",
+                    actor: "Administrador",
+                    reason: "Ajuste de prueba",
+                    created_at: "2026-09-01T00:00:00Z",
+                  }],
                   codes: [],
                 } as Record<string, unknown>
               )[String(args.p_action)] ?? { saved: true })
-            : null,
+            : name === "admin_site_analytics"
+              ? { total: 12, days: 30, pageviews: 12, visitors: 5, daily: [] }
+              : null,
     }),
   );
 });
@@ -230,6 +240,21 @@ describe("administrative authorization and entitlements", () => {
   });
 });
 describe("admin workflows", () => {
+  it("places visits above the administrative activity and lets users toggle the history", async () => {
+    route(<AdminHome />, "/admin", "/admin");
+    const visits = await screen.findByRole("region", { name: "Visitas públicas" });
+    const summary = screen.getByText("Actividad administrativa").closest("summary")!;
+    const entry = await screen.findByText("Ajuste de prueba");
+
+    expect(
+      visits.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(entry).not.toBeVisible();
+    fireEvent.click(summary);
+    expect(entry).toBeVisible();
+    fireEvent.click(summary);
+    expect(entry).not.toBeVisible();
+  });
   it("searches name or email through the admin boundary", async () => {
     route(
       <ProfessionalsPage />,

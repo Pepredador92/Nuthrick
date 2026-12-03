@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
-import { ArrowUpRight, Plus, Search } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Plus, Search } from "lucide-react";
 import {
   actionLabels,
   adminRequest,
@@ -245,12 +245,16 @@ export function AdminHome() {
             </Link>
           ))}
         </div>
-        <section className="admin-card">
-          <h2>Actividad administrativa</h2>
-          <LoadError error={audit.error} />
-          <AuditList rows={audit.data ?? []} />
-        </section>
         <SiteVisitStats />
+        <details className="admin-card admin-activity">
+          <summary>
+            <h2>Actividad administrativa <ChevronDown size={20} aria-hidden="true" /></h2>
+          </summary>
+          <div className="admin-activity-history">
+            <LoadError error={audit.error} />
+            <AuditList rows={audit.data ?? []} />
+          </div>
+        </details>
       </Ready>
     </>
   );
