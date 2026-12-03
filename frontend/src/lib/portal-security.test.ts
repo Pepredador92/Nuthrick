@@ -28,6 +28,27 @@ function dependencies() {
   };
 }
 describe("patient-only portal boundary", () => {
+  it('only reads, revises and shares a published version for the authenticated professional',async()=>{
+    const d={...dependencies(),planInstructions:vi.fn(async()=> 'Indicaciones de consulta')};
+    const actions=['plan_edit_start','revise_plan_version','share_plan_version'];
+    for(const action of actions) {
+      await expect(portalRequest(req,{op:'portal_patient',session:secretToken(),action,versionId:owner},d)).rejects.toThrow('invalid_action');
+    }
+    expect(d.rpc).not.toHaveBeenCalled();
+    const actor={op:'portal_owner',patientId,versionId:owner,owner:'injected'};
+    d.rpc.mockResolvedValueOnce({plan:{versionNumber:1,publishedAt:'2026-12-01T00:00:00Z',snapshot:{
+      plan:{title:'Prueba'},calendar:[],prescription:{meal_distribution:{meal_times:[]}},privateDiagnosis:'Privado',
+    }}});
+    await expect(portalRequest(req,{...actor,action:'plan_edit_start'},d)).resolves.toEqual({days:[],instructions:'Indicaciones de consulta',hasShoppingList:false});
+    expect(d.rpc).toHaveBeenLastCalledWith({p_action:'plan_version',p_data:{owner,patientId,versionId:owner}});
+    for(const days of [[],{'-1':'no'}, {'0':' '}, {'0':'a'.repeat(12001)}, {'0':'a\x00b'}]) {
+      await expect(portalRequest(req,{...actor,action:'revise_plan_version',days,instructions:'',editKey:owner},d)).rejects.toThrow('invalid_input');
+    }
+    await portalRequest(req,{...actor,action:'revise_plan_version',days:{'0':'Actualizado'},instructions:'',editKey:owner,snapshot:{injected:true}},d);
+    expect(d.rpc).toHaveBeenLastCalledWith({p_action:'revise_plan_version',p_data:{owner,patientId,versionId:owner,days:{'0':'Actualizado'},instructions:'',editKey:owner}});
+    await portalRequest(req,{...actor,action:'share_plan_version'},d);
+    expect(d.rpc).toHaveBeenLastCalledWith({p_action:'share_plan_version',p_data:{owner,patientId,versionId:owner}});
+  });
   it('accepts only named PDF designs, without changing the authorized patient or professional',async()=>{
     for(const design of ['current','formal']){
       const d={...dependencies(),document:vi.fn(async()=>({base64:'SAFE'}))};

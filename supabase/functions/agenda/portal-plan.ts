@@ -29,11 +29,27 @@ const canonical = (v: unknown) => JSON.stringify(v, (_key,value: unknown) =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
     ? Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b,'en'))) : value);
 export type PortalPlanIngredient = {name:string;amount:number;unit:string;alternatives:{name:string;amount:number;unit:string}[]};
-export type PortalPlan = {shoppingList?:PatientGroceries;supplements?:PatientSupplement[];title:string;versionNumber:number;publishedAt:string;days:{name:string;text?:string;meals:{name:string;time:string|null;title:string;ingredients:PortalPlanIngredient[];instructions:string[]}[]}[]};
+export type PortalPlan = {shoppingList?:PatientGroceries;supplements?:PatientSupplement[];instructions?:string;title:string;versionNumber:number;publishedAt:string;days:{name:string;text?:string;meals:{name:string;time:string|null;title:string;ingredients:PortalPlanIngredient[];instructions:string[]}[]}[]};
 
 export function projectPortalPlan(raw: unknown): PortalPlan | null {
   if (raw === null) return null;
   const published = object(raw), snapshot = object(published.snapshot);
+  const plan = projectBasePlan(published, snapshot);
+  if (snapshot.history_edit == null) return plan;
+  const edit = object(snapshot.history_edit);
+  const editedDays = object(edit.days);
+  return {
+    ...plan,
+    instructions: text(edit.instructions, 12000),
+    // A list compiled for the original menus is no longer reliable after a text edit.
+    shoppingList: Object.keys(editedDays).length ? undefined : plan.shoppingList,
+    days: plan.days.map((day, index) => Object.hasOwn(editedDays, index)
+      ? { name: day.name, text: text(editedDays[index], 12000), meals: [] }
+      : day),
+  };
+}
+
+function projectBasePlan(published: ObjectValue, snapshot: ObjectValue): PortalPlan {
   if(snapshot.text_diet!=null){
     if(!isTextDiet(snapshot.text_diet)||!snapshot.text_diet.reviewed_at)throw new Error('invalid_plan');
     return {shoppingList:patientGroceries(snapshot.text_diet.shopping_list,snapshot.text_diet.diets),title:text(object(snapshot.plan).title),versionNumber:positive(published.versionNumber),publishedAt:text(published.publishedAt,50),

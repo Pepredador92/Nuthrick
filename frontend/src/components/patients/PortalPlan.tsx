@@ -34,6 +34,12 @@ export function PortalPlanContent({ plan }: { plan: PortalPlan | null }) {
           Versión {plan.versionNumber} · Publicado el{" "}
           {portalDate(plan.publishedAt)}
         </p>
+        {plan.instructions && (
+          <section className="my-4">
+            <h3 className="font-semibold">Indicaciones de este plan</h3>
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-7 text-[#52685d]">{plan.instructions}</p>
+          </section>
+        )}
         <PatientSupplements items={plan.supplements} />
         <div className="mt-6 space-y-7">
           {plan.days.map((day,dayIndex) => (

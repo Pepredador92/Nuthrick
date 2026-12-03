@@ -1,7 +1,7 @@
 import type {PdfDesign} from "../../../supabase/functions/agenda/document-design";
 import {readPlanExportSections,type PlanExportSection} from "../../../supabase/functions/agenda/plan-export-sections";
 import {portalAction,type PortalAccess} from '@/src/services/patientPortal';
-export type PublishedPlanSummary={id:string;title:string;version_number:number;published_at:string};
+export type PublishedPlanSummary={id:string;title:string;version_number:number;published_at:string;corrected?:boolean;is_shared?:boolean};
 export async function listPublishedPlanExportSections(access:{patientId:string},versionId:string){
  const result=await portalAction<{sections:unknown}>(access,'plan_export_sections',{versionId});
  return readPlanExportSections(result.sections);

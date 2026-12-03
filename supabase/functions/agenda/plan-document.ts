@@ -37,6 +37,7 @@ export function buildPlanDocument(raw:unknown,profile:unknown,context:PlanDocume
  const nutrient=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0?value:undefined;
  const patient=obj(snapshot.patient),consultation=snapshot.consultation?obj(snapshot.consultation):{};
  const identityContext:PlanDocumentContext={recordReference:optional(patient.id)??undefined,consultationDate:optional(consultation.date)??undefined,...context};
+ if(plan.instructions!==undefined)identityContext.instructions=plan.instructions||undefined;
  return {templateVersion:'clinical-letterhead-v1',patientName:safeText(patient.full_name,200),plan,context:identityContext,
   nutrition:{energy:nutrient(prescription.target_calories),carbohydrate:nutrient(macros?.CARBOHYDRATE?.grams),protein:nutrient(macros?.PROTEIN?.grams),fat:nutrient(macros?.FAT?.grams)},
   professional:{fullName:safeText(identity.full_name,200),professionalTitle:optional(identity.professional_title),licenseNumber:optional(p.licenseNumber),businessName:optional(p.businessName),businessAddress:optional(p.businessAddress),contactLines:Array.isArray(p.contactLines)?p.contactLines.map(v=>safeText(v,1000)):[]}};

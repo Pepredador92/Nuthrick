@@ -46,6 +46,8 @@ const errors: Record<string, string> = {
   document_too_large: "El plan es demasiado extenso para exportarlo. Revisa su contenido con tu nutriólogo.",
   invalid_plan:
     "Este plan no está publicado, fue archivado o no puede mostrarse. Revísalo en el Taller de dietas.",
+  plan_link_inactive: "Activa el Super Link del paciente para compartir esta versión.",
+  idempotency_mismatch: "Los cambios de este intento ya se guardaron. Cierra el editor y revisa el historial antes de volver a editar.",
   identity_confirmation_required:
     "Confirma que identificaste al paciente antes de generar su código.",
   portal_unavailable:

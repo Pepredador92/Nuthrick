@@ -2,6 +2,7 @@ import {sanitizeClinicalGuidance} from './portal-content.ts';
 import {patientInstructionSourceKeys, patientInstructionText} from '../_shared/patient-instructions.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {PlanDocumentContext} from './plan-document.ts';
+import {planClinicalReference} from './published-plan-edits.ts';
 
 type Row = Record<string, unknown>;
 const row = (value: unknown): Row => value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {};
@@ -16,9 +17,10 @@ export type DocumentContextRows = {
 /** Explicit patient-facing fields only; never copy notes, evidence, prompts or draft diagnoses. */
 export function projectPlanDocumentContext(raw: unknown, data: DocumentContextRows): PlanDocumentContext {
   const published = row(raw), snapshot = row(published.snapshot), patient = row(snapshot.patient), professional = row(snapshot.professional);
-  const consultation = row(snapshot.consultation), plan = row(snapshot.plan), cutoff = text(published.publishedAt, 50);
+  const consultation = row(snapshot.consultation), plan = row(snapshot.plan), publication = text(published.publishedAt, 50);
   const patientId = id(patient.id), owner = id(professional.id), consultationId = id(consultation.id);
-  if (!patientId || !owner || !cutoff) return {};
+  if (!patientId || !owner || !publication) return {};
+  const cutoff = planClinicalReference(snapshot, publication);
   const context: PlanDocumentContext = { recordReference: patientId, consultationDate: text(consultation.date, 50) };
   const p = row(data.patient);
   if (p.id === patientId && p.professional_id === owner) {
@@ -69,9 +71,10 @@ export async function loadPlanDocumentContext(raw: unknown, db: SupabaseClient):
   if (result.error || !result.data) throw new Error('invalid_plan');
   const data: DocumentContextRows = { patient: result.data };
   if (!consultationId) return projectPlanDocumentContext(raw, data);
+  const cutoff = planClinicalReference(snapshot, String(published.publishedAt));
   const [consultation, revision, portal, sharedPlan] = await Promise.all([
     db.from('consultations').select('id,professional_id,patient_id,consultation_type,sequence_number,status,completed_at').eq('id', consultationId).eq('professional_id', owner).eq('patient_id', patientId).is('deleted_at', null).maybeSingle(),
-    db.from('consultation_snapshots').select('consultation_id,professional_id,patient_id,revision,created_at,clinical_records,structure').eq('consultation_id', consultationId).eq('professional_id', owner).eq('patient_id', patientId).lte('created_at', String(published.publishedAt)).order('revision', {ascending: false}).limit(1).maybeSingle(),
+    db.from('consultation_snapshots').select('consultation_id,professional_id,patient_id,revision,created_at,clinical_records,structure').eq('consultation_id', consultationId).eq('professional_id', owner).eq('patient_id', patientId).lte('created_at', cutoff).order('revision', {ascending: false}).limit(1).maybeSingle(),
     db.rpc('patient_portal', {p_action: 'view', p_data: {owner, patientId}}),
     db.rpc('patient_portal', {p_action: 'plan', p_data: {owner, patientId}}),
   ]);
@@ -80,7 +83,7 @@ export async function loadPlanDocumentContext(raw: unknown, db: SupabaseClient):
   data.portal = portal.data?.error ? null : portal.data;
   data.sharedPlan = sharedPlan.data?.error ? null : sharedPlan.data?.plan;
   if (revision.data) {
-    const answers = await db.from('consultation_answers').select('consultation_id,professional_id,patient_id,revision,question_key,value,updated_at').eq('consultation_id', consultationId).eq('professional_id', owner).eq('patient_id', patientId).eq('revision', revision.data.revision).in('question_key', ['pes_statement', ...patientInstructionSourceKeys(revision.data.structure)]).lte('updated_at', String(published.publishedAt));
+    const answers = await db.from('consultation_answers').select('consultation_id,professional_id,patient_id,revision,question_key,value,updated_at').eq('consultation_id', consultationId).eq('professional_id', owner).eq('patient_id', patientId).eq('revision', revision.data.revision).in('question_key', ['pes_statement', ...patientInstructionSourceKeys(revision.data.structure)]).lte('updated_at', cutoff);
     if (answers.error) throw new Error('temporarily_unavailable');
     data.answers = answers.data;
   }

@@ -40,6 +40,10 @@ async function planDocumentSections(plan:unknown,professional:unknown) {
   const {availablePlanExportSections}=await import('./plan-document.ts');
   return availablePlanExportSections(await planDocumentModel(plan,professional));
 }
+async function planInstructions(plan:unknown) {
+  const {loadPlanDocumentContext}=await import('./plan-document-context.ts');
+  return (await loadPlanDocumentContext(plan,db)).instructions;
+}
 async function planDocument(plan:unknown,professional:unknown,format:'pdf'|'txt',design:PdfDesign,sections?:readonly PlanExportSection[]):Promise<Json> {
   const {renderPlanPdf,renderPlanText,planFileName}=await import('./plan-document.ts');
   const model=await planDocumentModel(plan,professional);
@@ -322,10 +326,10 @@ async function handleAgenda(req: Request) {
       return respond(result);
     }
     if(op.startsWith('portal_')) {
-      try { return respond(await portalRequest(req,body,{rpc:args=>rpc('patient_portal',args),presence:args=>rpc('portal_professional_presence',args),owner:async req=>(await ownerFromRequest(req)).id,limit,mail:sendPortalMail,key:key(),document:planDocument,documentSections:planDocumentSections})); }
+      try { return respond(await portalRequest(req,body,{rpc:args=>rpc('patient_portal',args),presence:args=>rpc('portal_professional_presence',args),owner:async req=>(await ownerFromRequest(req)).id,limit,mail:sendPortalMail,key:key(),document:planDocument,documentSections:planDocumentSections,planInstructions})); }
       catch(error) {
         const code=error instanceof Error?error.message:'';
-        const safe=['portal_unavailable','email_required','stale_revision','invalid_consultation','invalid_plan','invalid_goal','document_too_large','identity_confirmation_required','invalid_input','invalid_code','invalid_action','unauthorized','rate_limited','note_limit','idempotency_mismatch','mail_not_connected','mail_send_failed','mail_delivery_unknown','email_test_mode'];
+        const safe=['portal_unavailable','email_required','stale_revision','invalid_consultation','invalid_plan','invalid_goal','document_too_large','identity_confirmation_required','invalid_input','invalid_code','invalid_action','unauthorized','rate_limited','note_limit','idempotency_mismatch','mail_not_connected','mail_send_failed','mail_delivery_unknown','email_test_mode','plan_link_inactive'];
         return respond({error:safe.includes(code)?code:'temporarily_unavailable'},400);
       }
     }

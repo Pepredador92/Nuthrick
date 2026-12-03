@@ -18,6 +18,14 @@ Deno.test('document binds approved clinical fields to owner, patient, consultati
  const later=rows();later.answers![0].updated_at='2026-10-05T12:00:00Z';assert.equal(projectPlanDocumentContext(raw,later).pes,undefined);
  const draft=rows();draft.revision!.clinical_records={pes:{approved_at:'2026-10-05T12:00:00Z'}};assert.equal(projectPlanDocumentContext(raw,draft).pes,undefined);
 });
+Deno.test('a correction keeps the original cutoff for consultation records',()=>{
+ const revised={...raw,versionNumber:4,publishedAt:'2026-10-06T20:00:00Z',snapshot:{...raw.snapshot,history_edit:{clinical_reference_at:raw.publishedAt}}};
+ const data=rows();
+ data.answers![0].updated_at='2026-10-05T19:00:00Z';
+ const context=projectPlanDocumentContext(revised,data);
+ assert.equal(context.pes,undefined);
+ assert.equal(context.objective,'Objetivo aprobado');
+});
 Deno.test('plan documents carry the visible instructions from the pinned consultation revision', () => {
  const data = rows();
  const past = { ...scope, revision: 2, updated_at: '2026-10-03T19:00:00Z' };

@@ -3,6 +3,7 @@ import { codeHash, encrypt, decrypt, secretToken, sha256, normalizeEmail } from 
 import { sanitizePortalContent, uuid } from './portal-content.ts';
 import { projectPortalPlan } from './portal-plan.ts';
 import { readPlanExportSections, type PlanExportSection } from './plan-export-sections.ts';
+import { editablePlanDays, readPublishedPlanEdits } from './published-plan-edits.ts';
 
 type Json = Record<string, unknown>;
 type Dependencies = {
@@ -14,6 +15,7 @@ type Dependencies = {
   key: string;
   document?: (plan:unknown,professional:unknown,format:'pdf'|'txt',design:PdfDesign,sections?:readonly PlanExportSection[])=>Promise<Json>;
   documentSections?: (plan:unknown,professional:unknown)=>Promise<PlanExportSection[]>;
+  planInstructions?: (plan:unknown)=>Promise<string | undefined>;
 };
 const token = (v: unknown) => {
   if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{40,100}$/.test(v)) throw new Error('portal_unavailable');
@@ -77,7 +79,7 @@ export async function portalRequest(req: Request, body: Json, deps: Dependencies
     return result;
   }
   const allowed = body.op === 'portal_owner'
-    ? ['view', 'link', 'revoke', 'publish', 'messages', 'message', 'read', 'issue_code', 'plan', 'plan_options', 'plan_preview', 'share_plan','goal_candidates','clinical_candidates','plan_history','plan_version','export_plan','plan_export_sections']
+    ? ['view', 'link', 'revoke', 'publish', 'messages', 'message', 'read', 'issue_code', 'plan', 'plan_options', 'plan_preview', 'share_plan','goal_candidates','clinical_candidates','plan_history','plan_version','export_plan','plan_export_sections','plan_edit_start','revise_plan_version','share_plan_version']
     : ['view', 'messages', 'message', 'read', 'notes', 'note', 'delete_note', 'logout', 'plan','export_plan'];
   if (!allowed.includes(action)) throw new Error('invalid_action');
   // Whitelist each payload; never spread untrusted JSON into actor fields.
@@ -93,6 +95,14 @@ export async function portalRequest(req: Request, body: Json, deps: Dependencies
     }
   }
   if(action==='plan_version')data={versionId:uuid(body.versionId)};
+  if(action==='revise_plan_version'||action==='share_plan_version') {
+    data={versionId:uuid(body.versionId)};
+    if(action==='revise_plan_version') {
+      const edits=readPublishedPlanEdits(body);
+      data={...data,...edits,editKey:uuid(body.editKey)};
+    }
+    await deps.limit(`portal:${action}:${actor.owner}`,20,300);
+  }
   if(action==='export_plan') {
     const owner=body.op==='portal_owner';
     if(body.format==='pdf')pdfDesign(body.design);
@@ -142,6 +152,14 @@ export async function portalRequest(req: Request, body: Json, deps: Dependencies
     await deps.limit(`portal:export-sections:${actor.owner}`,30,300);
     const {plan,professional}=await call('export_plan',{...actor,versionId,format:'pdf'});
     return {sections:await deps.documentSections(plan,professional)};
+  }
+  if(action==='plan_edit_start') {
+    const versionId=uuid(body.versionId);
+    await deps.limit(`portal:plan-edit:${actor.owner}`,40,300);
+    const {plan:source}=await call('plan_version',{...actor,versionId});
+    const plan=projectPortalPlan(source);
+    if(!plan||!deps.planInstructions)throw new Error('invalid_plan');
+    return {days:editablePlanDays(plan),instructions:plan.instructions??await deps.planInstructions(source)??'',hasShoppingList:!!plan.shoppingList};
   }
   const result = await call(action, { ...actor, ...data });
   if (action === 'plan' || action === 'plan_preview' || action==='plan_version') return {plan:projectPortalPlan(result.plan)};
