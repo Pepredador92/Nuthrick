@@ -9,6 +9,8 @@ import { emptyProgressReferences, formatReferenceNumber, weightReference } from 
 import { evolutionCategoryStyles, hexToRgb } from "./presentation";
 import { somatoBoundary, somatoColors, somatoProjection, somatoRegions } from "./somatochart";
 import type { LongitudinalHistory, LongitudinalSeries } from "./longitudinal";
+import { availablePrenatalCharts } from "./prenatalEvolution";
+import { drawPrenatalEvolution } from "./prenatalEvolutionPdf";
 
 import {pdfLayout,pdfFooters} from "../../../../supabase/functions/agenda/pdf-layout";
 import type {PdfDesign} from "../../../../supabase/functions/agenda/document-design";
@@ -69,20 +71,31 @@ export async function buildEvolutionPdf(patient: Patient, history: LongitudinalH
   const logo = professional.logoUrl ? await imageData(professional.logoUrl) : null;
   const layout = pdfLayout(pdf, professional, logo, design, { contacts: true, strictLogo: true, title: "Evolución nutricional", continuation: patient.full_name });
   layout.section("Reporte de progreso del paciente", "Tu evolución, consulta a consulta. Revisa los cambios con tu nutriólogo.");
-  const dates = [...new Set(series.flatMap((item) => item.points.map((point) => point.consultation_date)))].sort();
-  const visitCount = new Set(series.flatMap((item) => item.points.map((point) => point.consultation_id))).size;
+  const prenatal = selection.prenatal;
+  const prenatalCount = availablePrenatalCharts(prenatal?.evolution).filter(chart => prenatal?.ids.includes(chart.id)).length;
+  const selectedPrenatalVisit = prenatalCount && prenatal ? prenatal.evolution : null;
+  const visits = new Map(series.flatMap((item) => item.points.map((point) => [point.consultation_id, point.consultation_date] as const)));
+  if (selectedPrenatalVisit) {
+    visits.set(selectedPrenatalVisit.consultationId, visits.get(selectedPrenatalVisit.consultationId) ?? selectedPrenatalVisit.date);
+  }
+  const dates = [...visits.values()].sort();
+  const visitCount = visits.size;
   const generatedAt = new Date();
   const age = calculateAge(patient.birth_date, generatedAt);
   const birthDate = patient.birth_date && age !== null ? formatPatientDate(`${patient.birth_date}T12:00:00`) : "Sin registrar";
   layout.card(patient.full_name, [
     { label: "Edad al emitir", value: age === null ? "Sin registrar" : `${age} ${age === 1 ? "año" : "años"}` },
     { label: "Fecha de nacimiento", value: birthDate },
-    { label: "Periodo del seguimiento", value: dates.length ? `${formatPatientDate(dates[0])} - ${formatPatientDate(dates.at(-1)!)}` : "Sin fechas clínicas disponibles" },
-    { label: "Incluido en este reporte", value: `${visitCount} ${visitCount === 1 ? "consulta incluida" : "consultas incluidas"} · ${series.length} gráficas seleccionadas` },
+    { label: "Periodo de consultas", value: dates.length > 1 ? `${formatPatientDate(dates[0])} - ${formatPatientDate(dates.at(-1)!)}`
+      : formatPatientDate(dates[0], "Sin fechas clínicas disponibles") },
+    { label: "Incluido en este reporte", value: `${visitCount} ${visitCount === 1 ? "consulta incluida" : "consultas incluidas"} · ${series.length + prenatalCount} gráficas seleccionadas` },
     { label: "Emitido", value: formatPatientDate(generatedAt.toISOString()) },
   ], { tone: "blue", columns: 3, eyebrow: "DATOS DEL PACIENTE" });
-  layout.topic("Tus indicadores", "El valor destacado corresponde a tu registro más reciente.");
-  layout.flushSection(75);
+  drawPrenatalEvolution(layout, prenatal, true);
+  if (series.length || !prenatalCount) {
+    layout.topic("Tus indicadores", "El valor destacado corresponde a tu registro más reciente.");
+    layout.flushSection(75);
+  }
   cursor = layout.y;
   const appendix: Array<{ title: string; details: string[] }> = [];
 
@@ -219,7 +232,7 @@ export async function buildEvolutionPdf(patient: Patient, history: LongitudinalH
     if (index) compactHeader();
     if (item.visualization === "somatochart") drawSomatochart(item); else drawLineChart(item);
   }
-  if (!series.length) flowText("No se seleccionaron indicadores numéricos para graficar.");
+  if (!series.length && !prenatalCount) flowText("No se seleccionaron indicadores numéricos para graficar.");
   layout.y = cursor;
   layout.contacts();
   const usesWeight = series.some((item) => item.conceptCode === "weight" && item.points.some((point) => weightReference(point, history.series, references).interval));

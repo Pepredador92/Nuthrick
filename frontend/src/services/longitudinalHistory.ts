@@ -3,17 +3,23 @@ import {
   buildLongitudinalHistory,
   type HistoricalCalculation,
   type HistoricalDeviceSession,
+  type LongitudinalHistory,
 } from "@/src/features/evolution/longitudinal";
+import { buildPrenatalEvolution } from "@/src/features/evolution/prenatalEvolution";
 import type { CatalogMeasurement, ConsultationMeasurement } from "@/src/services/consultationMeasurements";
-import type { Consultation, PatientMeasurement } from "@/src/types/domain";
+import type { Consultation, Patient, PatientMeasurement } from "@/src/types/domain";
 import type { LaboratoryReport, LaboratoryResult } from "@/src/services/laboratories";
+import { loadPrenatalMeasurements } from "@/src/services/prenatalMeasurements";
 
 /**
  * Reads the existing clinical records in bounded queries. Each table already
  * applies its RLS owner policy, so this service never receives another
  * professional's patient history and does not write a denormalized copy.
  */
-export async function loadLongitudinalHistory(patientId: string) {
+export async function loadLongitudinalHistory(
+  patientId: string,
+  prenatalPatient?: Pick<Patient, "birth_date" | "height_cm">,
+): Promise<LongitudinalHistory> {
   const [
     consultationsResult,
     catalogResult,
@@ -60,7 +66,7 @@ export async function loadLongitudinalHistory(patientId: string) {
     throw new Error("No pudimos cargar el historial comparativo de este paciente.");
   }
 
-  return buildLongitudinalHistory({
+  const history = buildLongitudinalHistory({
     consultations: (consultationsResult.data ?? []) as Consultation[],
     catalog: (catalogResult.data ?? []) as CatalogMeasurement[],
     measurements: (measurementsResult.data ?? []) as ConsultationMeasurement[],
@@ -70,4 +76,15 @@ export async function loadLongitudinalHistory(patientId: string) {
     laboratoryReports: (reportsResult.data ?? []) as LaboratoryReport[],
     laboratoryResults: (laboratoryResultsResult.data ?? []) as LaboratoryResult[],
   });
+  if (!prenatalPatient) return history;
+  const visits = history.consultations.filter(visit => !visit.deleted_at && visit.status !== "cancelled");
+  const latest = visits.at(-1);
+  if (!latest) return history;
+  // The existing RPC returns the patient's saved visits and editable weights for each pregnancy.
+  const data = await loadPrenatalMeasurements(latest.id);
+  const evolution = buildPrenatalEvolution(data, prenatalPatient);
+  if (!evolution) return history;
+  const relevantIds = new Set(history.series.flatMap(series => series.points.map(point => point.consultation_id)));
+  const latestRelevant = visits.findLast(visit => relevantIds.has(visit.id) || visit.id === evolution.consultationId);
+  return { ...history, prenatal: { evolution, current: latestRelevant?.id === evolution.consultationId } };
 }

@@ -1,3 +1,6 @@
+import { availablePrenatalCharts } from "@/src/features/evolution/prenatalEvolution";
+import type { Patient } from "@/src/types/domain";
+import { PatientPrenatalEvolution } from "./PatientPrenatalEvolution";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClinicalProgressSummary } from "./ClinicalProgressSummary";
 import { ProgressReferenceControls } from "./ProgressReferenceControls";
@@ -281,11 +284,13 @@ function preferredSeries(history: LongitudinalHistory) {
 
 export function PatientEvolutionCharts({
   patientId,
+  prenatalPatient,
   onOpenEvolution,
   references = emptyProgressReferences,
   onReferencesChange,
 }: {
   patientId: string;
+  prenatalPatient?: Pick<Patient, "birth_date" | "height_cm">;
   onOpenEvolution: () => void;
   references?: ProgressReferenceOptions;
   onReferencesChange?: (value: ProgressReferenceOptions) => void;
@@ -299,7 +304,7 @@ export function PatientEvolutionCharts({
     setLoading(true);
     setError("");
     try {
-      setHistory(await loadLongitudinalHistory(patientId));
+      setHistory(await loadLongitudinalHistory(patientId, prenatalPatient));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No pudimos cargar las gráficas de evolución.");
     } finally {
@@ -311,12 +316,15 @@ export function PatientEvolutionCharts({
     return () => window.clearTimeout(timer);
     // The chart collection follows the patient whose profile is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patientId]);
+  }, [patientId, prenatalPatient?.birth_date, prenatalPatient?.height_cm]);
   const series = useMemo(() => (history ? preferredSeries(history) : []), [history]);
+
+  const prenatal = history?.prenatal;
+  const prenatalIds = availablePrenatalCharts(prenatal?.evolution).map(chart => chart.id);
 
   if (loading) return <LoadingState label="Preparando gráficas…" />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-  if (!series.length) {
+  if (!series.length && !prenatal) {
     return (
       <div className="rounded-2xl border border-dashed border-[#d4e0d8] bg-[#fbfdfb] px-5 py-7 text-center">
         <BarChart3 className="mx-auto text-[#779287]" size={22} />
@@ -327,9 +335,13 @@ export function PatientEvolutionCharts({
   }
   return (
     <div className="min-w-0 space-y-4">
-      {onReferencesChange && <ProgressReferenceControls series={series} value={references} onChange={onReferencesChange} />}
-      <ClinicalProgressSummary series={series} contextSeries={history?.series} references={references} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]">
+      {prenatal && (prenatalIds.length ? <PatientPrenatalEvolution evolution={prenatal.evolution} ids={prenatalIds} />
+        : <p className="text-sm text-[#60766a]">Guarda el peso pregestacional y las mediciones de este embarazo para ver su evolución.</p>)}
+      {!prenatal?.current && <>
+        {onReferencesChange && <ProgressReferenceControls series={series} value={references} onChange={onReferencesChange} />}
+        <ClinicalProgressSummary series={series} contextSeries={history?.series} references={references} />
+      </>}
+      {series.length > 0 && <><div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]">
         <label className="min-w-0 text-xs font-semibold text-[#60766a]">Buscar una gráfica
           <input className="nuth-input mt-1" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Peso, cintura, pliegue…" />
         </label>
@@ -340,13 +352,13 @@ export function PatientEvolutionCharts({
           </select>
         </label>
       </div>
-      <p className="text-xs text-[#60766a]">{series.length} gráficas disponibles con registros guardados. Cada método y equipo conserva su propia serie.</p>
+      <p className="text-xs text-[#60766a]">{series.length + prenatalIds.length} gráficas disponibles con registros guardados. Cada método y equipo conserva su propia serie.</p>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-      {series.filter((item) => (filter === "all" || item.category === filter) && item.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).map((series) => <EvolutionChartCard key={series.id} series={series} compact />)}
-      <button type="button" className="rounded-2xl border border-dashed border-[#cbd8d1] px-4 py-5 text-left text-sm font-semibold text-[#3d705d] hover:bg-[#f7faf8] lg:col-span-2" onClick={onOpenEvolution}>
+        {series.filter((item) => (filter === "all" || item.category === filter) && item.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).map((series) => <EvolutionChartCard key={series.id} series={series} compact />)}
+      </div></>}
+      {(series.length > 0 || prenatalIds.length > 0) && <button type="button" className="rounded-2xl border border-dashed border-[#cbd8d1] w-full px-4 py-5 text-left text-sm font-semibold text-[#3d705d] hover:bg-[#f7faf8]" onClick={onOpenEvolution}>
         Seleccionar gráficas y exportar evolución →
-      </button>
-      </div>
+      </button>}
     </div>
   );
 }

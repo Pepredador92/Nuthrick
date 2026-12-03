@@ -5,11 +5,11 @@ import { Input } from "@/src/components/ui/FormField";
 import type { Consultation, Patient } from "@/src/types/domain";
 import { calculateAge, formatPatientDate } from "@/src/features/patients/patientUtils";
 import {
-  activityOptions, clinicalNumber, daysBetween, driReferenceUrl, evaluatePrenatalMeasurements,
+  activityOptions, clinicalNumber, driReferenceUrl, evaluatePrenatalMeasurements, prenatalReferenceGuidance, prenatalWeightPoints,
   extractPrenatalInterview, gainVelocity, gestationalAge, gestationalWeekLabel, maxReferenceGestation, prenatalCommonWorkspaceCodes,
   prenatalCoreWorkspaceCodes, prenatalOptionalWorkspaceCodes, prenatalRateStartWeek, weightSourceOptions,
   type PhysicalActivity, type PregnancyType, type PrenatalArmPoint, type PrenatalOptionalField, type PrenatalWeeklyWeight,
-  type PrenatalWeightPoint, type WeightSource,
+  type WeightSource,
 } from "@/src/features/consultations/prenatalMeasurements";
 import {
   loadPrenatalMeasurements, savePrenatalMeasurements,
@@ -68,40 +68,6 @@ function pregnancyDraft(record?: PrenatalRecord): PrenatalDraft {
     activity: record?.activity ?? "",
     edema: record?.edema == null ? "" : String(record.edema),
   };
-}
-
-function weightPoints(records: PrenatalRecord[], current: PrenatalWeightPoint | null, weekly: PrenatalWeeklyWeight[]) {
-  const points = new Map<string, PrenatalWeightPoint>();
-  const chronological = records.toReversed();
-  for (const record of chronological) {
-    if (record.previous_weight !== null && record.previous_date && record.gestation_days !== null) {
-      const days = record.gestation_days - daysBetween(record.previous_date, record.date);
-      if (days >= 0 && days < record.gestation_days) {
-        points.set(record.previous_date, { id: `visit:${record.previous_date}`, date: record.previous_date, days, weight: record.previous_weight });
-      }
-    }
-  }
-  for (const record of chronological) {
-    if (record.weight !== null && record.gestation_days !== null) {
-      points.set(record.date, { id: `visit:${record.date}`, date: record.date, days: record.gestation_days, weight: record.weight });
-    }
-  }
-  if (current?.date) points.set(current.date, current);
-  const byWeek = weekly.map(point => ({
-    id: `week:${point.gestation_days}`, days: point.gestation_days, daysKnown: point.days_known, weight: point.weight,
-  }));
-  return [...byWeek, ...points.values()].sort((a, b) => a.days - b.days);
-}
-
-function referenceGuidance(gestationPending: boolean, type: PregnancyType | null, age: number | null, height: number | null) {
-  if (type === "multiple") return "El intervalo orientativo de este espacio corresponde a embarazos únicos.";
-  if (age !== null && age < 18) return "El intervalo orientativo de este espacio corresponde a pacientes adultas.";
-  if (gestationPending) return "Confirma la gestación en la entrevista para mostrar el intervalo orientativo.";
-  if (type === null) return "Confirma el tipo de embarazo para mostrar el intervalo orientativo.";
-  if (height === null && age === null) return "Registra la talla y completa la fecha de nacimiento en la ficha para mostrar el intervalo orientativo.";
-  if (height === null) return "Registra la talla para mostrar el intervalo orientativo.";
-  if (age === null) return "Completa la fecha de nacimiento en la ficha para mostrar el intervalo orientativo.";
-  return null;
 }
 
 export function PrenatalMeasurements({
@@ -169,7 +135,7 @@ export function PrenatalMeasurements({
   const pregnancyVisits = data.records.filter((record) => record.pregnancy_id === pregnancy && record.consultation_id !== consultation.id);
   const legacy = currentRecord && currentRecord.pregnancy_id === pregnancy && gestation !== null
     ? [{ ...currentRecord, date: clinicalDate, gestation_days: gestation, weight: null }] : [];
-  const points = weightPoints([...legacy, ...pregnancyVisits], currentPoint, weeklyWeights);
+  const points = prenatalWeightPoints([...legacy, ...pregnancyVisits], currentPoint, weeklyWeights);
   const armPoints: PrenatalArmPoint[] = pregnancyVisits.flatMap(record => {
     const circumference = clinicalNumber(record.arm_circumference, 0.1, 150);
     return record.gestation_days !== null && circumference !== null
@@ -305,7 +271,7 @@ export function PrenatalMeasurements({
     : type === "multiple" || (age !== null && age < 18)
       ? "La estimación de este espacio corresponde a pacientes adultas con embarazo único."
       : `Falta ${[age === null && "edad", height === null && "talla", preWeight === null && "peso pregestacional", weight === null && "peso actual", gestation === null && "edad gestacional", type === null && "tipo de embarazo", activity === null && "actividad habitual"].filter(Boolean).join(", ")}.`;
-  const referenceNotice = referenceGuidance(interview.gestationPending, type, age, height);
+  const referenceNotice = prenatalReferenceGuidance(interview.gestationPending, type, age, height);
   const gainNotice = results.range ? (gestation !== null && gestation < prenatalRateStartWeek * 7 ? "Estimación del primer trimestre." : null) : referenceNotice ?? (gestation === null
     ? "Registra la edad gestacional para mostrar el intervalo orientativo de esta consulta."
     : "El intervalo orientativo está disponible hasta la semana 42 con 6 días.");

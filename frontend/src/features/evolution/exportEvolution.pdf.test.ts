@@ -14,6 +14,7 @@ vi.mock("jspdf", () => ({
     saveGraphicsState() {}
     restoreGraphicsState() {}
     setLineCap() {}
+    setLineDashPattern() {}
     moveTo() {}
     curveTo() {}
     close() {}
@@ -36,6 +37,8 @@ vi.mock("jspdf", () => ({
     getImageProperties() { return { width: 400, height: 200, fileType: "PNG" }; }
     addImage = mocks.addImage;
     setPage() {}
+    link() {}
+    getTextWidth(text: string) { return text.length * 2; }
     getNumberOfPages() { return 1; }
     splitTextToSize(text: string) { return [text]; }
     output = mocks.output;
@@ -103,6 +106,32 @@ describe("evolution PDF export", () => {
     expect(rendered).not.toContain("Indicador clínico 9");
     expect(mocks.addPage.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(rendered).not.toContain("no incluidos");
+  });
+
+  it("exports the selected prenatal trend with its recorded weights and reference on a prenatal-only PDF", async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    await downloadEvolutionPdf("prenatal.pdf", { full_name: "Demostración" } as never, { consultations: [], series: [] }, {
+      seriesIds: [],
+      prenatal: {
+        ids: ["prenatal-trend"],
+        evolution: {
+          consultationId: "prenatal", date: "2026-10-08",
+          gain: { gain: 3, range: [1, 3], position: "inside", category: "Normopeso", weekLabel: "Semana 15", notice: null },
+          trend: {
+            points: [{ id: "early", days: 28, daysKnown: false, weight: 70.5 }, { id: "later", days: 105, weight: 73, current: true }],
+            baseline: 70, rate: [0.35, 0.5], referenceNotice: null, pointNotice: null,
+          },
+        },
+      },
+    }, { fullName: "Profesional" });
+    const rendered = mocks.text.mock.calls.flatMap(([value]) => Array.isArray(value) ? value : [value]).join("\n");
+    expect(rendered).toContain("Seguimiento de ganancia gestacional");
+    expect(rendered).toContain("Referencia IOM 2009");
+    expect(rendered).toContain("Intervalo orientativo");
+    expect(rendered).toContain("+3.0 kg");
+    expect(rendered).toContain("días sin registrar");
+    expect(rendered).not.toContain("Ganancia de peso acumulada");
+    expect(rendered).not.toContain("No se seleccionaron indicadores");
   });
 
   it("embeds the professional logo at its aspect ratio and identifies the patient without shifting the birth date", async () => {

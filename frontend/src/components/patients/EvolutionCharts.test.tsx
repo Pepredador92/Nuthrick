@@ -55,6 +55,31 @@ describe("SomatochartCard", () => {
 });
 
 describe("patient evolution gallery", () => {
+  it("prioritizes saved prenatal charts and keeps general measurements available", async () => {
+    api.load.mockResolvedValue({
+      consultations: [],
+      series: [{
+        ...series, id: "weight", label: "Peso", conceptCode: "weight", category: "measurements", visualization: "line", unit: "kg",
+      }],
+      prenatal: { current: true, evolution: {
+        consultationId: "prenatal", date: "2026-10-08",
+        gain: { gain: 3, range: [1, 3], position: "inside", category: "Normopeso", weekLabel: "Semana 15", notice: null },
+        trend: {
+          points: [{ id: "early", days: 28, weight: 70.5 }, { id: "later", days: 105, weight: 73, current: true }],
+          baseline: 70, rate: [0.35, 0.5], referenceNotice: null, pointNotice: null,
+        },
+      } },
+    });
+    const onOpenEvolution = vi.fn();
+    render(<PatientEvolutionCharts patientId="patient" onOpenEvolution={onOpenEvolution} />);
+    expect(await screen.findByRole("heading", { name: "Ganancia de peso acumulada" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Seguimiento de ganancia gestacional" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Gráfica de evolución de Peso" })).toBeInTheDocument();
+    expect(screen.queryByText("Composición corporal")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Seleccionar gráficas y exportar evolución/ }));
+    expect(onOpenEvolution).toHaveBeenCalledOnce();
+  });
+
   it("keeps every point when nearby dates cannot fit together on the axis", () => {
     const dates = ["2026-09-01", "2026-09-02", "2026-09-03", "2026-12-20", "2026-12-21"];
     render(<EvolutionChartCard series={{

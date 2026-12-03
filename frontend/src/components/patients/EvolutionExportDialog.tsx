@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, FileDown, FileText, LoaderCircle, X } from "lucide-react";
 import { EvolutionChartCard, graphableSeries } from "@/src/components/patients/EvolutionCharts";
 import { ClinicalProgressSummary } from "./ClinicalProgressSummary";
+import { PatientPrenatalEvolution } from "./PatientPrenatalEvolution";
 import { ProgressReferenceControls } from "./ProgressReferenceControls";
 import { emptyProgressReferences, type ProgressReferenceOptions } from "@/src/features/evolution/progressReferences";
 import {
@@ -12,6 +13,7 @@ import {
   evolutionTextExport,
 } from "@/src/features/evolution/exportEvolution";
 import { evolutionCategoryStyles, selectionGroupLabel } from "@/src/features/evolution/presentation";
+import { availablePrenatalCharts } from "@/src/features/evolution/prenatalEvolution";
 import type { ProfessionalDocumentInfo } from "@/src/features/consultations/exportText";
 import type { LongitudinalCategory, LongitudinalHistory, LongitudinalSeries } from "@/src/features/evolution/longitudinal";
 import { loadLongitudinalHistory } from "@/src/services/longitudinalHistory";
@@ -66,6 +68,7 @@ export function EvolutionExportDialog({
   const currentReferences = references ?? localReferences;
   const [history, setHistory] = useState<LongitudinalHistory | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  const [throughTerm, setThroughTerm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"txt" | "pdf" | null>(null);
   const [error, setError] = useState("");
@@ -74,12 +77,17 @@ export function EvolutionExportDialog({
     let active = true;
     const load = async () => {
       setLoading(true);
+      setHistory(null);
+      setThroughTerm(false);
       setError("");
       try {
-        const next = await loadLongitudinalHistory(patient.id);
+        const next = await loadLongitudinalHistory(patient.id, { birth_date: patient.birth_date, height_cm: patient.height_cm });
         if (!active) return;
         setHistory(next);
-        setSelected(graphableSeries(next).map((series) => series.id));
+        setSelected([
+          ...availablePrenatalCharts(next.prenatal?.evolution).map(chart => chart.id),
+          ...graphableSeries(next).map(series => series.id),
+        ]);
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "No pudimos preparar la exportación.");
       } finally {
@@ -88,11 +96,15 @@ export function EvolutionExportDialog({
     };
     void load();
     return () => { active = false; };
-  }, [patient.id]);
+  }, [patient.id, patient.birth_date, patient.height_cm]);
 
   const selectable = useMemo(() => history ? graphableSeries(history) : [], [history]);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const selectedSeries = selectable.filter((series) => selectedSet.has(series.id));
+  const prenatal = history?.prenatal;
+  const prenatalOptions = availablePrenatalCharts(prenatal?.evolution);
+  const selectedPrenatal = prenatalOptions.filter(chart => selectedSet.has(chart.id));
+  const selectedCount = selectedSeries.length + selectedPrenatal.length;
   const toggle = (id: string) => setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   const toggleCategory = (category: LongitudinalCategory) => {
     const ids = selectable.filter((series) => series.category === category).map((series) => series.id);
@@ -100,12 +112,18 @@ export function EvolutionExportDialog({
     setSelected((current) => everySelected ? current.filter((id) => !ids.includes(id)) : [...new Set([...current, ...ids])]);
   };
   const exportDocument = async (kind: "txt" | "pdf") => {
-    if (!history || !selectedSeries.length) return;
+    if (!history || !selectedCount) return;
     setBusy(kind);
     setError("");
     try {
       const professional = await getProfessionalInfo();
-      const selection = { seriesIds: selected, references: currentReferences };
+      const selection = {
+        seriesIds: selectedSeries.map(series => series.id),
+        references: currentReferences,
+        ...(prenatal && selectedPrenatal.length ? {
+          prenatal: { evolution: prenatal.evolution, ids: selectedPrenatal.map(chart => chart.id), throughTerm },
+        } : {}),
+      };
       const name = `nuthrick-evolucion-${filenamePart(patient.full_name)}`;
       if (kind === "txt") {
         await requireEntitlement('exports.advanced');
@@ -138,8 +156,18 @@ export function EvolutionExportDialog({
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:overflow-hidden">
             <aside className="border-b border-[#e3eae4] bg-[#fbfcfa] p-5 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-6">
-              <p className="text-sm leading-6 text-[#74817d]">El PDF incluirá todas las gráficas seleccionadas y sus referencias, en las páginas necesarias. El TXT incluirá los valores de cada fecha.</p>
+              <p className="text-sm leading-6 text-[#74817d]">El PDF incluye las gráficas seleccionadas y sus referencias. El TXT incluye los valores de cada registro.</p>
               <div className="mt-5 space-y-5">
+                {prenatalOptions.length > 0 && <section>
+                  <h3 className="text-sm font-semibold text-[#315c4e]">Evolución prenatal</h3>
+                  <div className="mt-2 space-y-1.5">
+                    {prenatalOptions.map(chart => <label key={chart.id}
+                      className="flex cursor-pointer items-start gap-2 rounded-xl border border-[#cbd8d1] bg-white px-3 py-2 text-sm font-medium text-[#315c4e]">
+                      <input type="checkbox" checked={selectedSet.has(chart.id)} onChange={() => toggle(chart.id)} className="mt-0.5" />
+                      {chart.label}
+                    </label>)}
+                  </div>
+                </section>}
                 {categories.map((category) => {
                   const entries = selectable.filter((series) => series.category === category.id);
                   if (!entries.length) return null;
@@ -173,11 +201,11 @@ export function EvolutionExportDialog({
               {error && <p role="alert" className="mt-4 rounded-xl bg-[#fff1ed] p-3 text-sm text-[#934938]">{error}</p>}
               <div className="mt-6"><PdfDesignSelector value={design} onChange={setDesign} disabled={busy!==null}/></div>
               <div className="mt-6 grid gap-2">
-                <button type="button" disabled={!selectedSeries.length || busy !== null} className="nuth-button w-full justify-center" onClick={() => void exportDocument("pdf")}>
+                <button type="button" disabled={!selectedCount || busy !== null} className="nuth-button w-full justify-center" onClick={() => void exportDocument("pdf")}>
                   {busy === "pdf" ? <LoaderCircle size={16} className="animate-spin" /> : <FileDown size={16} />}
                   Exportar PDF
                 </button>
-                <button type="button" disabled={!selectedSeries.length || busy !== null} className="nuth-button-secondary w-full justify-center" onClick={() => void exportDocument("txt")}>
+                <button type="button" disabled={!selectedCount || busy !== null} className="nuth-button-secondary w-full justify-center" onClick={() => void exportDocument("txt")}>
                   {busy === "txt" ? <LoaderCircle size={16} className="animate-spin" /> : <FileText size={16} />}
                   Exportar TXT
                 </button>
@@ -189,15 +217,22 @@ export function EvolutionExportDialog({
                   <p className="nuth-eyebrow">Contenido del PDF</p>
                   <h3 className="mt-1 text-xl font-semibold">{patient.full_name}</h3>
                 </div>
-                <p className="text-sm text-[#74817d]">{selectedSeries.length} {selectedSeries.length === 1 ? "gráfica" : "gráficas"} seleccionadas</p>
+                <p className="text-sm text-[#74817d]">{selectedCount} {selectedCount === 1 ? "gráfica seleccionada" : "gráficas seleccionadas"}</p>
               </div>
-              <fieldset disabled={busy !== null} className="mb-5"><ProgressReferenceControls series={selectedSeries} value={currentReferences} onChange={onReferencesChange ?? setLocalReferences}/></fieldset>
-              <div className="mb-5"><ClinicalProgressSummary series={selectedSeries} contextSeries={history?.series} references={currentReferences}/></div>
-              {selectedSeries.length ? (
+              {prenatal && selectedPrenatal.length > 0 && <div className="mb-5">
+                <PatientPrenatalEvolution evolution={prenatal.evolution} ids={selectedPrenatal.map(chart => chart.id)}
+                  throughTerm={throughTerm} onTermViewChange={setThroughTerm} />
+              </div>}
+              {!prenatal?.current && selectedSeries.length > 0 && <>
+                <fieldset disabled={busy !== null} className="mb-5"><ProgressReferenceControls series={selectedSeries} value={currentReferences} onChange={onReferencesChange ?? setLocalReferences}/></fieldset>
+                <div className="mb-5"><ClinicalProgressSummary series={selectedSeries} contextSeries={history?.series} references={currentReferences}/></div>
+              </>}
+              {selectedSeries.length > 0 && (
                 <div className="grid gap-4 xl:grid-cols-2">
                   {selectedSeries.map((series) => <EvolutionChartCard key={series.id} series={series} />)}
                 </div>
-              ) : (
+              )}
+              {selectedCount === 0 && (
                 <div className="rounded-2xl border border-dashed border-[#cbd8d1] px-5 py-12 text-center text-sm text-[#74817d]">Selecciona al menos un indicador numérico para previsualizar y exportar.</div>
               )}
             </main>

@@ -158,3 +158,39 @@ export function gainVelocity(points: readonly PrenatalWeightPoint[], current: Pr
     && (!point.date || !current.date || point.date < current.date));
   return previous ? { rate: (current.weight - previous.weight) * 7 / (current.days - previous.days), previous } : null;
 }
+
+export function prenatalWeightPoints(records: Array<{
+  date: string; gestation_days: number | null; weight: number | null; previous_weight: number | null; previous_date: string | null;
+}>, current: PrenatalWeightPoint | null, weekly: PrenatalWeeklyWeight[]): PrenatalWeightPoint[] {
+  const points = new Map<string, PrenatalWeightPoint>();
+  const chronological = records.toReversed();
+  for (const record of chronological) {
+    if (record.previous_weight !== null && record.previous_date && record.gestation_days !== null) {
+      const days = record.gestation_days - daysBetween(record.previous_date, record.date);
+      if (days >= 0 && days < record.gestation_days) {
+        points.set(record.previous_date, { id: `visit:${record.previous_date}`, date: record.previous_date, days, weight: record.previous_weight });
+      }
+    }
+  }
+  for (const record of chronological) {
+    if (record.weight !== null && record.gestation_days !== null) {
+      points.set(record.date, { id: `visit:${record.date}`, date: record.date, days: record.gestation_days, weight: record.weight });
+    }
+  }
+  if (current?.date) points.set(current.date, current);
+  const byWeek = weekly.map(point => ({
+    id: `week:${point.gestation_days}`, days: point.gestation_days, daysKnown: point.days_known, weight: point.weight,
+  }));
+  return [...byWeek, ...points.values()].sort((a, b) => a.days - b.days);
+}
+
+export function prenatalReferenceGuidance(gestationPending: boolean, type: PregnancyType | null, age: number | null, height: number | null) {
+  if (type === "multiple") return "El intervalo orientativo de este espacio corresponde a embarazos únicos.";
+  if (age !== null && age < 18) return "El intervalo orientativo de este espacio corresponde a pacientes adultas.";
+  if (gestationPending) return "Confirma la gestación en la entrevista para mostrar el intervalo orientativo.";
+  if (type === null) return "Confirma el tipo de embarazo para mostrar el intervalo orientativo.";
+  if (height === null && age === null) return "Registra la talla y completa la fecha de nacimiento en la ficha para mostrar el intervalo orientativo.";
+  if (height === null) return "Registra la talla para mostrar el intervalo orientativo.";
+  if (age === null) return "Completa la fecha de nacimiento en la ficha para mostrar el intervalo orientativo.";
+  return null;
+}

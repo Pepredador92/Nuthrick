@@ -6,6 +6,8 @@ import { pdfFooters, pdfLayout } from "../../../../supabase/functions/agenda/pdf
 import type { PdfDesign } from "../../../../supabase/functions/agenda/document-design";
 import type { DocumentField } from "../../../../supabase/functions/agenda/document-layout";
 import { goalStatuses, strategyStatuses, type ProgressDocument, type ProgressReview, type ProgressSource } from "./clinicalProgress";
+import { prenatalExportLines, type PrenatalExport } from "@/src/features/evolution/prenatalEvolution";
+import { drawPrenatalEvolution } from "@/src/features/evolution/prenatalEvolutionPdf";
 
 type ExportPatient = Pick<Patient, "full_name" | "professional_id">;
 type ProgressField = DocumentField & { compact?: boolean };
@@ -54,7 +56,7 @@ function progressContent(patient: ExportPatient, source: ProgressSource, review:
   return { details, sections };
 }
 
-export async function buildProgressPdf(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument, professional: ProfessionalDocumentInfo, design: PdfDesign) {
+export async function buildProgressPdf(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument, professional: ProfessionalDocumentInfo, design: PdfDesign, prenatal?: PrenatalExport) {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   const logo = professional.logoUrl ? await imageData(professional.logoUrl) : null;
@@ -81,18 +83,21 @@ export async function buildProgressPdf(patient: ExportPatient, source: ProgressS
       layout.card(card.title, fields, { ...cardOptions, flow: singleBlock });
     }
   }
+  drawPrenatalEvolution(layout, prenatal);
   pdfFooters(pdf, design, confidential);
   return pdf;
 }
 
-export function progressTextExport(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument) {
+export function progressTextExport(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument, prenatal?: PrenatalExport) {
   const { details, sections } = progressContent(patient, source, review, document);
   const fieldLine = ({ label, value }: DocumentField) => label ? `${label}: ${value}` : value;
+  const prenatalLines = prenatalExportLines(prenatal);
   return [
     title, "", ...details.map(fieldLine),
     ...sections.filter(section => section.cards.length).flatMap(section => ["", section.title,
       ...section.cards.flatMap(card => ["", card.title, ...card.fields.filter(field => field.value.trim()).map(fieldLine)]),
     ]),
+    ...(prenatalLines.length ? ["", "Evolución prenatal", ...prenatalLines] : []),
     "", confidential, "",
   ].join("\n");
 }
@@ -101,13 +106,13 @@ function filename(source: ProgressSource, review: ProgressReview | null, extensi
   return `progreso-${source.consultation_date.slice(0, 10)}-${review ? `revision-${review.version}` : "original"}.${extension}`;
 }
 
-export async function downloadProgressPdf(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument, design: PdfDesign) {
+export async function downloadProgressPdf(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument, design: PdfDesign, prenatal?: PrenatalExport) {
   const professional = await getProfessionalDocumentInfo(patient.professional_id);
-  const pdf = await buildProgressPdf(patient, source, review, document, professional, design);
+  const pdf = await buildProgressPdf(patient, source, review, document, professional, design, prenatal);
   downloadBlob(filename(source, review, "pdf"), pdf.output("blob"));
 }
 
-export function downloadProgressText(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument) {
-  const text = progressTextExport(patient, source, review, document);
+export function downloadProgressText(patient: ExportPatient, source: ProgressSource, review: ProgressReview | null, document: ProgressDocument, prenatal?: PrenatalExport) {
+  const text = progressTextExport(patient, source, review, document, prenatal);
   downloadBlob(filename(source, review, "txt"), new Blob([text], { type: "text/plain;charset=utf-8" }));
 }

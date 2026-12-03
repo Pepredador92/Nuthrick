@@ -14,6 +14,7 @@ vi.mock("@/src/services/clinicalProgress", () => ({
   saveProgressReview: vi.fn(),
 }));
 vi.mock("@/src/services/consultations", () => ({ getSnapshot: vi.fn(), listAnswers: vi.fn() }));
+vi.mock("@/src/services/prenatalMeasurements", () => ({ loadPrenatalProgress: vi.fn(async () => null) }));
 vi.mock("@/src/features/progress/exportProgress", () => ({
   downloadProgressPdf: vi.fn(async () => {}),
   downloadProgressText: vi.fn(async () => {}),
@@ -129,7 +130,9 @@ it("records two different results, edits plain text, and opens the original and 
   fireEvent.click(modal.getByRole("button", { name: "Exportar PDF" }));
   const pdf = within(screen.getByRole("dialog", { name: "Exportar progreso del paciente" }));
   fireEvent.click(pdf.getByRole("radio", { name: /Tradicional formal/ }));
-  fireEvent.click(pdf.getByRole("button", { name: "Descargar PDF" }));
+  const download = pdf.getByRole("button", { name: "Descargar PDF" });
+  await waitFor(() => expect(download).toBeEnabled());
+  fireEvent.click(download);
   await waitFor(() => expect(downloadProgressPdf).toHaveBeenCalledWith(patient, expect.anything(), null, originalProgress(initial), "formal"));
 
   unmount();

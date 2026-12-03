@@ -8,8 +8,10 @@ import {
   type ProgressDocument, type ProgressGoal, type ProgressReview, type ProgressSource, type ProgressStrategy,
 } from "@/src/features/progress/clinicalProgress";
 import { consultationLabel, formatPatientDate } from "@/src/features/patients/patientUtils";
+import { availablePrenatalCharts, type PrenatalEvolution } from "@/src/features/evolution/prenatalEvolution";
 import { listProgressReviews, listProgressSources, saveProgressReview } from "@/src/services/clinicalProgress";
 import { getSnapshot, listAnswers } from "@/src/services/consultations";
+import { loadPrenatalProgress } from "@/src/services/prenatalMeasurements";
 import type { Consultation, Patient } from "@/src/types/domain";
 import "./ClinicalProgress.css";
 
@@ -17,6 +19,60 @@ const emptySources: ProgressSource[] = [];
 const sourceLabel = (source: ProgressSource) => `${consultationLabel(source)} · ${formatPatientDate(source.consultation_date)}`;
 const headline = (text: string, fallback: string) => text.trim().split("\n")[0] || fallback;
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "Intenta nuevamente.";
+
+function ProgressPdfDialog({ patient, source, review, saved, onClose }: {
+  patient: Patient;
+  source: ProgressSource;
+  review: ProgressReview | null;
+  saved: ProgressDocument;
+  onClose: () => void;
+}) {
+  const [prenatal, setPrenatal] = useState<PrenatalEvolution | null>(null);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const [load, setLoad] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
+  const { birth_date, height_cm } = patient;
+  const sourceId = source.id;
+  const reviewId = review?.review_consultation_id;
+  useEffect(() => {
+    let active = true;
+    void loadPrenatalProgress({ birth_date, height_cm }, sourceId, reviewId).then(evolution => {
+      if (!active) return;
+      setPrenatal(evolution);
+      setLoad("ready");
+    }).catch(() => { if (active) setLoad("error"); });
+    return () => { active = false; };
+  }, [birth_date, height_cm, sourceId, reviewId, attempt]);
+  const charts = availablePrenatalCharts(prenatal);
+  return <PdfExportDialog title="Exportar progreso del paciente" description="Elige el diseño para los acuerdos y el avance de esta revisión."
+    downloadDisabled={load !== "ready"} onClose={onClose} onDownload={async design => {
+      const { downloadProgressPdf } = await import("@/src/features/progress/exportProgress");
+      if (prenatal && charts.length) {
+        await downloadProgressPdf(patient, source, review, saved, design, {
+          evolution: prenatal, ids: charts.filter(chart => !excluded.includes(chart.id)).map(chart => chart.id),
+        });
+      } else {
+        await downloadProgressPdf(patient, source, review, saved, design);
+      }
+    }}>
+    {load === "loading" && <p role="status" className="text-sm">Buscando mediciones prenatales guardadas…</p>}
+    {load === "error" && <div className="flex flex-wrap items-center gap-2">
+      <p role="alert" className="text-sm">No pudimos comprobar si hay gráficas prenatales.</p>
+      <button type="button" className="nuth-button-secondary" onClick={() => { setLoad("loading"); setAttempt(current => current + 1); }}>Reintentar</button>
+      <button type="button" className="nuth-button-secondary" onClick={() => setLoad("ready")}>Exportar solo los acuerdos</button>
+    </div>}
+    {charts.length > 0 && <div className="grid gap-2 text-sm">
+      <h3 className="font-semibold">Evolución prenatal</h3>
+      {charts.map(chart => <label key={chart.id} className="flex items-center gap-2">
+        <input type="checkbox" checked={!excluded.includes(chart.id)} onChange={event => {
+          const checked = event.target.checked;
+          setExcluded(current => checked ? current.filter(id => id !== chart.id) : [...current, chart.id]);
+        }} />
+        {chart.label}
+      </label>)}
+    </div>}
+  </PdfExportDialog>;
+}
 
 function useProgressSources(patientId: string, enabled: boolean, refreshKey: string) {
   const [sources, setSources] = useState<ProgressSource[] | null>(null);
@@ -419,7 +475,12 @@ function ProgressEntry({ patient, consultation, source, showHistory, onStartEdit
     setError("");
     try {
       const { downloadProgressText } = await import("@/src/features/progress/exportProgress");
-      await downloadProgressText(patient, source, review, saved);
+      const prenatal = await loadPrenatalProgress(patient, source.id, review?.review_consultation_id);
+      if (prenatal) {
+        await downloadProgressText(patient, source, review, saved, { evolution: prenatal, ids: availablePrenatalCharts(prenatal).map(chart => chart.id) });
+      } else {
+        await downloadProgressText(patient, source, review, saved);
+      }
     } catch (cause) { setError(errorMessage(cause)); }
     finally { lock.current = false; onLocked(false); setBusy(false); }
   }
@@ -557,10 +618,6 @@ function ProgressEntry({ patient, consultation, source, showHistory, onStartEdit
         </>}
       </div>
     </footer>
-    {pdf && <PdfExportDialog title="Exportar progreso del paciente" description="Elige el diseño para los acuerdos y el avance de esta revisión."
-      onClose={() => setPdf(false)} onDownload={async (design) => {
-        const { downloadProgressPdf } = await import("@/src/features/progress/exportProgress");
-        await downloadProgressPdf(patient, source, review, saved, design);
-      }} />}
+    {pdf && <ProgressPdfDialog patient={patient} source={source} review={review} saved={saved} onClose={() => setPdf(false)} />}
   </>;
 }

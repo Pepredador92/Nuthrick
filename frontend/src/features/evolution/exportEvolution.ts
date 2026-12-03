@@ -6,10 +6,12 @@ import type { ProgressReferenceOptions } from "./progressReferences";
 import { emptyProgressReferences, formatReferenceNumber, weightReference } from "./progressReferences";
 import { pointClassification } from "./clinicalSummary";
 import type { Patient } from "@/src/types/domain";
+import { prenatalExportLines, type PrenatalExport } from "./prenatalEvolution";
 
 export type EvolutionExportSelection = {
   seriesIds: string[];
   references?: ProgressReferenceOptions;
+  prenatal?: PrenatalExport;
 };
 
 export function numericPoints(series: LongitudinalSeries) {
@@ -72,6 +74,8 @@ export function evolutionTextExport(
     "",
   ];
 
+  const prenatalLines = prenatalExportLines(selection.prenatal);
+  lines.push(...prenatalLines);
   for (const item of series) {
     lines.push(item.label);
     if (item.provenance) lines.push(`Procedencia: ${item.provenance}`);
@@ -96,7 +100,7 @@ export function evolutionTextExport(
     lines.push("");
   }
 
-  if (!series.length) lines.push("No se seleccionaron indicadores numéricos para exportar.", "");
+  if (!series.length && !prenatalLines.length) lines.push("No se seleccionaron indicadores numéricos para exportar.", "");
   lines.push("Documento privado. Contiene información clínica confidencial.");
   return lines.join("\n");
 }

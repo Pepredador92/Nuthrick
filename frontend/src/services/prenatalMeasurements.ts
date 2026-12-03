@@ -5,6 +5,8 @@ import {
   type PrenatalWeeklyWeight,
   type WeightSource,
 } from "@/src/features/consultations/prenatalMeasurements";
+import { buildPrenatalEvolution } from "@/src/features/evolution/prenatalEvolution";
+import type { Patient } from "@/src/types/domain";
 
 export type PrenatalContext = {
   gestation_days: number | null;
@@ -54,6 +56,18 @@ export async function loadPrenatalMeasurements(consultationId: string): Promise<
   });
   if (error || !data) throw new Error("No pudimos cargar las mediciones prenatales.");
   return data;
+}
+
+export async function loadPrenatalProgress(
+  patient: Pick<Patient, "birth_date" | "height_cm">,
+  sourceId: string,
+  reviewId?: string | null,
+) {
+  const data = await loadPrenatalMeasurements(sourceId);
+  const source = data.records.find(record => record.consultation_id === sourceId);
+  const review = data.records.find(record => record.consultation_id === reviewId);
+  const visit = review && (!source || review.pregnancy_id === source.pregnancy_id) ? review : source;
+  return visit ? buildPrenatalEvolution(data, patient, visit.consultation_id) : null;
 }
 
 export async function savePrenatalMeasurements(
