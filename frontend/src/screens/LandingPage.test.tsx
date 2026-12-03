@@ -12,9 +12,9 @@ describe('LandingPage', () => {
   it('renders its positioning and creator in the initial HTML without a router or auth', () => {
     const html = renderToString(<LandingPage />);
     expect(html).toContain('Software para nutriólogos');
-    expect(html).toContain('¿Por qué no empecé');
-    expect(html).toContain('Planes terminados, consultas eficientes y seguimientos organizados.');
-    expect(html).toContain('Comenzar gratis');
+    expect(html).toContain('Lleva tu consulta');
+    expect(html).toContain('qué va a trabajar en casa y qué van a revisar en la siguiente cita.');
+    expect(html).toContain('Ver cómo funciona');
     expect(html).toContain('Creado por un nutriólogo.');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
   });
@@ -25,7 +25,8 @@ describe('LandingPage', () => {
     expect(founder).toHaveTextContent('quien mejor entiende lo que necesitas en consulta');
     expect(founder).not.toHaveTextContent('José Olmedo');
     expect(within(founder).getByRole('img')).toHaveAttribute('src', '/images/jose-olmedo-nuthrick-1280.webp');
-    expect(screen.getByText('Nutriólogos ya utilizan Nuthrick para mejorar su consulta.')).toBeInTheDocument();
+    expect(screen.getByText('Ya es parte de otras consultas')).toBeInTheDocument();
+    expect(screen.getByText('Muchos Nutriólogos ya utilizan Nuthrick para mejorar su consulta y revolucionar nuestra profesión.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/50 nutriólogos|NFC|código QR/);
     const banner = screen.getByRole('banner');
     expect(within(banner).getByRole('link', { name: 'Ver planes' })).toHaveAttribute('href', '/planes');
@@ -40,44 +41,47 @@ describe('LandingPage', () => {
     fireEvent.click(within(nav).getByRole('link', { name: 'Quién lo creó' }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getAllByRole('link', { name: /^Crear mi cuenta/ }).every(link => link.getAttribute('href') === '/register')).toBe(true);
-    expect(screen.getByRole('link', { name: 'Consultar plan Esencial' })).toHaveAttribute('href', '/planes?plan=plan-from-admin');
+    expect(screen.getByRole('link', { name: 'Elegir plan Esencial' })).toHaveAttribute('href', '/planes?plan=plan-from-admin');
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 
-  it('identifies demonstration data without claiming deferred integrations or a free plan', () => {
+  it('offers a captioned welcome video with on-demand playback', () => {
     render(<LandingPage />);
-    expect(screen.getByText(/Pantalla real del sistema · datos de demostración/)).toBeInTheDocument();
-    expect(screen.getByText(/Revisa el importe y la periodicidad/)).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/NFC|código QR|automatizaciones de comunicación/i);
-    expect(screen.queryByText(/gratis para siempre|plan gratuito/i)).not.toBeInTheDocument();
+    const hero = screen.getByRole('region', { name: 'Lleva tu consulta a otro nivel' });
+    expect(within(hero).getByRole('link', { name: 'Ver planes' })).toHaveAttribute('href', '/planes');
+    const video = hero.querySelector('video');
+    expect(video).toHaveAccessibleName('Bienvenido a Nuthrick');
+    expect(video).toHaveAttribute('controls');
+    expect(video).toHaveAttribute('playsinline');
+    expect(video).toHaveAttribute('preload', 'none');
+    expect(video).not.toHaveAttribute('autoplay');
+    expect(video?.querySelector('source')).toHaveAttribute('src', '/videos/landing/bienvenido-a-nuthrick.mp4');
+    expect(video?.querySelector('track[kind="captions"]')).toHaveAttribute('src', '/videos/landing/bienvenido-a-nuthrick.es.vtt');
   });
 
-  it('lets visitors explore real screens with the keyboard', () => {
+  it('presents the consultation example in order and explains sharing and interview templates', () => {
     render(<LandingPage />);
-    const first = screen.getByRole('tab', { name: 'Planes de alimentación' });
-    expect(first).toHaveAttribute('aria-selected', 'true');
-    first.focus();
-    fireEvent.keyDown(first, { key: 'ArrowRight' });
-    const calculations = screen.getByRole('tab', { name: 'Cálculos y mediciones' });
-    expect(calculations).toHaveFocus();
-    expect(calculations).toHaveAttribute('aria-selected', 'true');
-    expect(within(screen.getByRole('tabpanel')).getByRole('img')).toHaveAttribute('src', '/images/landing/nuthrick-calculos.png');
-    fireEvent.keyDown(calculations, { key: 'End' });
-    expect(screen.getByRole('tab', { name: 'Tus pacientes' })).toHaveFocus();
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Tus pacientes' }), { key: 'Home' });
-    expect(first).toHaveFocus();
+    const example = screen.getByRole('region', { name: 'El recorrido de un paciente en tu consulta' });
+    expect(within(example).getByText('Ejemplo')).toBeInTheDocument();
+    expect(within(example).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual([
+      'En consulta', 'Revisión con IA', 'Qué van a probar', 'Indicaciones para casa', 'La próxima consulta',
+    ]);
+    expect(within(example).getByText(/La IA te señala posibles barreras/).closest('li')).toHaveAttribute('id', 'nuthrick-ai');
+    const faq = screen.getByRole('region', { name: 'Preguntas frecuentes' });
+    expect(faq).toHaveTextContent('Puedes compartirlo por enlace o elegir qué incluir en un PDF.');
+    expect(faq).toHaveTextContent('Personaliza tus plantillas y define cuánto tiempo quieres dedicarle a la entrevista.');
   });
 
   it('renders the current catalog and contact in the initial HTML, without fixed price fallbacks', () => {
     const html = renderToString(<LandingPage plans={plans} supportEmail="support@example.test" />);
     expect(html).toContain('$427');
     expect(html).toContain('$4,270');
-    expect(html).toContain('Hasta 30 pacientes activos.');
+    expect(html).not.toContain('Hasta 30 pacientes activos.');
     expect(html).toContain('mailto:support@example.test');
     expect(html).not.toMatch(/Essential|Complete|\$399|\$649|\$799|hola@nuthrick.com/);
     const unavailable = renderToString(<LandingPage />);
-    expect(unavailable).toContain('Consulta la disponibilidad y los precios');
+    expect(unavailable).toContain('Ver planes disponibles');
     expect(unavailable).not.toContain('MXN / mes');
   });
 });

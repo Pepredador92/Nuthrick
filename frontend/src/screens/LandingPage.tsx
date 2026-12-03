@@ -1,15 +1,21 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Public links cross the SSR marketing / React Router product boundary. */
-import { ArrowDown, ArrowRight, Check, Sparkles } from 'lucide-react';
+import { ArrowDown, ArrowRight, CalendarCheck, ClipboardList, MessageCircle, Sparkles, Target } from 'lucide-react';
 import { LandingHeader } from '@/src/components/marketing/LandingHeader';
-import { LandingProductTour } from '@/src/components/marketing/LandingProductTour';
 import { Brand, BrandMark } from '@/src/components/ui/Brand';
 import { publicPrice, type PublicPlan } from '@/src/lib/publicCommercial';
 
 const questions = [
-  ['¿Puedo trabajar con mi propia forma de consultar?', 'Sí. Organiza el expediente y personaliza tus plantillas. Tú eliges qué evaluar, cómo ajustar el plan y qué información compartir con cada paciente.'],
-  ['¿Cómo recibe la información mi paciente?', 'Comparte el contenido que revisaste y publicaste en su Super Link, o entrega los documentos disponibles en tu plan.'],
-  ['¿Cómo empiezo?', 'Revisa los planes vigentes y crea tu cuenta. Antes de contratar podrás consultar el precio, la periodicidad y las condiciones aplicables.'],
+  ['¿Cómo le entrego a mi paciente lo que trabajamos?', 'Puedes compartirlo por enlace o elegir qué incluir en un PDF. También puedes descargar el texto de la consulta y editarlo antes de enviarlo.'],
+  ['¿Puedo usar mis propias preguntas en consulta?', 'Sí. Personaliza tus plantillas y define cuánto tiempo quieres dedicarle a la entrevista.'],
 ];
+
+const journey = [
+  { tone: 'interview', icon: MessageCircle, title: 'En consulta', text: 'Tu paciente te cuenta que, si sale tarde del trabajo, cena lo primero que encuentra. Lo anotas en su expediente.' },
+  { tone: 'ai', icon: Sparkles, title: 'Revisión con IA', text: 'La IA te señala posibles barreras y te propone objetivos y estrategias para revisar.' },
+  { tone: 'objective', icon: Target, title: 'Qué van a probar', text: 'Acuerdan cómo dejar resuelta la cena en dos días de trabajo.' },
+  { tone: 'directions', icon: ClipboardList, title: 'Indicaciones para casa', text: 'Le compartes los resultados que elijas, el objetivo y los pasos que va a seguir.' },
+  { tone: 'follow-up', icon: CalendarCheck, title: 'La próxima consulta', text: 'Acuerdan revisar qué días pudo preparar la cena y qué se le complicó.' },
+] as const;
 
 export function LandingPage({ plans = [], supportEmail = null }: { plans?: PublicPlan[]; supportEmail?: string | null }) {
   return <div className="landing landing-discovery">
@@ -19,42 +25,67 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
       <section className="landing-hero landing-shell" aria-labelledby="landing-title">
         <div className="landing-hero-copy">
           <p className="landing-eyebrow">Software para nutriólogos</p>
-          <h1 id="landing-title">¿Por qué no empecé<br /><em>a trabajar así desde antes?</em></h1>
-          <div className="landing-start-row"><a href="/planes" className="landing-start-free" data-cta="hero-start-free"><Sparkles size={19} aria-hidden="true" /><span>Comenzar gratis</span><span className="landing-start-arrow"><ArrowRight size={21} aria-hidden="true" /></span></a></div>
-          <p className="landing-lead">Planes terminados, consultas eficientes y seguimientos organizados.</p>
+          <h1 id="landing-title">Lleva tu consulta <em>a otro nivel</em></h1>
+          <p className="landing-lead">Con apoyo de IA, revisa la evaluación y acuerda con tu paciente qué va a trabajar en casa y qué van a revisar en la siguiente cita.</p>
           <div className="landing-actions">
-            <a href="#como-funciona" className="landing-text-link">Sí me pasa <ArrowDown size={17} aria-hidden="true" /></a>
+            <a href="/planes" className="landing-hero-cta" data-cta="hero-plans">Ver planes <ArrowRight size={19} aria-hidden="true" /></a>
+            <a href="#como-funciona" className="landing-text-link">Ver cómo funciona <ArrowDown size={17} aria-hidden="true" /></a>
           </div>
-          <div className="landing-trust"><span className="landing-trust-mark" aria-hidden="true"><BrandMark size={30} /></span><div><span className="landing-trust-label">Ya es parte de otras consultas</span><p>Nutriólogos ya utilizan Nuthrick para mejorar su consulta.</p></div></div>
-        </div>
-        <figure className="landing-patient-figure" aria-label="Ejemplo de conversación entre paciente y nutriólogo">
-          <div className="landing-patient-scene">
-          <img className="landing-patient-photo" src="/images/landing/paciente-conversacion.png" width="736" height="1104" fetchPriority="high" alt="Una mujer sonríe mientras consulta su teléfono en casa." />
-          <div className="landing-conversation">
-            <div className="landing-chat landing-chat-patient"><span>Paciente</span><p>¡Ya tengo mi plan! Gracias por enviarlo tan rápido.</p></div>
-            <div className="landing-chat-bottom">
-              <div className="landing-chat landing-chat-professional"><span>Nutriólogo</span><p>Por nada, si tienes alguna duda con respecto a tu plan, házmelo saber para apoyarte.</p></div>
-              <div className="landing-chat landing-chat-patient"><span>Paciente</span><p>Todo está muy claro y organizado. ¡Qué atención tan profesional, nutri!</p></div>
+          <div className="landing-trust">
+            <span className="landing-trust-mark" aria-hidden="true"><BrandMark size={30} /></span>
+            <div>
+              <span className="landing-trust-label">Ya es parte de otras consultas</span>
+              <p>Muchos Nutriólogos ya utilizan Nuthrick para mejorar su consulta y revolucionar nuestra profesión.</p>
             </div>
           </div>
-          </div>
-          <figcaption className="landing-scene-caption">Conversación de ejemplo.</figcaption>
+        </div>
+        <figure className="landing-welcome">
+          <video className="landing-welcome-video" width={720} height={1280} controls playsInline preload="none"
+            poster="/videos/landing/bienvenido-a-nuthrick.jpg" aria-labelledby="landing-welcome-caption">
+            <source src="/videos/landing/bienvenido-a-nuthrick.mp4" type="video/mp4" />
+            <track kind="captions" src="/videos/landing/bienvenido-a-nuthrick.es.vtt" srcLang="es" label="Español" />
+            <a href="/videos/landing/bienvenido-a-nuthrick.mp4">Abrir el video de bienvenida</a>
+          </video>
+          <figcaption id="landing-welcome-caption">Bienvenido a Nuthrick</figcaption>
         </figure>
       </section>
 
       <section id="como-funciona" className="landing-product" aria-labelledby="product-title">
         <div className="landing-shell landing-section">
-          <div className="landing-section-intro"><div><p className="landing-eyebrow">Menos buscar. Más acompañar.</p><h2 id="product-title">Tu consulta ahora sí<br /><em>se sentirá organizada.</em></h2></div><p>Encuentra la historia. Prepara el plan.<br />Continúa el seguimiento.<br /><strong>Descubre cómo se ve en Nuthrick.</strong></p></div>
-          <LandingProductTour />
-          <div id="nuthrick-ai" className="landing-ai-note"><Sparkles size={22} aria-hidden="true" /><p><strong>Un apoyo extra cuando lo necesitas.</strong> Con IA puedes preparar borradores para revisar y ajustar. Consulta su disponibilidad y créditos en cada plan. El criterio sigue siendo tuyo.</p></div>
+          <div className="landing-section-intro">
+            <p className="landing-eyebrow">Ejemplo</p>
+            <h2 id="product-title">El recorrido de un paciente <em>en tu consulta</em></h2>
+          </div>
+          <ol className="landing-journey" role="list">
+            {journey.map(({ tone, icon: Icon, title, text }) => (
+              <li className="landing-journey-step" data-tone={tone} id={tone === 'ai' ? 'nuthrick-ai' : undefined} key={tone}>
+                <span className="landing-journey-icon"><Icon size={21} aria-hidden="true" /></span>
+                <div><h3>{title}</h3><p>{text}</p></div>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
       <section id="precios" className="landing-shell landing-section landing-pricing" aria-labelledby="pricing-title">
-        <div className="landing-section-intro"><div><p className="landing-eyebrow">Tu siguiente paso</p><h2 id="pricing-title">Dale espacio a lo<br /><em>que mejor haces: atender.</em></h2></div><a href="/planes" className="landing-cta">Ver planes <ArrowRight size={17} aria-hidden="true" /></a></div>
-        {plans.length > 0 ? <div className="landing-plans">{plans.map((plan) => <article key={plan.id} className="landing-plan"><div><h3>{plan.name}</h3><p className="landing-price">{publicPrice(plan.monthly_price, plan.currency)}<span> {plan.currency} / mes</span></p>{plan.annual_price !== null && <p className="landing-annual">{publicPrice(plan.annual_price, plan.currency)} {plan.currency} / año · pago anual</p>}</div><p className="landing-plan-capacity"><Check size={16} aria-hidden="true" />{plan.values['patients.limit'] === 'unlimited' ? 'Pacientes activos ilimitados.' : typeof plan.values['patients.limit'] === 'number' ? `Hasta ${plan.values['patients.limit']} pacientes activos.` : 'Consulta las capacidades incluidas en este plan.'}</p><a href={`/planes?plan=${encodeURIComponent(plan.id)}`} className="landing-text-link" aria-label={`Consultar plan ${plan.name}`}>Consultar plan <ArrowRight size={17} aria-hidden="true" /></a></article>)}</div> : <p className="landing-plan-fallback">Consulta la disponibilidad y los precios en la página de planes vigentes.</p>}
-        <p className="landing-pricing-note">Revisa el importe y la periodicidad antes de confirmar tu contratación. <a href="/register" data-cta="hero-register">Crear mi cuenta →</a></p>
-        <div id="preguntas" className="landing-faq" aria-label="Antes de empezar">{questions.map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div>
+        <div className="landing-section-intro"><h2 id="pricing-title">Elige un plan para tu consulta</h2></div>
+        {plans.length > 0 ? (
+          <div className="landing-plans">
+            {plans.map(plan => (
+              <article key={plan.id} className="landing-plan">
+                <h3>{plan.name}</h3>
+                <p className="landing-price">{publicPrice(plan.monthly_price, plan.currency)}<span> {plan.currency} / mes</span></p>
+                {plan.annual_price !== null && <p className="landing-annual">{publicPrice(plan.annual_price, plan.currency)} {plan.currency} / año · pago anual</p>}
+                <a href={`/planes?plan=${encodeURIComponent(plan.id)}`} className="landing-plan-link" aria-label={`Elegir plan ${plan.name}`}>
+                  Elegir plan <ArrowRight size={17} aria-hidden="true" />
+                </a>
+              </article>
+            ))}
+          </div>
+        ) : <a className="landing-text-link" href="/planes">Ver planes disponibles <ArrowRight size={17} aria-hidden="true" /></a>}
+        <section id="preguntas" className="landing-faq" aria-label="Preguntas frecuentes">
+          {questions.map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}
+        </section>
       </section>
       <section id="creador" className="landing-founder landing-shell" aria-labelledby="founder-title">
         <div className="landing-founder-card">

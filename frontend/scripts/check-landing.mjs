@@ -23,13 +23,12 @@ try {
     await page.goto(origin,{waitUntil:'networkidle'});
     await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.locator('h1').count(),1);
-    assert.ok((await page.locator('h1').innerText()).includes('¿Por qué no empecé'));
+    assert.match(await page.locator('h1').innerText(), /Lleva tu consulta\s+a otro nivel/);
     assert.equal(await page.locator('link[rel=canonical]').count(),1);
     assert.equal(await page.locator('meta[name=robots]').getAttribute('content'),'index, follow');
     assert.equal(await page.locator('script[type="application/ld+json"]').count(),1);
     const bounds=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,over:[...document.querySelectorAll('main *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&(r.right>innerWidth+1||r.left< -1);}).map(e=>String(e.className)+':'+e.textContent.slice(0,35))}));
     assert.ok(bounds.scroll<=width,JSON.stringify(bounds));
-    // Rotated decorative cards are clipped by their illustration; page overflow is checked above.
     await page.screenshot({path:output+`hero-${width}.png`});
     if(width<1024) {
       await page.getByRole('button',{name:'Abrir menú'}).click();
@@ -39,13 +38,12 @@ try {
     await page.locator('#creador').scrollIntoViewIfNeeded();
     await page.locator('#creador').screenshot({path:output+`creador-${width}.png`});
     await page.locator('#precios').screenshot({path:output+`precios-${width}.png`});
-    for (const label of ['Cálculos y mediciones', 'Tus pacientes', 'Planes de alimentación']) {
-      await page.getByRole('tab',{name:label,exact:true}).click();
-      const activePanel=page.getByRole('tabpanel');
-      await activePanel.locator('img').evaluate(async img=>await img.decode());
-      assert.equal(await activePanel.locator('img').evaluate(img=>img.naturalWidth),1280);
-    }
-    await page.locator('summary').filter({hasText:'¿Cómo empiezo?'}).click();
+    assert.equal(await page.locator('.landing-journey-step').count(),5);
+    await page.locator('#como-funciona').screenshot({path:output+`recorrido-${width}.png`});
+    const video=page.locator('.landing-welcome-video');
+    assert.ok(await video.evaluate(node=>node.paused));
+    assert.equal(await video.locator('source').getAttribute('src'),'/videos/landing/bienvenido-a-nuthrick.mp4');
+    await page.locator('summary').filter({hasText:'¿Puedo usar mis propias preguntas en consulta?'}).click();
     assert.ok(await page.locator('#preguntas details').last().evaluate(node=>node.open));
     for(const picture of await page.locator('main img').all()) {
       await picture.scrollIntoViewIfNeeded();
@@ -64,7 +62,7 @@ try {
   await noJs.close();
   // Public CTA and private route still reach authentication without a session.
   await page.goto(origin);
-  await page.locator('[data-cta="hero-register"]').click();
+  await page.getByRole('contentinfo').getByRole('link',{name:'Crear mi cuenta',exact:true}).click();
   await page.waitForURL('**/register');
   await page.screenshot({path:output+'register.png'});
   for(const path of ['/app','/admin']) {
