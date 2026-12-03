@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { trackPublicProfileVisit, trackSiteVisit } from './siteAnalytics';
+import { trackPublicProfileVisit, trackRegistration, trackSiteVisit } from './siteAnalytics';
 import { publicReferrer, publicVisitPath } from '../../../supabase/functions/_shared/site-analytics';
 const auth = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock('@/src/lib/supabase', () => ({ supabase: { auth } }));
@@ -26,6 +26,22 @@ it('reuses an anonymous session for server deduplication and disables the Refere
   const first=JSON.parse(calls[0][1]?.body as string), second=JSON.parse(calls[1][1]?.body as string);
   expect(first.path).toBe('/');expect(first.sessionId).toBe(second.sessionId);
   expect(calls[0][1]).toEqual(expect.objectContaining({referrerPolicy:'no-referrer',keepalive:true}));
+});
+it('attributes registration clicks to the landing session and sends only allowed event fields', () => {
+  const event = { kind: 'plan_click', planId: '00000000-0000-4000-8000-000000000050', interval: 'annual', surface: 'plans', email: 'private@example.com' } as const;
+  trackSiteVisit('/');
+  trackRegistration(event);
+  trackRegistration(event);
+  const [visit, first, second] = vi.mocked(fetch).mock.calls.map(call => JSON.parse(call[1]?.body as string));
+  expect(visit.landingEvent.kind).toBe('landing');
+  expect(first.sessionId).toBe(visit.sessionId);
+  expect(second.sessionId).toBe(visit.sessionId);
+  expect(first.registration).toEqual({ id: expect.any(String), kind: 'plan_click', planId: event.planId, interval: 'annual', surface: 'plans' });
+  expect(first.registration.id).not.toBe(second.registration.id);
+});
+it('continues registration when the analytics transport throws', () => {
+  vi.mocked(fetch).mockImplementationOnce(() => { throw new Error('unavailable'); });
+  expect(() => trackRegistration({ kind: 'account_google' })).not.toThrow();
 });
 it('tracks the loaded professional profile using a stable browser session', async () => {
   trackSiteVisit('/p/nutri');

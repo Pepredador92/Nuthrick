@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { trackRegistration } from '@/src/services/siteAnalytics';
 import { supabase } from "@/src/lib/supabase";
 import { valueLabel, type Plan } from "./api";
 import "./admin.css";
@@ -26,6 +27,7 @@ export function CommercialPlansPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   function selectPlan(id:string) {
+    trackRegistration({ kind: 'plan_click', planId: id, interval, surface: 'plans' });
     rememberPlan(id,interval);
     setSelection(id);
     setParams(current=>{const next=new URLSearchParams(current);next.set('plan',id);next.set('interval',interval);return next;},{replace:true});
@@ -35,6 +37,7 @@ export function CommercialPlansPage() {
     setParams(current=>{const next=new URLSearchParams(current);next.delete('plan');return next;},{replace:true});
   }
   useEffect(() => {
+    trackRegistration({ kind: 'plans_view' });
     let active = true;
     void supabase.rpc("plan_catalog").then(({ data, error }) => {
       if (!active) return;

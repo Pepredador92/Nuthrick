@@ -1,18 +1,22 @@
 import { billingReturn } from '@/src/features/billing/returnToPlan';
 import { ArrowRight, Check, LoaderCircle } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Field, Input } from '@/src/components/ui/FormField';
 import { Logo } from '@/src/components/ui/Logo';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { usePersistentState } from '@/src/hooks/usePersistentState';
+import { trackRegistration } from '@/src/services/siteAnalytics';
 import { updateProfile } from '@/src/services/profile';
 import { supabase } from '@/src/lib/supabase';
 
 const timezones = ['America/Mexico_City', 'America/Cancun', 'America/Tijuana', 'America/Bogota', 'America/Lima', 'America/Santiago', 'America/Argentina/Buenos_Aires', 'Europe/Madrid'];
 
-export function OnboardingPage({embedded=false,onBusyChange}:{embedded?:boolean;onBusyChange?:(busy:boolean)=>void}={}) {
-  const { user, profile, refreshProfile } = useAuth();
+export function OnboardingPage({ embedded = false, onBusyChange, registrationPlan }: {
+  embedded?: boolean; onBusyChange?: (busy: boolean) => void;
+  registrationPlan?: { planId?: string; interval: 'monthly' | 'annual' };
+} = {}) {
+  const { user, session, profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [draft, setDraft, clearDraft] = usePersistentState(`nuthrick:${user?.id ?? 'anonymous'}:onboarding`, {
     name: profile?.full_name ?? user?.user_metadata.full_name ?? '',
@@ -26,12 +30,17 @@ export function OnboardingPage({embedded=false,onBusyChange}:{embedded?:boolean;
   const accessCode = savedAccessCode ?? '';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const accessToken = session?.access_token;
+  useEffect(() => {
+    if (!embedded && accessToken) trackRegistration({ kind: 'account_ready' }, accessToken);
+  }, [accessToken, embedded]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setError(''); setBusy(true);onBusyChange?.(true);
     try {
       if (!user) throw new Error('No encontramos tu sesión. Vuelve a iniciar sesión.');
       await updateProfile(user.id, { full_name: name.trim(), professional_title: title.trim(), country: country.trim(), timezone, onboarding_completed: true });
+      if (accessToken) trackRegistration({ kind: 'profile_ready', ...registrationPlan }, accessToken);
       if (!embedded && accessCode.trim()) {
         const { error: codeError } = await supabase.rpc('redeem_access_code', { p_code: accessCode.trim().toUpperCase() });
         if (codeError) {
@@ -59,7 +68,7 @@ export function OnboardingPage({embedded=false,onBusyChange}:{embedded?:boolean;
               {!embedded&&<><Field label="Código de acceso (opcional)" name="accessCode"><Input id="accessCode" maxLength={64} autoComplete="off" value={accessCode} onChange={(event) => setDraft((current) => ({ ...current, accessCode: event.target.value.toUpperCase() }))} placeholder="Por ejemplo, BETA5" /></Field>
               <p className="sm:col-span-2 -mt-3 text-sm leading-6 text-[#687672]">Si recibiste un código de Beta, se aplicará al terminar y mostrará la fecha en que termina tu prueba. Si no tienes código, podrás elegir un plan desde tu espacio.</p></>}
               {error && <p role="alert" className="sm:col-span-2 rounded-xl bg-[#fff1ed] p-3 text-sm text-[#934938]">{error}</p>}
-              <div className="sm:col-span-2 flex justify-end"><button disabled={busy} className="nuth-button px-6 py-3.5">{busy ? <LoaderCircle className="animate-spin" size={17} /> : <>{embedded?'Continuar con mi plan':'Entrar a Nuthrick'} <ArrowRight size={17} /></>}</button></div>
+              <div className="sm:col-span-2 flex justify-end"><button disabled={busy} onClick={() => trackRegistration({ kind: 'profile_submit', ...registrationPlan })} className="nuth-button px-6 py-3.5">{busy ? <LoaderCircle className="animate-spin" size={17} /> : <>{embedded?'Continuar con mi plan':'Entrar a Nuthrick'} <ArrowRight size={17} /></>}</button></div>
             </form>
   );
   if(embedded)return <section className="plan-registration-profile"><p className="plan-registration-intro">Completa los datos básicos de tu espacio profesional. Podrás editarlos después.</p>{form}</section>;

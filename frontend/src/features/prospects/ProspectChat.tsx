@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Headphones, Send, X } from 'lucide-react';
+import { TrackedRegistrationLink } from '@/src/components/marketing/TrackedRegistrationLink';
 import { SupportLauncher } from '@/src/features/support/SupportLauncher';
 import { publicPrice, type PublicPlan } from '@/src/lib/publicCommercial';
 import { prospectMessageLimit, prospectRequest, prospectSession, type GuideStep, type ProspectDetail, type ProspectGuide } from './api';
@@ -38,11 +39,11 @@ function GuidedChoices({ guide, plans, disabled, onChoose }: {
           ].filter(Boolean).join(' · ')}</span>
         </li>)}
       </ul>}
-    {showPlans && <a href="/planes" className="nuth-button prospect-plan-link">
+    {showPlans && <TrackedRegistrationLink href="/planes" className="nuth-button prospect-plan-link" event={{ kind: 'register_link', surface: 'chat' }}>
       {guide.step === 'register'
         ? showTrial ? 'Elegir plan y empezar gratis' : 'Ver planes y empezar mi registro'
         : 'Comparar planes'}<ArrowRight size={15} aria-hidden="true" />
-    </a>}
+    </TrackedRegistrationLink>}
     <div className="prospect-options">
       {guide.options.map(option => <button key={option.id} type="button" className="prospect-option" disabled={disabled}
         onClick={() => onChoose(option.id)}>{option.label}</button>)}

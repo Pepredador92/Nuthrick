@@ -1,5 +1,6 @@
 import { AiOperationsPanel } from './AiOperationsPanel';
 import { CommercialCostPreview, ProviderCreditLink } from "./CommercialCostPreview";
+import { RegistrationJourneyStats } from "./RegistrationJourneyStats";
 import { SiteVisitStats } from "./SiteVisitStats";
 import {
   useCallback,
@@ -246,6 +247,7 @@ export function AdminHome() {
           ))}
         </div>
         <SiteVisitStats />
+        <RegistrationJourneyStats />
         <details className="admin-card admin-activity">
           <summary>
             <h2>Actividad administrativa <ChevronDown size={20} aria-hidden="true" /></h2>

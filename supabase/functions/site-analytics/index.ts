@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { publicProfileSlug, publicReferrer } from '../_shared/site-analytics.ts';
+import { publicProfileSlug, publicReferrer, registrationEvent, registrationRequiresAccount, type RegistrationEvent } from '../_shared/site-analytics.ts';
 import { productOriginAllowed, siteOrigin } from '../_shared/site.ts';
 
 const env = (name: string) => {
@@ -39,9 +39,13 @@ Deno.serve(async (request) => {
     if (Number(request.headers.get('content-length')) > 4096) return finish(response({ error: 'invalid_input' }, 400));
     const text = await request.text();
     if (text.length > 4096) return finish(response({ error: 'invalid_input' }, 400));
-    const body = JSON.parse(text) as { path?: unknown; referrer?: unknown; sessionId?: unknown; profileSlug?: unknown };
-    if (typeof body.path !== 'string' || !['/', '/planes', '/privacy', '/terms', '/refunds', '/perfil-publico', '/reservar-cita'].includes(body.path)
-      || typeof body.sessionId !== 'string' || !/^[A-Za-z0-9_-]{16,120}$/.test(body.sessionId)) {
+    const body = JSON.parse(text) as { path?: unknown; referrer?: unknown; sessionId?: unknown; profileSlug?: unknown;
+      registration?: unknown; landingEvent?: unknown };
+    const journey = registrationEvent(body.registration);
+    const landing = body.path === '/' ? registrationEvent(body.landingEvent) : null;
+    if (typeof body.sessionId !== 'string' || !/^[A-Za-z0-9_-]{16,120}$/.test(body.sessionId)
+      || (body.registration !== undefined ? !journey || journey.kind === 'landing'
+        : typeof body.path !== 'string' || !['/', '/planes', '/privacy', '/terms', '/refunds', '/perfil-publico', '/reservar-cita'].includes(body.path))) {
       return finish(response({ error: 'invalid_input' }, 400));
     }
     const slug = publicProfileSlug(body.profileSlug);
@@ -57,21 +61,32 @@ Deno.serve(async (request) => {
     if (!allowedRate) return finish(response({ error: 'rate_limited' }, 429));
     let visitor: string | null = null;
     const authorization = request.headers.get('authorization');
-    if (slug && authorization) {
-      const token = /^Bearer (\S+)$/i.exec(authorization)?.[1];
+    if ((slug && authorization) || (journey && registrationRequiresAccount(journey.kind))) {
+      const token = /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1];
       if (!token) return finish(response({ error: 'invalid_session' }, 401));
       const { data, error } = await db.auth.getUser(token);
       if (error || !data.user) return finish(response({ error: 'invalid_session' }, 401));
       visitor = data.user.id;
     }
+    const sessionHash = await digest(body.sessionId);
+    const recordJourney = (event: RegistrationEvent) => db.rpc('registration_journey_record', {
+      p_id: event.id, p_session_hash: sessionHash, p_kind: event.kind, p_actor: visitor,
+      p_plan_id: event.planId ?? null, p_interval: event.interval ?? null,
+      p_surface: event.surface ?? null, p_checkout_id: event.checkoutId ?? null,
+    });
+    if (journey) {
+      const { data, error } = await recordJourney(journey);
+      return finish(error ? response({ error: 'temporarily_unavailable' }, 503) : response({ recorded: data }));
+    }
     const params = {
-      p_session_hash: await digest(body.sessionId),
+      p_session_hash: sessionHash,
       p_referrer: publicReferrer(body.referrer),
     };
     const { data, error } = slug
       ? await db.rpc('site_analytics_record_profile', { ...params, p_slug: slug, p_visitor: visitor })
       : await db.rpc('site_analytics_record', { ...params, p_path: body.path });
     if (error) return finish(response({ error: 'temporarily_unavailable' }, 503));
+    if (landing?.kind === 'landing') await recordJourney(landing);
     return finish(response(data));
   } catch {
     return finish(response({ error: 'invalid_input' }, 400));

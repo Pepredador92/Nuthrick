@@ -19,3 +19,43 @@ export function publicProfileSlug(value: unknown): string | null {
   return typeof value === 'string' && value.length >= 3 && value.length <= 80 &&
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(value) ? value.toLowerCase() : null;
 }
+
+export const registrationKinds = [
+  'landing', 'start_free', 'register_link', 'plans_view', 'plan_click', 'registration_open',
+  'account_google', 'account_email', 'account_ready', 'profile_submit', 'profile_ready', 'checkout_submit', 'checkout_ready',
+] as const;
+export type RegistrationKind = typeof registrationKinds[number];
+export type RegistrationEvent = {
+  id: string;
+  kind: RegistrationKind;
+  planId?: string;
+  interval?: 'monthly' | 'annual';
+  surface?: 'landing' | 'plans' | 'chat';
+  checkoutId?: string;
+};
+
+const registrationUuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+
+export function registrationEvent(value: unknown): RegistrationEvent | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { id, kind, planId, interval, surface, checkoutId } = value as Record<string, unknown>;
+  if (typeof id !== 'string' || !registrationUuid.test(id)
+    || !registrationKinds.includes(kind as RegistrationKind)
+    || (planId !== undefined && (typeof planId !== 'string' || !registrationUuid.test(planId)))
+    || (checkoutId !== undefined && (typeof checkoutId !== 'string' || !registrationUuid.test(checkoutId)))
+    || (interval !== undefined && interval !== 'monthly' && interval !== 'annual')
+    || (surface !== undefined && surface !== 'landing' && surface !== 'plans' && surface !== 'chat')
+    || (kind === 'plan_click' && (!planId || !interval))
+    || (kind === 'checkout_ready' ? !checkoutId : checkoutId !== undefined)) return null;
+  return {
+    id, kind: kind as RegistrationKind,
+    ...(typeof planId === 'string' ? { planId } : {}),
+    ...(interval ? { interval } : {}),
+    ...(surface ? { surface } : {}),
+    ...(typeof checkoutId === 'string' ? { checkoutId } : {}),
+  };
+}
+
+export function registrationRequiresAccount(kind: RegistrationKind) {
+  return kind === 'account_ready' || kind === 'profile_ready' || kind === 'checkout_ready';
+}

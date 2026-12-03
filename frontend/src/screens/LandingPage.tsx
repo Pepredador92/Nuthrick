@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Public links cross the SSR marketing / React Router product boundary. */
 import { ArrowRight, CalendarCheck, ClipboardList, MessageCircle, Sparkles, Target } from 'lucide-react';
+import { TrackedRegistrationLink } from '@/src/components/marketing/TrackedRegistrationLink';
 import { LandingHeader } from '@/src/components/marketing/LandingHeader';
 import { ProspectChat } from '@/src/features/prospects/ProspectChat';
 import { Brand, BrandMark } from '@/src/components/ui/Brand';
@@ -28,7 +29,7 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
           <p className="landing-eyebrow">Software para nutriólogos</p>
           <h1 id="landing-title">Lleva tu consulta <em>a otro nivel</em></h1>
           <p className="landing-lead">Con apoyo de Nuthrick, revisa la evaluación y acuerda con tu paciente qué va a trabajar en casa y qué van a revisar en la siguiente cita.</p>
-          <a href="/planes" className="landing-hero-cta" data-cta="hero-start-free">Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></a>
+          <TrackedRegistrationLink href="/planes" className="landing-hero-cta" data-cta="hero-start-free" event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></TrackedRegistrationLink>
           <div className="landing-trust">
             <span className="landing-trust-mark" aria-hidden="true"><BrandMark size={30} /></span>
             <div>
@@ -74,9 +75,10 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
                 <h3>{plan.name}</h3>
                 <p className="landing-price">{publicPrice(plan.monthly_price, plan.currency)}<span> {plan.currency} / mes</span></p>
                 {plan.annual_price !== null && <p className="landing-annual">{publicPrice(plan.annual_price, plan.currency)} {plan.currency} / año · pago anual</p>}
-                <a href={`/planes?plan=${encodeURIComponent(plan.id)}`} className="landing-plan-link" aria-label={`Elegir plan ${plan.name}`}>
+                <TrackedRegistrationLink href={`/planes?plan=${encodeURIComponent(plan.id)}`} className="landing-plan-link" aria-label={`Elegir plan ${plan.name}`}
+                  event={{ kind: 'plan_click', planId: plan.id, interval: 'monthly', surface: 'landing' }}>
                   Elegir plan <ArrowRight size={17} aria-hidden="true" />
-                </a>
+                </TrackedRegistrationLink>
               </article>
             ))}
           </div>
@@ -97,6 +99,6 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
         </div>
       </section>
     </main>
-    <footer className="landing-footer"><div className="landing-shell"><div><a href="/" aria-label="Nuthrick, inicio"><Brand /></a><p>Más presente en consulta.<br />Más tiempo para ti.</p><small>© 2026 Nuthrick</small></div><nav aria-label="Enlaces del pie"><a href="/login">Iniciar sesión</a><a href="/planes">Ver planes</a><a href="/register">Crear mi cuenta</a><a href="/privacy">Privacidad</a><a href="/terms">Términos</a><a href="/refunds">Reembolsos</a>{supportEmail && <a href={`mailto:${supportEmail}`}>Contacto</a>}</nav></div></footer>
+    <footer className="landing-footer"><div className="landing-shell"><div><a href="/" aria-label="Nuthrick, inicio"><Brand /></a><p>Más presente en consulta.<br />Más tiempo para ti.</p><small>© 2026 Nuthrick</small></div><nav aria-label="Enlaces del pie"><a href="/login">Iniciar sesión</a><a href="/planes">Ver planes</a><TrackedRegistrationLink href="/register" event={{ kind: 'register_link', surface: 'landing' }}>Crear mi cuenta</TrackedRegistrationLink><a href="/privacy">Privacidad</a><a href="/terms">Términos</a><a href="/refunds">Reembolsos</a>{supportEmail && <a href={`mailto:${supportEmail}`}>Contacto</a>}</nav></div></footer>
   </div><ProspectChat plans={plans} /></>;
 }

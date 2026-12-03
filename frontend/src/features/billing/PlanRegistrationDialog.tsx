@@ -8,6 +8,7 @@ import {
   MailCheck,
   X,
 } from "lucide-react";
+import { trackRegistration } from "@/src/services/siteAnalytics";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { supabase } from "@/src/lib/supabase";
 import { authRedirectUrl } from "@/src/lib/site";
@@ -50,7 +51,7 @@ export function PlanRegistrationDialog({
   interval: Interval;
   close: () => void;
 }) {
-  const { user, profile, loading, configurationReady } = useAuth();
+  const { user, session, profile, loading, configurationReady } = useAuth();
   const dialog = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
@@ -84,8 +85,16 @@ export function PlanRegistrationDialog({
     };
   }, []);
   useEffect(() => {
-    if (plan.id) rememberPlan(plan.id, interval);
+    if (!plan.id) return;
+    rememberPlan(plan.id, interval);
+    trackRegistration({ kind: "registration_open", planId: plan.id, interval, surface: "plans" });
   }, [plan.id, interval]);
+  const accessToken = session?.access_token;
+  useEffect(() => {
+    if (loading || !accessToken || !plan.id) return;
+    if (stage >= 1) trackRegistration({ kind: "account_ready", planId: plan.id, interval }, accessToken);
+    if (stage === 2) trackRegistration({ kind: "profile_ready", planId: plan.id, interval }, accessToken);
+  }, [accessToken, interval, loading, plan.id, stage]);
   useEffect(() => {
     panel.current?.scrollTo({ top: 0, behavior: "instant" });
     const field = panel.current?.querySelector<HTMLElement>(
@@ -142,6 +151,7 @@ export function PlanRegistrationDialog({
     if (busyRef.current || !plan.id) return;
     setError("");
     changeBusy(true);
+    trackRegistration({ kind: "account_google", planId: plan.id, interval });
     rememberPlan(plan.id, interval);
     try {
       if (isSimulation()) await signIntoSimulation();
@@ -355,6 +365,7 @@ export function PlanRegistrationDialog({
                 <button
                   className="nuth-button plan-registration-submit"
                   disabled={busy || !configurationReady}
+                  onClick={() => trackRegistration({ kind: "account_email", planId: plan.id, interval })}
                 >
                   {busy ? (
                     <LoaderCircle size={18} className="animate-spin" />
@@ -387,7 +398,7 @@ export function PlanRegistrationDialog({
             </section>
           )
         ) : stage === 1 ? (
-          <OnboardingPage embedded onBusyChange={changeBusy} />
+          <OnboardingPage embedded onBusyChange={changeBusy} registrationPlan={{ planId: plan.id, interval }} />
         ) : (
           <CheckoutChoice
             plan={plan}

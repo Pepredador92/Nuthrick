@@ -6,6 +6,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Field, Input } from '@/src/components/ui/FormField';
 import { Logo } from '@/src/components/ui/Logo';
 import { supabase } from '@/src/lib/supabase';
+import { trackRegistration } from '@/src/services/siteAnalytics';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { isSimulation } from '@/src/features/simulator/state';
 import { signIntoSimulation } from '@/src/features/simulator/api';
@@ -36,6 +37,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [error, setError] = useState('');
   const [confirmationSent, setConfirmationSent] = useState(false);
 
+  useEffect(() => {
+    if (!isLogin && !loading && !user) trackRegistration({ kind: 'registration_open' });
+  }, [isLogin, loading, user]);
   const from = privateReturnPath((location.state as { from?: unknown } | null)?.from);
   if (user && !loading) return <Navigate to={billingReturn() ?? (!profile?.onboarding_completed?registrationPlanReturn(user.user_metadata):null) ?? (profile?.onboarding_completed?(from ?? '/app'):'/onboarding')} replace />;
 
@@ -49,6 +53,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       return;
     }
     if (!configurationReady) return setError('Conecta el nuevo proyecto de Supabase para habilitar el acceso.');
+    if (!isLogin) trackRegistration({ kind: 'account_google' });
     rememberPrivateReturn(isLogin ? from : null);
     const { error: authError } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: authRedirectUrl('/auth/callback') } });
     if (authError) setError(authError.message);
@@ -95,7 +100,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         <Field label="Contraseña" name="password"><div className="relative"><Input id="password" type={showPassword ? 'text' : 'password'} autoComplete={isLogin ? 'current-password' : 'new-password'} minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Mínimo 8 caracteres" className="pr-12" /><button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-[#78847f]" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></Field>
         {isLogin && <div className="text-right"><Link to="/forgot-password" className="text-sm font-semibold text-[#4a7465]">¿Olvidaste tu contraseña?</Link></div>}
         {error && <p role="alert" className="rounded-xl bg-[#fff1ed] px-4 py-3 text-sm text-[#934938]">{error}</p>}
-        <button disabled={busy} className="nuth-button w-full justify-center py-3.5">{busy && <LoaderCircle className="animate-spin" size={17} />}{isLogin ? 'Iniciar sesión' : 'Crear cuenta'}</button>
+        <button disabled={busy} onClick={() => { if (!isLogin) trackRegistration({ kind: 'account_email' }); }} className="nuth-button w-full justify-center py-3.5">{busy && <LoaderCircle className="animate-spin" size={17} />}{isLogin ? 'Iniciar sesión' : 'Crear cuenta'}</button>
       </form>
       <p className="mt-7 text-center text-sm text-[#6d7a76]">{isLogin ? '¿Aún no tienes cuenta?' : '¿Ya tienes una cuenta?'} <Link to={isLogin ? '/register' : '/login'} className="font-semibold text-[#315e50]">{isLogin ? 'Crear cuenta' : 'Iniciar sesión'}</Link></p>
     </AuthShell>

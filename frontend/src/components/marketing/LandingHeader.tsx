@@ -2,6 +2,7 @@
 "use client";
 import { useState } from 'react';
 import { Menu, X, ArrowUpRight } from 'lucide-react';
+import { TrackedRegistrationLink } from './TrackedRegistrationLink';
 import { Brand } from '@/src/components/ui/Brand';
 const navigation = [['Descubrir Nuthrick', '#como-funciona'], ['Quién lo creó', '#creador']] as const;
 export function LandingHeader() {
@@ -12,6 +13,6 @@ export function LandingHeader() {
       <nav className="landing-desktop-nav" aria-label="Navegación principal">{navigation.map(([label, href]) => <a key={href} href={href}>{label}</a>)}</nav>
       <div className="landing-header-actions"><a href="/login" className="landing-login">Iniciar sesión</a><a href="/planes" className="landing-header-plans">Ver planes <ArrowUpRight size={16} aria-hidden="true" /></a><button type="button" className="landing-menu-toggle" aria-label={open ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={open} aria-controls="landing-menu" onClick={() => setOpen(!open)}>{open ? <X size={20} /> : <Menu size={20} />}</button></div>
     </div>
-    <nav id="landing-menu" hidden={!open} className="landing-mobile-nav landing-shell" aria-label="Navegación móvil">{navigation.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}<a href="/login">Iniciar sesión</a><a href="/register">Crear mi cuenta</a></nav>
+    <nav id="landing-menu" hidden={!open} className="landing-mobile-nav landing-shell" aria-label="Navegación móvil">{navigation.map(([label, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}<a href="/login">Iniciar sesión</a><TrackedRegistrationLink href="/register" event={{ kind: 'register_link', surface: 'landing' }}>Crear mi cuenta</TrackedRegistrationLink></nav>
   </header>;
 }

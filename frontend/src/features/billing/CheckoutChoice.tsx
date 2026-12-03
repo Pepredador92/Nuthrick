@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/src/features/auth/AuthProvider";
+import { trackRegistration } from "@/src/services/siteAnalytics";
 import type { Plan } from "../admin/api";
 import {
   benefitLabel,
@@ -27,7 +28,7 @@ export function CheckoutChoice(
     onBusyChange?: (busy:boolean)=>void;
   },
 ) {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -87,13 +88,17 @@ export function CheckoutChoice(
         navigate("/login");
         return;
       }
-      const result = await billingAction<{ url: string }>("checkout", {
+      if (billing?.mode === "live") trackRegistration({ kind: "checkout_submit", planId: plan.id, interval });
+      const result = await billingAction<{ url: string; id?: string }>("checkout", {
         plan_id: plan.id,
         interval,
         code,
         operation_key: operation.current,
         welcome_trial_consent: trial && trialConsent,
       });
+      if (billing?.mode === "live" && result.id && session?.access_token) {
+        trackRegistration({ kind: "checkout_ready", checkoutId: result.id }, session.access_token);
+      }
       clearPlanReturn();
       goHosted(result.url, "checkout");
     });

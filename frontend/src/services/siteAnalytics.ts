@@ -1,4 +1,4 @@
-import { publicProfileSlug, publicReferrer, publicVisitPath } from '../../../supabase/functions/_shared/site-analytics';
+import { publicProfileSlug, publicReferrer, publicVisitPath, registrationEvent, type RegistrationEvent } from '../../../supabase/functions/_shared/site-analytics';
 import { isSimulation } from '@/src/features/simulator/state';
 const sessionKey = 'nuthrick:analytics-session';
 const sessionCookie = 'nuthrick_analytics_session';
@@ -50,11 +50,14 @@ function sessionId() {
 }
 
 export function trackSiteVisit(path: string) {
-  if (isSimulation()) return;
+  if (isSimulation() || !globalThis.crypto?.randomUUID) return;
   const category = publicVisitPath(path);
   // A profile visit is tracked after the published page has loaded.
   if (!category || category === '/perfil-publico') return;
-  sendVisit(category);
+  sendAnalytics({
+    path: category, referrer: publicReferrer(document.referrer),
+    ...(category === '/' ? { landingEvent: { id: crypto.randomUUID(), kind: 'landing' } } : {}),
+  });
 }
 
 export async function trackPublicProfileVisit(profileSlug: string) {
@@ -63,17 +66,29 @@ export async function trackPublicProfileVisit(profileSlug: string) {
   try {
     const { supabase } = await import('@/src/lib/supabase');
     const { data: { session }, error } = await supabase.auth.getSession();
-    if (!error) sendVisit('/perfil-publico', slug, session?.access_token);
+    if (!error) sendAnalytics({
+      path: '/perfil-publico', profileSlug: slug, referrer: publicReferrer(document.referrer),
+    }, session?.access_token);
   } catch { /* Analytics never interrupts the public profile. */ }
 }
 
-function sendVisit(path: string, profileSlug?: string, accessToken?: string) {
-  void fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/site-analytics`, {
-    method: 'POST', keepalive: true, referrerPolicy: 'no-referrer',
-    headers: {
-      'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
-    body: JSON.stringify({ path, profileSlug, referrer: publicReferrer(document.referrer), sessionId: sessionId() }),
-  }).catch(() => undefined);
+export function trackRegistration(event: Omit<RegistrationEvent, 'id' | 'kind'> & {
+  kind: Exclude<RegistrationEvent['kind'], 'landing'>;
+}, accessToken?: string) {
+  if (typeof window === 'undefined' || isSimulation() || !globalThis.crypto?.randomUUID) return;
+  const registration = registrationEvent({ ...event, id: crypto.randomUUID() });
+  if (registration) sendAnalytics({ registration }, accessToken);
+}
+
+function sendAnalytics(body: Record<string, unknown>, accessToken?: string) {
+  try {
+    void fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/site-analytics`, {
+      method: 'POST', keepalive: true, referrerPolicy: 'no-referrer',
+      headers: {
+        'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: JSON.stringify({ ...body, sessionId: sessionId() }),
+    }).catch(() => undefined);
+  } catch { /* Keep telemetry independent of registration and checkout. */ }
 }
