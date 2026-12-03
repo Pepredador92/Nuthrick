@@ -249,6 +249,7 @@ const messages: Record<string, string> = {
   invalid_package_price: "El precio mínimo es $10.00 MXN y admite hasta dos decimales.",
   credit_payment_minimum: "El importe final debe ser de al menos $10.00 MXN. Revisa el paquete o el código.",
   unauthorized: "Inicia sesión para continuar.",
+  live_readiness_incomplete: "La contratación está temporalmente detenida. Tu cuenta se conservó y podrás continuar con ella más tarde.",
   admin_required: "Esta cuenta no tiene permisos de administración.",
   invalid_input: "Revisa los datos ingresados.",
   test_checkout_unavailable:

@@ -125,6 +125,14 @@ it.each(['monthly', 'annual'] as const)('requires explicit card-trial consent wi
   fireEvent.click(button);
   await waitFor(() => expect(invoke).toHaveBeenCalledWith('billing', expect.objectContaining({body: expect.objectContaining({action:'checkout',welcome_trial_consent:true})})));
 });
+it('explains a production checkout block so the professional can return with the same account', async () => {
+  rpc.mockResolvedValue({ data: { ...summary, mode: 'live', checkout_eligible: true, subscription: null }, error: null });
+  invoke.mockResolvedValue({ data: null, error: { context: { json: async () => ({ error: 'live_readiness_incomplete' }) } } });
+  show(<CheckoutChoice plan={plan} interval="monthly" close={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar al pago' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Tu cuenta se conservó y podrás continuar con ella más tarde.');
+  expect(screen.getByRole('button', { name: 'Continuar al pago' })).toBeEnabled();
+});
 it('a promotional code replaces the welcome trial and displays the payable price', async () => {
   rpc.mockResolvedValue({ data: { ...summary, mode: 'live', checkout_eligible: true, subscription: null, welcome_trial: { eligible: true, days: 30 } }, error: null });
   invoke.mockResolvedValue({data:{campaign:{name:'Descuento de prueba',benefits:[{type:'percentage_discount',amount:20,duration:{kind:'invoice'}}]}},error:null});
