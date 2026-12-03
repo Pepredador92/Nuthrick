@@ -13,8 +13,8 @@ describe('LandingPage', () => {
     const html = renderToString(<LandingPage />);
     expect(html).toContain('Software para nutriólogos');
     expect(html).toContain('Lleva tu consulta');
-    expect(html).toContain('qué va a trabajar en casa y qué van a revisar en la siguiente cita.');
-    expect(html).toContain('Ver cómo funciona');
+    expect(html).toContain('Con apoyo de Nuthrick, revisa la evaluación y acuerda con tu paciente qué va a trabajar en casa y qué van a revisar en la siguiente cita.');
+    expect(html).toContain('Comenzar gratis');
     expect(html).toContain('Creado por un nutriólogo.');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
   });
@@ -26,7 +26,7 @@ describe('LandingPage', () => {
     expect(founder).not.toHaveTextContent('José Olmedo');
     expect(within(founder).getByRole('img')).toHaveAttribute('src', '/images/jose-olmedo-nuthrick-1280.webp');
     expect(screen.getByText('Ya es parte de otras consultas')).toBeInTheDocument();
-    expect(screen.getByText('Muchos Nutriólogos ya utilizan Nuthrick para mejorar su consulta y revolucionar nuestra profesión.')).toBeInTheDocument();
+    expect(screen.getByText('Muchos nutriólogos ya utilizan Nuthrick para mejorar su consulta y revolucionar la profesión.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/50 nutriólogos|NFC|código QR/);
     const banner = screen.getByRole('banner');
     expect(within(banner).getByRole('link', { name: 'Ver planes' })).toHaveAttribute('href', '/planes');
@@ -49,7 +49,8 @@ describe('LandingPage', () => {
   it('offers a captioned welcome video with on-demand playback', () => {
     render(<LandingPage />);
     const hero = screen.getByRole('region', { name: 'Lleva tu consulta a otro nivel' });
-    expect(within(hero).getByRole('link', { name: 'Ver planes' })).toHaveAttribute('href', '/planes');
+    expect(within(hero).getByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '/planes');
+    expect(within(hero).queryByRole('link', { name: 'Ver cómo funciona' })).not.toBeInTheDocument();
     const video = hero.querySelector('video');
     expect(video).toHaveAccessibleName('Bienvenido a Nuthrick');
     expect(video).toHaveAttribute('controls');
@@ -65,9 +66,9 @@ describe('LandingPage', () => {
     const example = screen.getByRole('region', { name: 'El recorrido de un paciente en tu consulta' });
     expect(within(example).getByText('Ejemplo')).toBeInTheDocument();
     expect(within(example).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual([
-      'En consulta', 'Revisión con IA', 'Qué van a probar', 'Indicaciones para casa', 'La próxima consulta',
+      'En consulta', 'Revisión guiada', 'Qué van a probar', 'Indicaciones para casa', 'La próxima consulta',
     ]);
-    expect(within(example).getByText(/La IA te señala posibles barreras/).closest('li')).toHaveAttribute('id', 'nuthrick-ai');
+    expect(within(example).getByText(/Nuthrick te ayuda a identificar qué le complica la cena/).closest('li')).toHaveAttribute('id', 'nuthrick-ai');
     const faq = screen.getByRole('region', { name: 'Preguntas frecuentes' });
     expect(faq).toHaveTextContent('Puedes compartirlo por enlace o elegir qué incluir en un PDF.');
     expect(faq).toHaveTextContent('Personaliza tus plantillas y define cuánto tiempo quieres dedicarle a la entrevista.');

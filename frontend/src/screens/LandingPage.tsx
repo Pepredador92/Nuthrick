@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Public links cross the SSR marketing / React Router product boundary. */
-import { ArrowDown, ArrowRight, CalendarCheck, ClipboardList, MessageCircle, Sparkles, Target } from 'lucide-react';
+import { ArrowRight, CalendarCheck, ClipboardList, MessageCircle, Sparkles, Target } from 'lucide-react';
 import { LandingHeader } from '@/src/components/marketing/LandingHeader';
 import { Brand, BrandMark } from '@/src/components/ui/Brand';
 import { publicPrice, type PublicPlan } from '@/src/lib/publicCommercial';
@@ -11,7 +11,7 @@ const questions = [
 
 const journey = [
   { tone: 'interview', icon: MessageCircle, title: 'En consulta', text: 'Tu paciente te cuenta que, si sale tarde del trabajo, cena lo primero que encuentra. Lo anotas en su expediente.' },
-  { tone: 'ai', icon: Sparkles, title: 'Revisión con IA', text: 'La IA te señala posibles barreras y te propone objetivos y estrategias para revisar.' },
+  { tone: 'ai', icon: Sparkles, title: 'Revisión guiada', text: 'Nuthrick te ayuda a identificar qué le complica la cena a tu paciente y te sugiere objetivos y estrategias para revisar.' },
   { tone: 'objective', icon: Target, title: 'Qué van a probar', text: 'Acuerdan cómo dejar resuelta la cena en dos días de trabajo.' },
   { tone: 'directions', icon: ClipboardList, title: 'Indicaciones para casa', text: 'Le compartes los resultados que elijas, el objetivo y los pasos que va a seguir.' },
   { tone: 'follow-up', icon: CalendarCheck, title: 'La próxima consulta', text: 'Acuerdan revisar qué días pudo preparar la cena y qué se le complicó.' },
@@ -26,16 +26,13 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
         <div className="landing-hero-copy">
           <p className="landing-eyebrow">Software para nutriólogos</p>
           <h1 id="landing-title">Lleva tu consulta <em>a otro nivel</em></h1>
-          <p className="landing-lead">Con apoyo de IA, revisa la evaluación y acuerda con tu paciente qué va a trabajar en casa y qué van a revisar en la siguiente cita.</p>
-          <div className="landing-actions">
-            <a href="/planes" className="landing-hero-cta" data-cta="hero-plans">Ver planes <ArrowRight size={19} aria-hidden="true" /></a>
-            <a href="#como-funciona" className="landing-text-link">Ver cómo funciona <ArrowDown size={17} aria-hidden="true" /></a>
-          </div>
+          <p className="landing-lead">Con apoyo de Nuthrick, revisa la evaluación y acuerda con tu paciente qué va a trabajar en casa y qué van a revisar en la siguiente cita.</p>
+          <a href="/planes" className="landing-hero-cta" data-cta="hero-start-free">Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></a>
           <div className="landing-trust">
             <span className="landing-trust-mark" aria-hidden="true"><BrandMark size={30} /></span>
             <div>
               <span className="landing-trust-label">Ya es parte de otras consultas</span>
-              <p>Muchos Nutriólogos ya utilizan Nuthrick para mejorar su consulta y revolucionar nuestra profesión.</p>
+              <p>Muchos nutriólogos ya utilizan Nuthrick para mejorar su consulta y revolucionar la profesión.</p>
             </div>
           </div>
         </div>
