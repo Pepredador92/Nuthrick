@@ -89,7 +89,9 @@ if (process.env.VERCEL === "1" || process.env.NITRO_PRESET === "vercel") {
       const body = await response.text();
       assert.equal(response.status, 200, path);
       assert.ok(body.includes(canonical), `${path} must reference canonical domain`);
-      assert.ok(!body.includes(TECHNICAL_SITE_ORIGIN), `${path} must not advertise fallback`);
+      if (canonical !== TECHNICAL_SITE_ORIGIN) {
+        assert.ok(!body.includes(TECHNICAL_SITE_ORIGIN), `${path} must not advertise fallback`);
+      }
       assert.ok(!body.includes('<html'), `${path} is a metadata route, not the app shell`);
     }
     console.log('[SSR smoke, isolated] canonical, Open Graph, robots and sitemap: OK');
