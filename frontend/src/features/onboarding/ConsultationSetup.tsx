@@ -1,6 +1,6 @@
 import { ArrowRight, Check, ClipboardList, Clock3, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { useAccess } from '@/src/features/admin/AccessProvider';
 import { canUseFeature } from '@/src/features/admin/api';
@@ -47,6 +47,7 @@ export function ConsultationSetupProvider({ children }: { children: React.ReactN
   const { user, profile } = useAuth();
   const { data, loading: accessLoading } = useAccess();
   const navigate = useNavigate();
+  const location = useLocation();
   const userId = user?.id;
   const [initialProgress] = useState(() => user ? savedProgress(user.id, user.user_metadata[metadataKey]) : null);
   const [record, setRecord] = useState(initialProgress);
@@ -96,10 +97,10 @@ export function ConsultationSetupProvider({ children }: { children: React.ReactN
     const value = { seen_at: new Date().toISOString() };
     cacheProgress(user.id, value);
     setRecord(value);
-    setOpen(true);
+    setOpen(!(location.state as { fromTrialWelcome?: boolean } | null)?.fromTrialWelcome);
     // The local fallback keeps the optional welcome dismissible if offline.
     void persist(value).catch(() => {});
-  }, [checked, eligible, persist, record, user]);
+  }, [checked, eligible, location.state, persist, record, user]);
 
   const complete = useCallback(async () => {
     if (!user || !eligible || record?.completed_at || saving) return;
