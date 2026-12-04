@@ -6,7 +6,7 @@ import { ProspectChat } from '@/src/features/prospects/ProspectChat';
 import { LandingDemo } from '@/src/features/demonstration/LandingDemo';
 import { LandingProductSections } from '@/src/components/marketing/LandingProductSections';
 import { Brand, BrandMark } from '@/src/components/ui/Brand';
-import { publicPrice, type PublicPlan } from '@/src/lib/publicCommercial';
+import { type PublicPlan } from '@/src/lib/publicCommercial';
 
 const questions = [
   ['¿Necesito tarjeta para comenzar?', 'Puedes explorar los casos ficticios y crear tu cuenta con Google o correo sin agregar una tarjeta.'],
@@ -26,7 +26,7 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
           <h1 id="landing-title">Tu consulta vale más que una dieta, <em>¿listo para el siguiente nivel?</em></h1>
           <TrackedRegistrationLink href="#como-funciona" className="landing-hero-cta" data-cta="hero-start-free" event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></TrackedRegistrationLink>
           <p className="landing-trial-details">Sin tarjeta de crédito</p>
-          <a className="landing-example-link" href="#precios">Ver precios</a>
+          <a className="landing-example-link" href="/planes">Ver planes</a>
         </div>
         <figure className="landing-welcome">
           <video className="landing-welcome-video" width={720} height={1280} controls playsInline preload="none"
@@ -42,23 +42,9 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
       <LandingDemo />
       <LandingProductSections />
 
-      <section id="precios" className="landing-shell landing-section landing-pricing" aria-labelledby="pricing-title">
-        <div className="landing-section-intro"><h2 id="pricing-title">Precios de Nuthrick</h2></div>
-        {plans.length > 0 ? (
-          <div className="landing-plans">
-            {plans.map(plan => (
-              <article key={plan.id} className="landing-plan">
-                <h3>{plan.name}</h3>
-                <p className="landing-price">{publicPrice(plan.monthly_price, plan.currency)}<span> {plan.currency} / mes</span></p>
-                {plan.annual_price !== null && <p className="landing-annual">{publicPrice(plan.annual_price, plan.currency)} {plan.currency} / año · pago anual</p>}
-              </article>
-            ))}
-          </div>
-        ) : <a className="landing-text-link" href="/planes">Ver precios <ArrowRight size={17} aria-hidden="true" /></a>}
-        {plans.length > 0 && <a className="landing-text-link" href="/planes">Ver qué incluye cada plan <ArrowRight size={17} aria-hidden="true" /></a>}
-        <section id="preguntas" className="landing-faq" aria-label="Preguntas frecuentes">
-          {questions.map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}
-        </section>
+      <section id="preguntas" className="landing-shell landing-section landing-faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">Preguntas frecuentes</h2>
+        {questions.map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}
       </section>
       <section id="creador" className="landing-founder landing-shell" aria-labelledby="founder-title">
         <div className="landing-founder-card">

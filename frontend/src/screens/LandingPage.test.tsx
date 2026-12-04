@@ -27,7 +27,7 @@ describe('LandingPage', () => {
     expect(within(founder).getByRole('img')).toHaveAttribute('src', '/images/jose-olmedo-nuthrick-1280.webp');
     expect(document.body.textContent).not.toMatch(/50 nutriólogos|NFC|código QR/);
     const banner = screen.getByRole('banner');
-    expect(within(banner).getByRole('link', { name: 'Ver precios' })).toHaveAttribute('href', '/planes');
+    expect(within(banner).getByRole('link', { name: 'Ver planes' })).toHaveAttribute('href', '/planes');
   });
 
   it('offers a keyboard-operable menu and real navigation destinations', () => {
@@ -40,7 +40,7 @@ describe('LandingPage', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     const startLinks = screen.getAllByRole('link', { name: 'Comenzar gratis' });
     expect(startLinks.map(link => link.getAttribute('href'))).toEqual(['#como-funciona', '/register', '#como-funciona']);
-    expect(screen.getByRole('link', { name: 'Ver qué incluye cada plan' })).toHaveAttribute('href', '/planes');
+    expect(screen.getAllByRole('link', { name: 'Ver planes' }).every(link => link.getAttribute('href') === '/planes')).toBe(true);
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
@@ -74,15 +74,15 @@ describe('LandingPage', () => {
     expect(faq).toHaveTextContent('Personaliza tus plantillas y define cuánto tiempo quieres dedicarle a la entrevista.');
   });
 
-  it('renders the current catalog and contact in the initial HTML, without fixed price fallbacks', () => {
+  it('keeps prices off the landing and renders the contact', () => {
     const html = renderToString(<LandingPage plans={plans} supportEmail="support@example.test" />);
-    expect(html).toContain('$427');
-    expect(html).toContain('$4,270');
+    expect(html).not.toContain('$427');
+    expect(html).not.toContain('$4,270');
     expect(html).not.toContain('Hasta 30 pacientes activos.');
     expect(html).toContain('mailto:support@example.test');
     expect(html).not.toMatch(/Essential|Complete|\$399|\$649|\$799|hola@nuthrick.com/);
     const unavailable = renderToString(<LandingPage />);
-    expect(unavailable).toContain('Ver precios');
+    expect(unavailable).toContain('Ver planes');
     expect(unavailable).not.toContain('MXN / mes');
   });
 });
