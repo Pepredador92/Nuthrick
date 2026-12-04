@@ -36,10 +36,11 @@ describe('LandingPage', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
     const nav = screen.getByRole('navigation', { name: 'Navegación móvil' });
+    expect(within(nav).getByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '/register');
     fireEvent.click(within(nav).getByRole('link', { name: 'Quién lo creó' }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     const startLinks = screen.getAllByRole('link', { name: 'Comenzar gratis' });
-    expect(startLinks.map(link => link.getAttribute('href'))).toEqual(['#como-funciona', '/register', '#como-funciona']);
+    expect(startLinks.map(link => link.getAttribute('href'))).toEqual(['/register', '/register', '/register']);
     expect(screen.getAllByRole('link', { name: 'Ver planes' }).every(link => link.getAttribute('href') === '/planes')).toBe(true);
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
@@ -48,7 +49,7 @@ describe('LandingPage', () => {
   it('offers a captioned welcome video with on-demand playback', () => {
     render(<LandingPage />);
     const hero = screen.getByRole('region', { name: /Tu consulta vale más que una dieta/ });
-    expect(within(hero).getByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '#como-funciona');
+    expect(within(hero).getByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '/register');
     expect(within(hero).queryByRole('link', { name: 'Ver cómo funciona' })).not.toBeInTheDocument();
     const video = hero.querySelector('video');
     expect(video).toHaveAccessibleName('Bienvenido a Nuthrick');
