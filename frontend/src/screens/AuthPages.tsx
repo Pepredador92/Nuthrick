@@ -11,6 +11,7 @@ import { useAuth } from '@/src/features/auth/AuthProvider';
 import { isSimulation } from '@/src/features/simulator/state';
 import { signIntoSimulation } from '@/src/features/simulator/api';
 import { privateReturnPath, rememberPrivateReturn, takePrivateReturn } from '@/src/features/auth/privateReturn';
+import { registrationTrialPath } from '@/src/features/billing/registrationTrial';
 
 function AuthShell({ children, title, subtitle }: { children: React.ReactNode; title: string; subtitle: string }) {
   return (
@@ -41,7 +42,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     if (!isLogin && !loading && !user) trackRegistration({ kind: 'registration_open' });
   }, [isLogin, loading, user]);
   const from = privateReturnPath((location.state as { from?: unknown } | null)?.from);
-  if (user && !loading) return <Navigate to={billingReturn() ?? (!profile?.onboarding_completed?registrationPlanReturn(user.user_metadata):null) ?? (profile?.onboarding_completed?(from ?? '/app'):'/onboarding')} replace />;
+  if (user && !loading) return <Navigate to={(!isLogin && !isSimulation() ? registrationTrialPath : billingReturn()) ?? (!profile?.onboarding_completed?registrationPlanReturn(user.user_metadata):null) ?? (profile?.onboarding_completed?(from ?? '/app'):'/onboarding')} replace />;
 
   const handleGoogle = async () => {
     setError('');
@@ -54,7 +55,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     }
     if (!configurationReady) return setError('Conecta el nuevo proyecto de Supabase para habilitar el acceso.');
     if (!isLogin) trackRegistration({ kind: 'account_google' });
-    rememberPrivateReturn(isLogin ? from : null);
+    rememberPrivateReturn(isLogin ? from : registrationTrialPath);
     const { error: authError } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: authRedirectUrl('/auth/callback') } });
     if (authError) setError(authError.message);
   };
@@ -77,9 +78,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         const destination = billingReturn() ?? from ?? '/app';
         navigate(destination, { replace: true });
       } else {
-        const { data, error: authError } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: authRedirectUrl('/auth/callback') } });
+        const { data, error: authError } = await supabase.auth.signUp({
+          email, password, options: {
+            emailRedirectTo: authRedirectUrl('/auth/callback'),
+            data: { registration_flow: 'trial_without_card' },
+          },
+        });
         if (authError) throw authError;
-        if (data.session) navigate('/onboarding', { replace: true });
+        if (data.session) navigate(registrationTrialPath, { replace: true });
         else setConfirmationSent(true);
       }
     } catch (caught) {
@@ -92,7 +98,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   if (confirmationSent) return <AuthShell title="Revisa tu correo" subtitle={isSimulation()?'Confirmación de prueba: el correo se simula dentro de este recorrido.':'Te enviamos un enlace para confirmar tu cuenta.'}><div className="mt-8 rounded-3xl border border-[#dce5df] bg-white p-7 text-center"><MailCheck className="mx-auto text-[#4a7867]" size={36} /><p className="mt-4 font-semibold">Confirma {email}</p><p className="mt-2 text-sm leading-6 text-[#6d7a76]">Al abrir el enlace podrás completar tu perfil inicial.</p>{isSimulation()&&<button className="nuth-button mt-5" disabled={busy} onClick={()=>{setBusy(true);void signIntoSimulation().then(()=>navigate('/onboarding',{replace:true})).catch(e=>setError(e.message)).finally(()=>setBusy(false));}}>Simular confirmación del correo</button>}{error&&<p role="alert" className="mt-3 text-sm text-[#934938]">{error}</p>}</div></AuthShell>;
 
   return (
-    <AuthShell title={isLogin ? 'Qué gusto verte de nuevo' : 'Crea tu espacio profesional'} subtitle={isLogin ? 'Inicia sesión para continuar con tu práctica.' : 'Empieza gratis. Sólo te tomará un momento.'}>
+    <AuthShell title={isLogin ? 'Qué gusto verte de nuevo' : 'Crea tu espacio profesional'} subtitle={isLogin ? 'Inicia sesión para continuar con tu práctica.' : 'Comienza gratis, sin tarjeta de crédito.'}>
       <button type="button" onClick={handleGoogle} className="mt-9 flex w-full items-center justify-center gap-3 rounded-2xl border border-[#d9e1dc] bg-white px-5 py-3.5 text-sm font-semibold shadow-sm transition hover:border-[#b9c7bf]"><span className="grid h-6 w-6 place-items-center rounded-full border border-[#d8dfdb] font-bold text-[#4285f4]">G</span>Continuar con Google <span className="rounded-full bg-[#f7edd9] px-2 py-0.5 text-[10px] text-[#8c6527]">Recomendado</span></button>
       <div className="my-7 flex items-center gap-3 text-xs text-[#8a9691]"><span className="h-px flex-1 bg-[#dfe5e1]" />o continúa con email<span className="h-px flex-1 bg-[#dfe5e1]" /></div>
       <form className="space-y-5" onSubmit={submit}>
@@ -137,7 +143,10 @@ export function AuthCallbackPage() {
     if (loading || !user || returned.current) return;
     returned.current = true;
     const from = takePrivateReturn();
-    navigate(billingReturn() ?? (!profile?.onboarding_completed ? registrationPlanReturn(user.user_metadata) : null)
+    const directTrial = !isSimulation() && (from === registrationTrialPath || (
+      !profile?.onboarding_completed && user.user_metadata?.registration_flow === 'trial_without_card'
+    ));
+    navigate((directTrial ? registrationTrialPath : billingReturn()) ?? (!profile?.onboarding_completed ? registrationPlanReturn(user.user_metadata) : null)
       ?? (profile?.onboarding_completed ? (from ?? '/app') : '/onboarding'), { replace: true });
   }, [loading, navigate, profile, user]);
   if (!loading && !user) return <AuthShell title="No pudimos completar el acceso" subtitle="El enlace pudo haber vencido o ya fue utilizado."><p role="alert" className="mt-6 text-sm text-[#687672]">Abre el enlace más reciente de tu correo o solicita uno nuevo para recuperar el acceso.</p><Link to="/forgot-password" className="nuth-button mt-6 justify-center">Recuperar acceso</Link><Link to="/login" className="mt-4 block text-center text-sm font-semibold text-[#4a7465]">Ir a iniciar sesión</Link></AuthShell>;

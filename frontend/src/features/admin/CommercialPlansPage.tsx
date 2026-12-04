@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { trackRegistration } from '@/src/services/siteAnalytics';
+import { useAuth } from '@/src/features/auth/AuthProvider';
+import { TrackedRegistrationLink } from '@/src/components/marketing/TrackedRegistrationLink';
+import { demonstrationPath } from '@/src/features/demonstration/cases';
+import { useAccess } from './AccessProvider';
+import { isSimulation } from '../simulator/state';
 import { supabase } from "@/src/lib/supabase";
 import { valueLabel, type Plan } from "./api";
 import "./admin.css";
@@ -20,6 +25,10 @@ function formatPrice(amount: number | null, currency: string) {
 
 // This endpoint only returns active public plans; no account or internal plan data.
 export function CommercialPlansPage() {
+  const auth = useAuth();
+  const { data: access, loading: accessLoading } = useAccess();
+  const trialActive = access?.access.arrangement === 'registration_trial';
+  const canChoose = isSimulation() || Boolean(auth.user && !accessLoading && !trialActive);
   const [params, setParams] = useSearchParams();
   const [selection, setSelection] = useState<string | null>(params.get("plan"));
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -86,7 +95,12 @@ export function CommercialPlansPage() {
             </div>
           </div>
         </header>
-        {selection && plans.find(p=>p.id===selection) && <PlanRegistrationDialog key={`${selection}:${interval}`} plan={plans.find(p=>p.id===selection)!} interval={interval} close={closeRegistration} />}
+        {!auth.loading && !auth.user && !isSimulation() && <div className="commercial-plans-message">
+          <TrackedRegistrationLink className="admin-button" href={demonstrationPath} event={{ kind: 'start_free', surface: 'plans' }}>Comenzar gratis</TrackedRegistrationLink>
+          <Link className="admin-link ml-4" to="/login">Iniciar sesión</Link>
+        </div>}
+        {trialActive && <p className="commercial-plans-message">Puedes elegir un plan cuando termine tu prueba. <Link className="admin-link" to="/app/my-plan">Ver mi prueba</Link></p>}
+        {canChoose && selection && plans.find(p=>p.id===selection) && <PlanRegistrationDialog key={`${selection}:${interval}`} plan={plans.find(p=>p.id===selection)!} interval={interval} close={closeRegistration} />}
         {error && <p role="alert" className="commercial-plans-message">{error}</p>}
         {loading && <p role="status" className="commercial-plans-message">Cargando planes…</p>}
         {!loading && !error && !plans.length && (
@@ -95,7 +109,6 @@ export function CommercialPlansPage() {
         <div className="commercial-plan-grid" aria-busy={loading}>
           {plans.map((p) => (
             <section key={p.name} className="admin-card commercial-plan-card">
-              {p.welcome_trial_days === 30 && <div className="commercial-plan-trial"><strong>30 días gratis</strong><span>Para nuevos usuarios · Con tarjeta</span></div>}
               <div className="commercial-plan-heading">
                 <h2 className="admin-plan-name">{p.name}</h2>
                 <p className="admin-note commercial-plan-description">{p.description}</p>
@@ -145,7 +158,7 @@ export function CommercialPlansPage() {
                     <li key={key}>{label}</li>
                   ))}
               </ul>
-              <button className="admin-button commercial-plan-action" disabled={!p.id || (interval === 'monthly' ? p.monthly_price : p.annual_price) === null} onClick={()=>selectPlan(p.id!)}>Elegir {p.name}</button>
+              {canChoose && <button className="admin-button commercial-plan-action" disabled={!p.id || (interval === 'monthly' ? p.monthly_price : p.annual_price) === null} onClick={()=>selectPlan(p.id!)}>Elegir {p.name}</button>}
             </section>
           ))}
         </div>

@@ -97,6 +97,8 @@ export function MyPlanPage() {
     }
   };
   const s = data?.subscription;
+  const trialActive = data?.access.arrangement === 'registration_trial';
+  const trialEnded = data?.access.arrangement === 'registration_trial_expired';
   const checkoutPayment = data?.payments.find(p => p.provider_invoice_id === s?.latest_invoice_id && p.status === 'paid');
   const selected = plans.find((p) => p.id === target);
   const cheaperPlans = plans.flatMap((p) => {
@@ -208,13 +210,14 @@ export function MyPlanPage() {
             )}
             {data.access.status === "trial" && data.access.ends_at && (
               <p role="status" className="billing-benefits">
-                {s?.state === 'trial' ? <>
+                {trialActive ? <>Tu prueba de Profesional termina el {dateLabel(data.access.ends_at)}. Podrás elegir un plan al vencer. <Link className="admin-link" to="/planes">Ver precios</Link></> : s?.state === 'trial' ? <>
                   Tu prueba termina el {dateLabel(s.period_end)}. {s.cancel_at_period_end
                     ? 'La renovación está cancelada; no se realizará el primer cobro.'
                     : <>Después se cobrarán automáticamente {money(s.amount, s.currency)} MXN por {intervalLabel(s.interval)}. Puedes cancelar antes de esa fecha desde esta página.</>}
                 </> : <>Tu acceso de prueba termina el {dateLabel(data.access.ends_at)}. Elige un plan antes de esa fecha para continuar sin interrupciones. <Link className="admin-link" to="/planes">Ver planes</Link></>}
               </p>
             )}
+            {trialEnded && <p role="status" className="billing-test">Tu prueba terminó. Puedes consultar y exportar tus registros o elegir un plan para volver a trabajar.</p>}
             {data.access.status === "cancelled" && (
               <p role="status" className="billing-test">
                 Tu suscripción terminó. Tus datos se conservaron. Elige un plan
@@ -321,7 +324,7 @@ export function MyPlanPage() {
                       )}
                   </>
                 )
-                : (
+                : !trialActive && (
                   <Link className="admin-button choose-plan-cta" to="/planes">
                     Elegir un plan <span aria-hidden="true">→</span>
                   </Link>

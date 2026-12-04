@@ -12,8 +12,8 @@ describe('LandingPage', () => {
   it('renders its positioning and creator in the initial HTML without a router or auth', () => {
     const html = renderToString(<LandingPage />);
     expect(html).toContain('Software para nutriólogos');
-    expect(html).toContain('Lleva tu consulta');
-    expect(html).toContain('Con apoyo de Nuthrick, revisa la evaluación y acuerda con tu paciente qué va a trabajar en casa y qué van a revisar en la siguiente cita.');
+    expect(html).toContain('Tu consulta vale más que una dieta');
+    expect(html).toContain('Acompaña a tus pacientes con calidad y demuestra que tu trabajo vale más que una dieta hecha con IA.');
     expect(html).toContain('Comenzar gratis');
     expect(html).toContain('Creado por un nutriólogo.');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
@@ -29,7 +29,7 @@ describe('LandingPage', () => {
     expect(screen.getByText('Muchos nutriólogos ya utilizan Nuthrick para mejorar su consulta y revolucionar la profesión.')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/50 nutriólogos|NFC|código QR/);
     const banner = screen.getByRole('banner');
-    expect(within(banner).getByRole('link', { name: 'Ver planes' })).toHaveAttribute('href', '/planes');
+    expect(within(banner).getByRole('link', { name: 'Ver precios' })).toHaveAttribute('href', '/planes');
   });
 
   it('offers a keyboard-operable menu and real navigation destinations', () => {
@@ -40,16 +40,16 @@ describe('LandingPage', () => {
     const nav = screen.getByRole('navigation', { name: 'Navegación móvil' });
     fireEvent.click(within(nav).getByRole('link', { name: 'Quién lo creó' }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getAllByRole('link', { name: /^Crear mi cuenta/ }).every(link => link.getAttribute('href') === '/register')).toBe(true);
-    expect(screen.getByRole('link', { name: 'Elegir plan Esencial' })).toHaveAttribute('href', '/planes?plan=plan-from-admin');
+    expect(screen.getAllByRole('link', { name: 'Comenzar gratis' }).every(link => link.getAttribute('href') === '/demostracion')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Ver qué incluye cada plan' })).toHaveAttribute('href', '/planes');
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 
   it('offers a captioned welcome video with on-demand playback', () => {
     render(<LandingPage />);
-    const hero = screen.getByRole('region', { name: 'Lleva tu consulta a otro nivel' });
-    expect(within(hero).getByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '/planes');
+    const hero = screen.getByRole('region', { name: /Tu consulta vale más que una dieta/ });
+    expect(within(hero).getByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '/demostracion');
     expect(within(hero).queryByRole('link', { name: 'Ver cómo funciona' })).not.toBeInTheDocument();
     const video = hero.querySelector('video');
     expect(video).toHaveAccessibleName('Bienvenido a Nuthrick');
@@ -64,7 +64,7 @@ describe('LandingPage', () => {
   it('presents the consultation example in order and explains sharing and interview templates', () => {
     render(<LandingPage />);
     const example = screen.getByRole('region', { name: 'El recorrido de un paciente en tu consulta' });
-    expect(within(example).getByText('Ejemplo')).toBeInTheDocument();
+    expect(within(example).getByText('Ejemplo ficticio')).toBeInTheDocument();
     expect(within(example).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual([
       'En consulta', 'Revisión guiada', 'Qué van a probar', 'Indicaciones para casa', 'La próxima consulta',
     ]);
@@ -82,7 +82,7 @@ describe('LandingPage', () => {
     expect(html).toContain('mailto:support@example.test');
     expect(html).not.toMatch(/Essential|Complete|\$399|\$649|\$799|hola@nuthrick.com/);
     const unavailable = renderToString(<LandingPage />);
-    expect(unavailable).toContain('Ver planes disponibles');
+    expect(unavailable).toContain('Ver precios');
     expect(unavailable).not.toContain('MXN / mes');
   });
 });

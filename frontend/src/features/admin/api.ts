@@ -204,6 +204,8 @@ export const arrangementLabels: Record<string, string> = {
   annual: "Anual",
   courtesy: "Cortesía temporal",
   founder: "Founder · permanente",
+  registration_trial: "Prueba sin tarjeta",
+  registration_trial_expired: "Prueba sin tarjeta vencida",
 };
 export function getLimit(
   access: Access | null | undefined,

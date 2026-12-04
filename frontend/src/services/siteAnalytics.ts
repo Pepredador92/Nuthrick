@@ -49,11 +49,40 @@ function sessionId() {
   return value;
 }
 
+const campaignKey = 'nuthrick:registration-campaign';
+
+function rememberRegistrationCampaign(path: string) {
+  try {
+    const query = new URL(path, window.location.origin).searchParams;
+    const campaign = Object.fromEntries(Object.entries({
+      source: query.get('utm_source'),
+      campaign: query.get('utm_id') || query.get('utm_campaign'),
+      ad: query.get('ad_id') || query.get('utm_content'),
+      creative: query.get('creative_id'),
+    }).filter(([, value]) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,72}$/.test(value)));
+    if (Object.keys(campaign).length && !sessionStorage.getItem(campaignKey)) {
+      sessionStorage.setItem(campaignKey, JSON.stringify(campaign));
+    }
+  } catch { /* Missing attribution never blocks registration. */ }
+}
+
+export function registrationTrialAttribution() {
+  try {
+    return {
+      p_session_id: typeof globalThis.crypto?.randomUUID === 'function' ? sessionId() : null,
+      p_campaign: JSON.parse(sessionStorage.getItem(campaignKey) ?? '{}') as Record<string, string>,
+    };
+  } catch {
+    return { p_session_id: null, p_campaign: {} };
+  }
+}
+
 export function trackSiteVisit(path: string) {
   if (isSimulation() || !globalThis.crypto?.randomUUID) return;
   const category = publicVisitPath(path);
   // A profile visit is tracked after the published page has loaded.
   if (!category || category === '/perfil-publico') return;
+  if (category === '/') rememberRegistrationCampaign(path);
   sendAnalytics({
     path: category, referrer: publicReferrer(document.referrer),
     ...(category === '/' ? { landingEvent: { id: crypto.randomUUID(), kind: 'landing' } } : {}),
@@ -76,6 +105,7 @@ export function trackRegistration(event: Omit<RegistrationEvent, 'id' | 'kind'> 
   kind: Exclude<RegistrationEvent['kind'], 'landing'>;
 }, accessToken?: string) {
   if (typeof window === 'undefined' || isSimulation() || !globalThis.crypto?.randomUUID) return;
+  if (event.kind === 'preview_started') rememberRegistrationCampaign(window.location.pathname + window.location.search);
   const registration = registrationEvent({ ...event, id: crypto.randomUUID() });
   if (registration) sendAnalytics({ registration }, accessToken);
 }

@@ -3,6 +3,7 @@ import { ArrowRight, CalendarCheck, ClipboardList, MessageCircle, Sparkles, Targ
 import { TrackedRegistrationLink } from '@/src/components/marketing/TrackedRegistrationLink';
 import { LandingHeader } from '@/src/components/marketing/LandingHeader';
 import { ProspectChat } from '@/src/features/prospects/ProspectChat';
+import { demonstrationPath } from '@/src/features/demonstration/cases';
 import { Brand, BrandMark } from '@/src/components/ui/Brand';
 import { publicPrice, type PublicPlan } from '@/src/lib/publicCommercial';
 
@@ -27,9 +28,11 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
       <section className="landing-hero landing-shell" aria-labelledby="landing-title">
         <div className="landing-hero-copy">
           <p className="landing-eyebrow">Software para nutriólogos</p>
-          <h1 id="landing-title">Lleva tu consulta <em>a otro nivel</em></h1>
-          <p className="landing-lead">Con apoyo de Nuthrick, revisa la evaluación y acuerda con tu paciente qué va a trabajar en casa y qué van a revisar en la siguiente cita.</p>
-          <TrackedRegistrationLink href="/planes" className="landing-hero-cta" data-cta="hero-start-free" event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></TrackedRegistrationLink>
+          <h1 id="landing-title">Tu consulta vale más que una dieta, <em>¿listo para el siguiente nivel?</em></h1>
+          <p className="landing-lead">Acompaña a tus pacientes con calidad y demuestra que tu trabajo vale más que una dieta hecha con IA.</p>
+          <TrackedRegistrationLink href={demonstrationPath} className="landing-hero-cta" data-cta="hero-start-free" event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></TrackedRegistrationLink>
+          <p className="landing-trial-details">Sin tarjeta de crédito · <a href="#precios">Ver precios</a></p>
+          <a className="landing-example-link" href={demonstrationPath}>Ver una consulta de ejemplo</a>
           <div className="landing-trust">
             <span className="landing-trust-mark" aria-hidden="true"><BrandMark size={30} /></span>
             <div>
@@ -52,7 +55,7 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
       <section id="como-funciona" className="landing-product" aria-labelledby="product-title">
         <div className="landing-shell landing-section">
           <div className="landing-section-intro">
-            <p className="landing-eyebrow">Ejemplo</p>
+            <p className="landing-eyebrow">Ejemplo ficticio</p>
             <h2 id="product-title">El recorrido de un paciente <em>en tu consulta</em></h2>
           </div>
           <ol className="landing-journey" role="list">
@@ -63,11 +66,14 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
               </li>
             ))}
           </ol>
+          <a className="landing-text-link" href={demonstrationPath}>
+            Explorar la demostración <ArrowRight size={17} aria-hidden="true" />
+          </a>
         </div>
       </section>
 
       <section id="precios" className="landing-shell landing-section landing-pricing" aria-labelledby="pricing-title">
-        <div className="landing-section-intro"><h2 id="pricing-title">Elige un plan para tu consulta</h2></div>
+        <div className="landing-section-intro"><h2 id="pricing-title">Precios de Nuthrick</h2></div>
         {plans.length > 0 ? (
           <div className="landing-plans">
             {plans.map(plan => (
@@ -75,14 +81,11 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
                 <h3>{plan.name}</h3>
                 <p className="landing-price">{publicPrice(plan.monthly_price, plan.currency)}<span> {plan.currency} / mes</span></p>
                 {plan.annual_price !== null && <p className="landing-annual">{publicPrice(plan.annual_price, plan.currency)} {plan.currency} / año · pago anual</p>}
-                <TrackedRegistrationLink href={`/planes?plan=${encodeURIComponent(plan.id)}`} className="landing-plan-link" aria-label={`Elegir plan ${plan.name}`}
-                  event={{ kind: 'plan_click', planId: plan.id, interval: 'monthly', surface: 'landing' }}>
-                  Elegir plan <ArrowRight size={17} aria-hidden="true" />
-                </TrackedRegistrationLink>
               </article>
             ))}
           </div>
-        ) : <a className="landing-text-link" href="/planes">Ver planes disponibles <ArrowRight size={17} aria-hidden="true" /></a>}
+        ) : <a className="landing-text-link" href="/planes">Ver precios <ArrowRight size={17} aria-hidden="true" /></a>}
+        {plans.length > 0 && <a className="landing-text-link" href="/planes">Ver qué incluye cada plan <ArrowRight size={17} aria-hidden="true" /></a>}
         <section id="preguntas" className="landing-faq" aria-label="Preguntas frecuentes">
           {questions.map(([question, answer]) => <details key={question}><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}
         </section>
@@ -99,6 +102,6 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
         </div>
       </section>
     </main>
-    <footer className="landing-footer"><div className="landing-shell"><div><a href="/" aria-label="Nuthrick, inicio"><Brand /></a><p>Más presente en consulta.<br />Más tiempo para ti.</p><small>© 2026 Nuthrick</small></div><nav aria-label="Enlaces del pie"><a href="/login">Iniciar sesión</a><a href="/planes">Ver planes</a><TrackedRegistrationLink href="/register" event={{ kind: 'register_link', surface: 'landing' }}>Crear mi cuenta</TrackedRegistrationLink><a href="/privacy">Privacidad</a><a href="/terms">Términos</a><a href="/refunds">Reembolsos</a>{supportEmail && <a href={`mailto:${supportEmail}`}>Contacto</a>}</nav></div></footer>
+    <footer className="landing-footer"><div className="landing-shell"><div><a href="/" aria-label="Nuthrick, inicio"><Brand /></a><p>Más presente en consulta.<br />Más tiempo para ti.</p><small>© 2026 Nuthrick</small></div><nav aria-label="Enlaces del pie"><a href="/login">Iniciar sesión</a><a href="/planes">Ver planes</a><TrackedRegistrationLink href={demonstrationPath} event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis</TrackedRegistrationLink><a href="/privacy">Privacidad</a><a href="/terms">Términos</a><a href="/refunds">Reembolsos</a>{supportEmail && <a href={`mailto:${supportEmail}`}>Contacto</a>}</nav></div></footer>
   </div><ProspectChat plans={plans} /></>;
 }

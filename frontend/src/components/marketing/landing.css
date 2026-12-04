@@ -17,14 +17,16 @@
 .landing-header-inner { display:flex; align-items:center; justify-content:space-between; gap:24px; min-height:86px; }
 .landing-desktop-nav,.landing-header-actions { display:flex; align-items:center; gap:26px; font-size:12px; font-weight:600; }
 .landing-header-actions { gap:18px; }
-.landing-header-plans { display:inline-flex; align-items:center; justify-content:center; gap:12px; border:1px solid #173f39; border-radius:99px; padding:12px 19px; white-space:nowrap; }
-.landing-header-plans:hover { background:#173f39; color:#f8f5ed; }
+.landing-price-link { white-space:nowrap; }
 .landing-menu-toggle { display:none; border:1px solid var(--line); border-radius:50%; width:40px; height:40px; place-items:center; }
 .landing-mobile-nav:not([hidden]) { display:grid; gap:16px; padding-block:20px; border-top:1px solid var(--line); font-size:14px; }
 .landing-hero { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:36px; align-items:center; padding-block:48px 60px; }
 .landing-hero-copy { min-width:0; }
 .landing-hero h1 em { display:block; }
 .landing-hero-copy .landing-lead { max-width:45ch; margin-top:22px; color:var(--muted); font-size:17px; line-height:1.65; }
+.landing-hero-copy .landing-trial-details { margin-top:12px; color:var(--muted); font-size:13px; }
+.landing-trial-details a, .landing-price-link, .landing-example-link { text-decoration:underline; text-underline-offset:3px; }
+.landing-example-link { display:inline-block; margin-top:8px; font-size:13px; color:var(--muted); }
 .landing-hero-cta {
   display:inline-flex;
   align-items:center;

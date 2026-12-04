@@ -22,6 +22,7 @@ export function publicProfileSlug(value: unknown): string | null {
 
 export const registrationKinds = [
   'landing', 'start_free', 'register_link', 'plans_view', 'plan_click', 'registration_open',
+  'preview_started', 'preview_completed',
   'account_google', 'account_email', 'account_ready', 'profile_submit', 'profile_ready', 'checkout_submit', 'checkout_ready',
 ] as const;
 export type RegistrationKind = typeof registrationKinds[number];
@@ -30,7 +31,7 @@ export type RegistrationEvent = {
   kind: RegistrationKind;
   planId?: string;
   interval?: 'monthly' | 'annual';
-  surface?: 'landing' | 'plans' | 'chat';
+  surface?: 'landing' | 'plans' | 'chat' | 'demo';
   checkoutId?: string;
 };
 
@@ -44,7 +45,8 @@ export function registrationEvent(value: unknown): RegistrationEvent | null {
     || (planId !== undefined && (typeof planId !== 'string' || !registrationUuid.test(planId)))
     || (checkoutId !== undefined && (typeof checkoutId !== 'string' || !registrationUuid.test(checkoutId)))
     || (interval !== undefined && interval !== 'monthly' && interval !== 'annual')
-    || (surface !== undefined && surface !== 'landing' && surface !== 'plans' && surface !== 'chat')
+    || (surface !== undefined && surface !== 'landing' && surface !== 'plans' && surface !== 'chat' && surface !== 'demo')
+    || ((kind === 'preview_started' || kind === 'preview_completed') && (surface !== 'demo' || planId !== undefined || interval !== undefined))
     || (kind === 'plan_click' && (!planId || !interval))
     || (kind === 'checkout_ready' ? !checkoutId : checkoutId !== undefined)) return null;
   return {

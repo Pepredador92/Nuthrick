@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Headphones, Send, X } from 'lucide-react';
 import { TrackedRegistrationLink } from '@/src/components/marketing/TrackedRegistrationLink';
+import { demonstrationPath } from '@/src/features/demonstration/cases';
 import { SupportLauncher } from '@/src/features/support/SupportLauncher';
 import { publicPrice, type PublicPlan } from '@/src/lib/publicCommercial';
 import { prospectMessageLimit, prospectRequest, prospectSession, type GuideStep, type ProspectDetail, type ProspectGuide } from './api';
@@ -22,12 +23,11 @@ function GuidedChoices({ guide, plans, disabled, onChoose }: {
 }) {
   if (!guide.options.length) return null;
   const showPlans = guide.step === 'plans' || guide.step === 'register';
-  const showTrial = showPlans && plans.some(plan => plan.welcome_trial_days === 30);
 
   return <section className="prospect-guide" aria-label="Opciones de la conversación">
-    {showTrial && <div className="prospect-trial">
+    {showPlans && <div className="prospect-trial">
       <strong>Primer mes gratis · $0 hoy</strong>
-      <p>Para nuevos usuarios elegibles. Requiere tarjeta. El cobro empieza después de los 30 días si mantienes la suscripción.</p>
+      <p>Explora una consulta de ejemplo. Después podrás crear tu cuenta y activar la prueba sin tarjeta.</p>
     </div>}
     {guide.step === 'plans' && plans.some(plan => plan.monthly_price !== null || plan.annual_price !== null) &&
       <ul className="prospect-costs" aria-label="Precios vigentes">
@@ -39,10 +39,8 @@ function GuidedChoices({ guide, plans, disabled, onChoose }: {
           ].filter(Boolean).join(' · ')}</span>
         </li>)}
       </ul>}
-    {showPlans && <TrackedRegistrationLink href="/planes" className="nuth-button prospect-plan-link" event={{ kind: 'register_link', surface: 'chat' }}>
-      {guide.step === 'register'
-        ? showTrial ? 'Elegir plan y empezar gratis' : 'Ver planes y empezar mi registro'
-        : 'Comparar planes'}<ArrowRight size={15} aria-hidden="true" />
+    {showPlans && <TrackedRegistrationLink href={demonstrationPath} className="nuth-button prospect-plan-link" event={{ kind: 'start_free', surface: 'chat' }}>
+      Comenzar gratis<ArrowRight size={15} aria-hidden="true" />
     </TrackedRegistrationLink>}
     <div className="prospect-options">
       {guide.options.map(option => <button key={option.id} type="button" className="prospect-option" disabled={disabled}

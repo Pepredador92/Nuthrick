@@ -61,7 +61,7 @@ describe('guided prospect chat', () => {
     expect(await chat.findByText('Primer mes gratis · $0 hoy')).toBeVisible();
     expect(chat.getByText('$349 MXN/mes')).toBeVisible();
     fireEvent.click(chat.getByRole('button', { name: 'Empezar registro' }));
-    expect(await chat.findByRole('link', { name: 'Elegir plan y empezar gratis' })).toHaveAttribute('href', '/planes');
+    expect(await chat.findByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '/demostracion');
   });
 
   it('lets a prospect leave contact details without completing the guide', async () => {

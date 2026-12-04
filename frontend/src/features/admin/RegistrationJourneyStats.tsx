@@ -1,50 +1,38 @@
 import { useEffect, useState } from 'react';
+import { Download, Printer } from 'lucide-react';
 import { supabase } from '@/src/lib/supabase';
-import type { RegistrationKind } from '../../../../supabase/functions/_shared/site-analytics';
+import {
+  clickMetrics, dayLabel, eventLabels, funnelMetrics, funnelNote, lines, localInstant, number,
+  percentage, registrationTrialRows, reportTitle, stages, trackingNote, type RegistrationStats, type RegistrationTrialMetrics,
+} from './registrationJourneyMetrics';
 import './RegistrationJourneyStats.css';
 
-type Activity = { kind: RegistrationKind; clicks: number; sessions: number };
-type PlanActivity = { id: string; name: string; clicks: number; sessions: number; monthly: number; annual: number; confirmed: number };
-type Day = { day: string; landing: number; starts: number; plans: number };
-type SessionEvent = {
-  kind: RegistrationKind; at: string; plan: string | null; confirmed: boolean;
-  surface: 'landing' | 'plans' | 'chat' | null; interval: 'monthly' | 'annual' | null;
-};
-type Journey = { id: string; latest: string; reached: number; events: SessionEvent[] };
-export type RegistrationStats = {
-  days: number; since: string | null; landingVisits: number; confirmed: number; trials: number;
-  sessionPage: number; totalJourneys: number;
-  funnel: { step: number; sessions: number }[]; clicks: Activity[]; plans: PlanActivity[]; daily: Day[]; recent: Journey[];
-};
+const surfaceLabels = { landing: 'Landing', plans: 'Página de planes', chat: 'Chat', demo: 'Demostración' };
 
-const stages = [
-  'Entró al landing', 'Exploró planes o registro', 'Eligió un plan', 'Confirmó su acceso',
-  'Completó su perfil', 'Pulsó Continuar a Stripe', 'Preparó el checkout de Stripe', 'Activó su suscripción',
-];
-const eventLabels: Record<RegistrationKind, string> = {
-  landing: 'Entró al landing', start_free: 'Comenzar gratis', register_link: 'Enlace al registro',
-  plans_view: 'Abrió la página de planes', plan_click: 'Elegir un plan', registration_open: 'Abrió el registro',
-  account_google: 'Continuar con Google', account_email: 'Continuar con correo', account_ready: 'Acceso confirmado',
-  profile_submit: 'Continuar con el perfil', profile_ready: 'Perfil completado', checkout_submit: 'Continuar a Stripe',
-  checkout_ready: 'Checkout de Stripe preparado',
-};
-const clickKinds: RegistrationKind[] = [
-  'start_free', 'register_link', 'plan_click', 'account_google', 'account_email', 'profile_submit', 'checkout_submit',
-];
-const lines = [
-  { key: 'landing', label: 'Visitas al landing', color: 'var(--journey-landing)' },
-  { key: 'starts', label: 'Sesiones que pulsaron Comenzar gratis', color: 'var(--journey-start)' },
-  { key: 'plans', label: 'Sesiones que pulsaron Elegir un plan', color: 'var(--journey-plan)' },
-] as const;
-const surfaceLabels = { landing: 'Landing', plans: 'Página de planes', chat: 'Chat' };
+function TrialJourney({ trial }: { trial: RegistrationTrialMetrics }) {
+  return <section className="journey-block" aria-labelledby="registration-trial-metrics">
+    <h3 id="registration-trial-metrics">Prueba gratuita sin tarjeta</h3>
+    <p className="admin-note">Nuevo registro desde {localInstant.format(new Date(trial.launched_at))}.</p>
+    <p className="mt-2"><strong>{trial.verified ? percentage(trial.consultations_completed / trial.verified) : '—'}</strong>
+      {' '}de las cuentas verificadas completó su primera consulta durante la prueba.</p>
+    <div className="journey-table-wrap"><table>
+      <thead><tr><th scope="col">Etapa</th><th scope="col">Total</th></tr></thead>
+      <tbody>{registrationTrialRows(trial).map(([label, value]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody>
+    </table></div>
+    {trial.campaigns.length > 0 && <details className="journey-details">
+      <summary>Resultados por campaña y anuncio</summary>
+      <div className="journey-table-wrap"><table>
+        <thead><tr><th scope="col">Fuente y campaña</th><th scope="col">Registros</th><th scope="col">Primera consulta completada</th></tr></thead>
+        <tbody>{trial.campaigns.map(row => <tr key={JSON.stringify(row.campaign)}>
+          <th scope="row">{[row.campaign.source, row.campaign.campaign, row.campaign.ad, row.campaign.creative].filter(Boolean).join(' · ')}</th>
+          <td>{number(row.registrations)}</td><td>{number(row.consultations)}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </details>}
+  </section>;
+}
 
-const number = (value: number) => value.toLocaleString('es-MX');
-const percentage = (fraction: number) => fraction.toLocaleString('es-MX', { style: 'percent', maximumFractionDigits: 1 });
-const localDate = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' });
-const localInstant = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City' });
-const dayLabel = (day: string) => localDate.format(new Date(`${day}T12:00:00Z`));
-
-function DailyChart({ daily }: { daily: Day[] }) {
+function DailyChart({ daily }: { daily: RegistrationStats['daily'] }) {
   const ceiling = Math.max(1, ...daily.flatMap(day => [day.landing, day.starts, day.plans]));
   const top = 15, bottom = 157, left = 40, right = 626;
   const x = (index: number) => left + index * (right - left) / Math.max(1, daily.length - 1);
@@ -80,25 +68,22 @@ function DailyChart({ daily }: { daily: Day[] }) {
   </section>;
 }
 
-function Funnel({ rows }: { rows: RegistrationStats['funnel'] }) {
-  const entry = rows[0]?.sessions ?? 0;
-  return <section className="journey-block" aria-label="Embudo de registro desde el landing">
-    <h3>Embudo desde el landing</h3>
-    <p className="admin-note">Cada sesión cuenta una vez por etapa. Los porcentajes de salida comparan un paso con el anterior.</p>
+function Funnel({ rows, historical }: { rows: RegistrationStats['funnel']; historical: boolean }) {
+  const title = historical ? 'Embudo del registro anterior' : 'Embudo desde el landing';
+  return <section className="journey-block" aria-label={title}>
+    <h3>{title}</h3>
+    <p className="admin-note">{funnelNote}</p>
     <ol className="journey-funnel">
-      {rows.map(({ step, sessions }, index) => {
-        const previous = rows[index - 1]?.sessions;
-        return <li key={step}>
-          <div className="journey-bar-heading"><strong>{stages[step]}</strong><span>{number(sessions)} · {entry ? percentage(sessions / entry) : '—'}</span></div>
-          <div className="journey-track" aria-hidden="true"><i style={{ width: entry ? `${100 * sessions / entry}%` : 0 }} /></div>
-          {previous !== undefined && previous > 0 && <small>{number(previous - sessions)} sin pasar a esta etapa · {percentage((previous - sessions) / previous)}</small>}
-        </li>;
-      })}
+      {funnelMetrics(rows).map(({ step, label, sessions, share, dropoff }) => <li key={step}>
+        <div className="journey-bar-heading"><strong>{label}</strong><span>{number(sessions)} · {share === null ? '—' : percentage(share)}</span></div>
+        <div className="journey-track" aria-hidden="true"><i style={{ width: `${100 * (share ?? 0)}%` }} /></div>
+        {dropoff && <small>{number(dropoff.count)} sin pasar a esta etapa · {percentage(dropoff.share)}</small>}
+      </li>)}
     </ol>
   </section>;
 }
 
-function PlanChart({ plans }: { plans: PlanActivity[] }) {
+function PlanChart({ plans }: { plans: RegistrationStats['plans'] }) {
   const largest = Math.max(1, ...plans.map(plan => plan.clicks));
   return <section className="journey-block" aria-label="Interés por plan">
     <h3>Interés por plan</h3>
@@ -123,9 +108,12 @@ function RecentJourneys({ stats, loading, changePage }: {
   return <details className="journey-details">
     <summary>Recorridos por sesión</summary>
     {!recent.length ? <p className="admin-note">Todavía no hay recorridos para mostrar.</p> : <ul className="journey-recent" aria-busy={loading}>
-      {recent.map(session => <li key={session.id}>
+      {recent.map(session => {
+        const last = session.events.at(-1)?.kind;
+        const label = last === 'preview_started' || last === 'preview_completed' ? eventLabels[last] : stages[session.reached];
+        return <li key={session.id}>
         <details>
-          <summary><strong>{stages[session.reached]}</strong><small>{localInstant.format(new Date(session.latest))} · Sesión {session.id}</small></summary>
+          <summary><strong>{label}</strong><small>{localInstant.format(new Date(session.latest))} · Sesión {session.id}</small></summary>
           <ol>
             {session.events.map((event, index) => <li key={`${event.at}-${index}`}>
               <time dateTime={event.at}>{localInstant.format(new Date(event.at))}</time>
@@ -136,7 +124,8 @@ function RecentJourneys({ stats, loading, changePage }: {
             </li>)}
           </ol>
         </details>
-      </li>)}
+      </li>;
+      })}
     </ul>}
     {lastPage > 1 && <div className="journey-pages">
       <button type="button" className="admin-link" disabled={loading || sessionPage === 1}
@@ -154,17 +143,23 @@ export function RegistrationJourneyStats() {
   const [stats, setStats] = useState<RegistrationStats | null>(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const { data, error: failure } = await supabase.rpc('admin_registration_journey', {
-          p_days: days, p_session_page: sessionPage,
-        }).abortSignal(controller.signal);
+        const [{ data, error: failure }, trialResult] = await Promise.all([
+          supabase.rpc('admin_registration_journey', { p_days: days, p_session_page: sessionPage }).abortSignal(controller.signal),
+          supabase.rpc('admin_registration_trial_metrics', { p_days: days }).abortSignal(controller.signal),
+        ]);
         if (controller.signal.aborted) return;
         if (failure || !data) setError(true);
-        else { setStats(data as RegistrationStats); setError(false); }
+        else {
+          setStats({ ...(data as RegistrationStats), trial: trialResult.data as RegistrationTrialMetrics | undefined });
+          setError(false);
+        }
       } catch {
         if (!controller.signal.aborted) setError(true);
       }
@@ -176,16 +171,55 @@ export function RegistrationJourneyStats() {
   const selected = stats?.days === days ? stats : null;
   const starts = selected?.clicks.find(item => item.kind === 'start_free');
 
+  async function exportReport(format: 'pdf' | 'txt' | 'print') {
+    if (!selected || error || exporting) return;
+    setExportError('');
+    setExporting(true);
+    let preview: Window | null = null;
+    try {
+      if (format === 'print') {
+        preview = window.open('', '_blank');
+        if (!preview) {
+          setExportError('El navegador bloqueó la ventana de impresión. Puedes descargar el PDF e imprimirlo desde allí.');
+          return;
+        }
+        preview.opener = null;
+      }
+      const { exportRegistrationJourney } = await import('./exportRegistrationJourney');
+      await exportRegistrationJourney(selected, format, preview);
+    } catch {
+      preview?.close();
+      setExportError('No pudimos preparar el informe. Intenta de nuevo.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return <section className="admin-card registration-journey" aria-labelledby="registration-journey-title">
     <header className="journey-header">
-      <div><h2 id="registration-journey-title">Recorrido de registro</h2>
+      <div><h2 id="registration-journey-title">{reportTitle}</h2>
         <p className="admin-note">Del landing a la activación · Horario de Ciudad de México</p></div>
       <label>Periodo<select className="nuth-input mt-1" value={days} onChange={event => {
-        setDays(Number(event.target.value)); setSessionPage(1); setError(false);
+        setDays(Number(event.target.value)); setSessionPage(1); setError(false); setExportError('');
       }}>
         <option value={7}>Últimos 7 días</option><option value={30}>Últimos 30 días</option><option value={90}>Últimos 90 días</option>
       </select></label>
     </header>
+    <div>
+      <div className="journey-export-actions" role="group" aria-label="Exportar métricas del periodo" aria-busy={exporting}>
+        <button type="button" className="admin-button secondary" disabled={!selected || error || exporting} onClick={() => void exportReport('pdf')}>
+          <Download size={15} aria-hidden="true" /> Descargar PDF
+        </button>
+        <button type="button" className="admin-button secondary" disabled={!selected || error || exporting} onClick={() => void exportReport('txt')}>
+          <Download size={15} aria-hidden="true" /> Descargar TXT
+        </button>
+        <button type="button" className="admin-button secondary" disabled={!selected || error || exporting} onClick={() => void exportReport('print')}>
+          <Printer size={15} aria-hidden="true" /> Imprimir
+        </button>
+      </div>
+      {exporting && <p role="status" className="admin-note">Preparando informe…</p>}
+      {exportError && <p role="alert" className="admin-note">{exportError}</p>}
+    </div>
     {error ? <p role="alert" className="admin-note">No pudimos cargar el recorrido. <button type="button" className="admin-link" onClick={() => {
       setError(false); setRetry(current => current + 1);
     }}>Reintentar</button></p> : !selected ? <p role="status" className="admin-note">Cargando recorrido…</p> : <>
@@ -196,19 +230,18 @@ export function RegistrationJourneyStats() {
         <div className="admin-metric"><p>Sesiones con activación confirmada</p><strong>{number(selected.confirmed)}</strong>
           <small>{number(selected.trials)} iniciaron la prueba gratis</small></div>
       </div>
-      <p className="admin-note">{selected.since ? `El seguimiento de clics y registro comenzó el ${localDate.format(new Date(selected.since))}.`
-        : 'Los datos de clics y registro aparecerán con las primeras interacciones.'}</p>
-      <Funnel rows={selected.funnel} />
+      <p className="admin-note">{trackingNote(selected.since)}</p>
+      {selected.trial && <TrialJourney trial={selected.trial} />}
+      <Funnel rows={selected.funnel} historical={Boolean(selected.trial)} />
       <DailyChart daily={selected.daily} />
       <PlanChart plans={selected.plans} />
       <details className="journey-details">
         <summary>Clics por paso del registro</summary>
         <div className="journey-table-wrap"><table>
           <thead><tr><th scope="col">Acción</th><th scope="col">Clics</th><th scope="col">Sesiones</th></tr></thead>
-          <tbody>{clickKinds.map(kind => {
-            const row = selected.clicks.find(item => item.kind === kind);
-            return <tr key={kind}><th scope="row">{eventLabels[kind]}</th><td>{number(row?.clicks ?? 0)}</td><td>{number(row?.sessions ?? 0)}</td></tr>;
-          })}</tbody>
+          <tbody>{clickMetrics(selected.clicks).map(row => <tr key={row.kind}>
+            <th scope="row">{row.label}</th><td>{number(row.clicks)}</td><td>{number(row.sessions)}</td>
+          </tr>)}</tbody>
         </table></div>
       </details>
       <RecentJourneys stats={selected} loading={selected.sessionPage !== sessionPage} changePage={setSessionPage} />

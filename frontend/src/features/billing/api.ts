@@ -240,6 +240,7 @@ export const stateLabel = (
 }[value] ?? "Pendiente");
 const messages: Record<string, string> = {
   trial_consent_required: "Confirma el cobro automático al terminar los 30 días gratis para continuar.",
+  registration_trial_active: "Puedes elegir un plan cuando termine tu prueba sin tarjeta.",
   trial_offer_changed: "La oferta de bienvenida cambió. Actualiza la página para revisar las condiciones antes de continuar.",
   credit_package_unavailable: "Este paquete ya no está disponible.",
   credit_purchase_not_allowed: "Tu acceso no permite comprar créditos.",

@@ -49,6 +49,8 @@ import { PromotionsPage, PromotionEditorPage, SubscriptionsPage, PaymentsPage, B
 import { MyCreditsPage } from '@/src/features/billing/MyCreditsPage';
 import { CreditPackagesPage, CreditPackageEditorPage, CreditPurchasesPage } from '@/src/features/billing/AdminCreditsPages';
 import { MyPlanPage } from '@/src/features/billing/MyPlanPage';
+import { RegistrationTrialWelcome } from '@/src/features/billing/RegistrationTrialWelcome';
+import { registrationTrialPath } from '@/src/features/billing/registrationTrial';
 import { PreLiveReadinessPage } from '@/src/features/billing/PreLiveReadinessPage';
 import { OperationsPage } from '@/src/features/billing/OperationsPage';
 import { CodesPage } from '@/src/features/admin/CodesPage';
@@ -116,6 +118,7 @@ function BrowserApplication() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
+          <Route path={registrationTrialPath} element={<RegistrationTrialWelcome />} />
           <Route path="/logout" element={<SignOutPage />} />
           <Route element={<OnboardingGuard />}>
             <Route path="/onboarding" element={<OnboardingPage />} />

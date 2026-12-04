@@ -17,6 +17,8 @@ html[data-nuthrick-theme='night'] .registration-journey {
 }
 .journey-header { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem; }
 .journey-header label { font-weight: 600; font-size: .8rem; }
+.journey-export-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.journey-export-actions + .admin-note { margin-top: .5rem; }
 .journey-block { border-top: 1px solid var(--nuth-line, #dce6df); padding-top: 1rem; min-width: 0; }
 .journey-block h3 { font-size: 1rem; font-weight: 700; }
 .journey-funnel { margin: .75rem 0 0; display: grid; gap: .7rem; }

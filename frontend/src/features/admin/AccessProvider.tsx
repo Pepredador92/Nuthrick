@@ -8,6 +8,7 @@ import {
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { LoadingState } from "@/src/components/ui/Status";
+import { supabase } from "@/src/lib/supabase";
 import {
   canReadFeature,
   fetchMyAccess,
@@ -133,7 +134,18 @@ export function routeEntitlement(path: string): string | null {
 export function ProfessionalAccessGate() {
   const { data, loading, error, refresh } = useAccess();
   const { pathname } = useLocation();
-  const key = routeEntitlement(pathname);
+  const trialEnded = data?.access.arrangement === 'registration_trial_expired';
+  const key = trialEnded && pathname === '/app/profile' ? 'public_profile' : routeEntitlement(pathname);
+  const trialActive = data?.access.arrangement === 'registration_trial';
+  useEffect(() => {
+    if (!trialActive) return;
+    const record = () => {
+      void supabase.rpc('record_registration_trial_activity').then(() => undefined, () => undefined);
+    };
+    record();
+    window.addEventListener('focus', record);
+    return () => window.removeEventListener('focus', record);
+  }, [trialActive]);
   if (loading) return <LoadingState label="Verificando acceso…" />;
   if (error)
     return (
@@ -185,9 +197,11 @@ export function ProfessionalAccessGate() {
           role="status"
           className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
         >
-          Tu cuenta está en modo de consulta. Puedes revisar expedientes e
+          {trialEnded ? <>
+            Tu prueba terminó. Puedes consultar y exportar tus registros. <Link className="font-semibold underline" to="/planes">Elegir un plan</Link>
+          </> : <>Tu cuenta está en modo de consulta. Puedes revisar expedientes e
           históricos. Las altas, cambios, publicaciones, mensajes y generaciones
-          de IA están suspendidos.
+          de IA están suspendidos.</>}
         </div>
       )}
       <Outlet />
