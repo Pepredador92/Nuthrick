@@ -56,7 +56,7 @@ if (process.env.VERCEL === "1" || process.env.NITRO_PRESET === "vercel") {
       if (path === '/') {
         assert.equal((html.match(/<h1\b/g) || []).length, 1, 'Exactly one server-rendered H1');
         assert.ok(html.includes('Tu consulta vale más que una dieta'), 'Positioning must be in initial HTML');
-        assert.ok(html.includes('/demostracion'), 'Landing must link to the demonstration');
+        assert.ok(html.includes('href="#como-funciona"') && html.includes('id="como-funciona"'), 'Landing must embed the demonstration');
         assert.ok(html.includes('/videos/landing/bienvenido-a-nuthrick.mp4'), 'Welcome video must be in initial HTML');
         assert.ok(html.includes('Creado por un nutriólogo.'), 'Clinician introduction must be in initial HTML');
         assert.ok(html.includes('application/ld+json'), 'Structured data missing');

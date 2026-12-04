@@ -1,24 +1,19 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Public links cross the SSR marketing / React Router product boundary. */
-import { ArrowRight, CalendarCheck, ClipboardList, MessageCircle, Sparkles, Target } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { TrackedRegistrationLink } from '@/src/components/marketing/TrackedRegistrationLink';
 import { LandingHeader } from '@/src/components/marketing/LandingHeader';
 import { ProspectChat } from '@/src/features/prospects/ProspectChat';
-import { demonstrationPath } from '@/src/features/demonstration/cases';
+import { LandingDemo } from '@/src/features/demonstration/LandingDemo';
+import { LandingProductSections } from '@/src/components/marketing/LandingProductSections';
 import { Brand, BrandMark } from '@/src/components/ui/Brand';
 import { publicPrice, type PublicPlan } from '@/src/lib/publicCommercial';
 
 const questions = [
+  ['¿Necesito tarjeta para comenzar?', 'Puedes explorar los casos ficticios y crear tu cuenta con Google o correo sin agregar una tarjeta.'],
+  ['¿Puedo editar el menú después de generarlo?', 'Sí. En el Taller de dietas puedes ajustar ingredientes y porciones antes de compartirlo.'],
   ['¿Cómo le entrego a mi paciente lo que trabajamos?', 'Puedes compartirlo por enlace o elegir qué incluir en un PDF. También puedes descargar el texto de la consulta y editarlo antes de enviarlo.'],
   ['¿Puedo usar mis propias preguntas en consulta?', 'Sí. Personaliza tus plantillas y define cuánto tiempo quieres dedicarle a la entrevista.'],
 ];
-
-const journey = [
-  { tone: 'interview', icon: MessageCircle, title: 'En consulta', text: 'Tu paciente te cuenta que, si sale tarde del trabajo, cena lo primero que encuentra. Lo anotas en su expediente.' },
-  { tone: 'ai', icon: Sparkles, title: 'Revisión guiada', text: 'Nuthrick te ayuda a identificar qué le complica la cena a tu paciente y te sugiere objetivos y estrategias para revisar.' },
-  { tone: 'objective', icon: Target, title: 'Qué van a probar', text: 'Acuerdan cómo dejar resuelta la cena en dos días de trabajo.' },
-  { tone: 'directions', icon: ClipboardList, title: 'Indicaciones para casa', text: 'Le compartes los resultados que elijas, el objetivo y los pasos que va a seguir.' },
-  { tone: 'follow-up', icon: CalendarCheck, title: 'La próxima consulta', text: 'Acuerdan revisar qué días pudo preparar la cena y qué se le complicó.' },
-] as const;
 
 export function LandingPage({ plans = [], supportEmail = null }: { plans?: PublicPlan[]; supportEmail?: string | null }) {
   return <><div className="landing landing-discovery">
@@ -29,17 +24,9 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
         <div className="landing-hero-copy">
           <p className="landing-eyebrow">Software para nutriólogos</p>
           <h1 id="landing-title">Tu consulta vale más que una dieta, <em>¿listo para el siguiente nivel?</em></h1>
-          <p className="landing-lead">Acompaña a tus pacientes con calidad y demuestra que tu trabajo vale más que una dieta hecha con IA.</p>
-          <TrackedRegistrationLink href={demonstrationPath} className="landing-hero-cta" data-cta="hero-start-free" event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></TrackedRegistrationLink>
-          <p className="landing-trial-details">Sin tarjeta de crédito · <a href="#precios">Ver precios</a></p>
-          <a className="landing-example-link" href={demonstrationPath}>Ver una consulta de ejemplo</a>
-          <div className="landing-trust">
-            <span className="landing-trust-mark" aria-hidden="true"><BrandMark size={30} /></span>
-            <div>
-              <span className="landing-trust-label">Ya es parte de otras consultas</span>
-              <p>Muchos nutriólogos ya utilizan Nuthrick para mejorar su consulta y revolucionar la profesión.</p>
-            </div>
-          </div>
+          <TrackedRegistrationLink href="#como-funciona" className="landing-hero-cta" data-cta="hero-start-free" event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></TrackedRegistrationLink>
+          <p className="landing-trial-details">Sin tarjeta de crédito</p>
+          <a className="landing-example-link" href="#precios">Ver precios</a>
         </div>
         <figure className="landing-welcome">
           <video className="landing-welcome-video" width={720} height={1280} controls playsInline preload="none"
@@ -52,25 +39,8 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
         </figure>
       </section>
 
-      <section id="como-funciona" className="landing-product" aria-labelledby="product-title">
-        <div className="landing-shell landing-section">
-          <div className="landing-section-intro">
-            <p className="landing-eyebrow">Ejemplo ficticio</p>
-            <h2 id="product-title">El recorrido de un paciente <em>en tu consulta</em></h2>
-          </div>
-          <ol className="landing-journey" role="list">
-            {journey.map(({ tone, icon: Icon, title, text }) => (
-              <li className="landing-journey-step" data-tone={tone} id={tone === 'ai' ? 'nuthrick-ai' : undefined} key={tone}>
-                <span className="landing-journey-icon"><Icon size={21} aria-hidden="true" /></span>
-                <div><h3>{title}</h3><p>{text}</p></div>
-              </li>
-            ))}
-          </ol>
-          <a className="landing-text-link" href={demonstrationPath}>
-            Explorar la demostración <ArrowRight size={17} aria-hidden="true" />
-          </a>
-        </div>
-      </section>
+      <LandingDemo />
+      <LandingProductSections />
 
       <section id="precios" className="landing-shell landing-section landing-pricing" aria-labelledby="pricing-title">
         <div className="landing-section-intro"><h2 id="pricing-title">Precios de Nuthrick</h2></div>
@@ -101,7 +71,13 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
           </div>
         </div>
       </section>
+      <section className="landing-shell landing-section landing-closing">
+        <h2>Ahora te toca a ti.</h2>
+        <p>Organiza tu primera consulta en Nuthrick.</p>
+        <TrackedRegistrationLink href="/register" className="landing-hero-cta" event={{ kind: 'register_link', surface: 'landing' }}>Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></TrackedRegistrationLink>
+        <p>Sin tarjeta de crédito</p>
+      </section>
     </main>
-    <footer className="landing-footer"><div className="landing-shell"><div><a href="/" aria-label="Nuthrick, inicio"><Brand /></a><p>Más presente en consulta.<br />Más tiempo para ti.</p><small>© 2026 Nuthrick</small></div><nav aria-label="Enlaces del pie"><a href="/login">Iniciar sesión</a><a href="/planes">Ver planes</a><TrackedRegistrationLink href={demonstrationPath} event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis</TrackedRegistrationLink><a href="/privacy">Privacidad</a><a href="/terms">Términos</a><a href="/refunds">Reembolsos</a>{supportEmail && <a href={`mailto:${supportEmail}`}>Contacto</a>}</nav></div></footer>
+    <footer className="landing-footer"><div className="landing-shell"><div><a href="/" aria-label="Nuthrick, inicio"><Brand /></a><p>Más presente en consulta.<br />Más tiempo para ti.</p><small>© 2026 Nuthrick</small></div><nav aria-label="Enlaces del pie"><a href="/login">Iniciar sesión</a><a href="/planes">Ver planes</a><TrackedRegistrationLink href="#como-funciona" event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis</TrackedRegistrationLink><a href="/privacy">Privacidad</a><a href="/terms">Términos</a><a href="/refunds">Reembolsos</a>{supportEmail && <a href={`mailto:${supportEmail}`}>Contacto</a>}</nav></div></footer>
   </div><ProspectChat plans={plans} /></>;
 }

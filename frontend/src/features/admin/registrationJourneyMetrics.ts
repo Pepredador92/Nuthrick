@@ -13,6 +13,7 @@ export type RegistrationTrialMetrics = {
   registration_sessions: number; verified: number; trials: number; consultations_started: number;
   consultations_completed: number; active: number; plan_clicks: number; paid: number;
   demo_started_sessions?: number; demo_completed_sessions?: number; demo_registration_sessions?: number;
+  demo_steps?: { case_id: string; step: number; kind: RegistrationKind; clicks: number; sessions: number }[];
   campaigns: { campaign: Record<string, string>; registrations: number; consultations: number }[];
 };
 export type RegistrationStats = {
@@ -28,7 +29,7 @@ export const stages = [
 ];
 export const eventLabels: Record<RegistrationKind, string> = {
   landing: 'Entró al landing', start_free: 'Comenzar gratis', register_link: 'Enlace al registro',
-  preview_started: 'Comenzó la demostración', preview_completed: 'Terminó la demostración',
+  preview_started: 'Comenzó la demostración', preview_step: 'Avanzó en la demostración', preview_completed: 'Terminó la demostración',
   plans_view: 'Abrió la página de planes', plan_click: 'Elegir un plan', registration_open: 'Abrió el registro',
   account_google: 'Continuar con Google', account_email: 'Continuar con correo', account_ready: 'Acceso confirmado',
   profile_submit: 'Continuar con el perfil', profile_ready: 'Perfil completado', checkout_submit: 'Continuar a Stripe',
@@ -97,6 +98,13 @@ export function registrationTrialRows(trial: RegistrationTrialMetrics) {
       ['Sesiones que terminaron la demostración', number(trial.demo_completed_sessions ?? 0)] as const,
       ['Sesiones que eligieron registrarse al terminar la demostración', number(trial.demo_registration_sessions ?? 0)] as const,
     ]),
+    ...(trial.demo_steps ?? []).map(row => {
+      const names: Record<string, string> = {
+        'control-de-peso': 'Ana', 'nutricion-deportiva': 'Diego', prenatal: 'Lucía', 'enfermedad-cronica': 'Rafael',
+      };
+      const label = row.kind === 'register_link' ? 'Clic en crear cuenta' : 'Etapa ' + row.step;
+      return [names[row.case_id] + ' · ' + label, number(row.sessions) + ' sesiones · ' + number(row.clicks) + ' clics'] as const;
+    }),
     ['Sesiones que abrieron el registro', number(trial.registration_sessions)],
     ['Cuentas verificadas', number(trial.verified)],
     ['Pruebas activadas', number(trial.trials)],

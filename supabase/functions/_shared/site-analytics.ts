@@ -22,11 +22,15 @@ export function publicProfileSlug(value: unknown): string | null {
 
 export const registrationKinds = [
   'landing', 'start_free', 'register_link', 'plans_view', 'plan_click', 'registration_open',
-  'preview_started', 'preview_completed',
+  'preview_started', 'preview_step', 'preview_completed',
   'account_google', 'account_email', 'account_ready', 'profile_submit', 'profile_ready', 'checkout_submit', 'checkout_ready',
 ] as const;
 export type RegistrationKind = typeof registrationKinds[number];
+export const demoCases = ['control-de-peso', 'nutricion-deportiva', 'prenatal', 'enfermedad-cronica'] as const;
+export type DemoCase = typeof demoCases[number];
 export type RegistrationEvent = {
+  demoCase?: DemoCase;
+  demoStep?: number;
   id: string;
   kind: RegistrationKind;
   planId?: string;
@@ -39,8 +43,15 @@ const registrationUuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0
 
 export function registrationEvent(value: unknown): RegistrationEvent | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const { id, kind, planId, interval, surface, checkoutId } = value as Record<string, unknown>;
-  if (typeof id !== 'string' || !registrationUuid.test(id)
+  const { id, kind, planId, interval, surface, checkoutId, demoCase, demoStep } = value as Record<string, unknown>;
+  const hasDemo = demoCase !== undefined || demoStep !== undefined;
+  const validStep = kind === 'preview_started' ? demoStep === 1
+    : kind === 'preview_step' ? demoStep === 2 || demoStep === 3
+    : (kind === 'preview_completed' || kind === 'register_link') && demoStep === 4;
+  if ((kind === 'preview_step' && !hasDemo)
+    || (hasDemo && (!demoCases.includes(demoCase as DemoCase) || !validStep || surface !== 'demo'
+      || planId !== undefined || interval !== undefined))
+    || typeof id !== 'string' || !registrationUuid.test(id)
     || !registrationKinds.includes(kind as RegistrationKind)
     || (planId !== undefined && (typeof planId !== 'string' || !registrationUuid.test(planId)))
     || (checkoutId !== undefined && (typeof checkoutId !== 'string' || !registrationUuid.test(checkoutId)))
@@ -50,6 +61,7 @@ export function registrationEvent(value: unknown): RegistrationEvent | null {
     || (kind === 'plan_click' && (!planId || !interval))
     || (kind === 'checkout_ready' ? !checkoutId : checkoutId !== undefined)) return null;
   return {
+    ...(hasDemo ? { demoCase: demoCase as DemoCase, demoStep: demoStep as number } : {}),
     id, kind: kind as RegistrationKind,
     ...(typeof planId === 'string' ? { planId } : {}),
     ...(interval ? { interval } : {}),

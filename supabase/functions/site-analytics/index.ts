@@ -69,7 +69,12 @@ Deno.serve(async (request) => {
       visitor = data.user.id;
     }
     const sessionHash = await digest(body.sessionId);
-    const recordJourney = (event: RegistrationEvent) => db.rpc('registration_journey_record', {
+    const recordJourney = (event: RegistrationEvent) => event.demoCase && event.demoStep
+      ? db.rpc('registration_demo_record', {
+        p_id: event.id, p_session_hash: sessionHash, p_kind: event.kind,
+        p_case: event.demoCase, p_step: event.demoStep,
+      })
+      : db.rpc('registration_journey_record', {
       p_id: event.id, p_session_hash: sessionHash, p_kind: event.kind, p_actor: visitor,
       p_plan_id: event.planId ?? null, p_interval: event.interval ?? null,
       p_surface: event.surface ?? null, p_checkout_id: event.checkoutId ?? null,
