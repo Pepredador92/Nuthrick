@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LandingPage } from './LandingPage';
 
 const plans = [{
@@ -61,17 +61,25 @@ describe('LandingPage', () => {
   });
 
   it('presents the consultation example in order and explains sharing and interview templates', () => {
-    render(<LandingPage />);
-    const example = screen.getByRole('region', { name: /Descubre cómo funciona/ });
-    fireEvent.click(within(example).getByRole('button', { name: /Ana/ }));
-    expect(within(example).getByText('Etapa 1 de 4', { exact: false })).toBeInTheDocument();
-    for (let i = 0; i < 3; i++) fireEvent.click(within(example).getByRole('button', { name: 'Siguiente' }));
-    expect(within(example).getByRole('link', { name: 'Crea tu cuenta gratis' })).toHaveAttribute('href', '/register');
-    fireEvent.click(within(example).getByRole('button', { name: /Diego/ }));
-    expect(within(example).getByText('Diego · Etapa 1 de 4')).toBeInTheDocument();
-    const faq = screen.getByRole('region', { name: 'Preguntas frecuentes' });
-    expect(faq).toHaveTextContent('Puedes compartirlo por enlace o elegir qué incluir en un PDF.');
-    expect(faq).toHaveTextContent('Personaliza tus plantillas y define cuánto tiempo quieres dedicarle a la entrevista.');
+    vi.useFakeTimers();
+    try {
+      render(<LandingPage />);
+      const example = screen.getByRole('region', { name: /Descubre cómo funciona/ });
+      fireEvent.click(within(example).getByRole('button', { name: /Ver ejemplo/ }));
+      fireEvent.click(within(example).getByRole('button', { name: /Ana/ }));
+      expect(within(example).getByText('Etapa 1 de 4', { exact: false })).toBeInTheDocument();
+      for (let i = 0; i < 3; i++) fireEvent.click(within(example).getByRole('button', { name: 'Siguiente' }));
+      act(() => vi.advanceTimersByTime(3000));
+      expect(within(example).getByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '/register');
+      fireEvent.click(within(example).getByRole('button', { name: 'Volver a ver la demostración' }));
+      fireEvent.click(within(example).getByRole('button', { name: /Diego/ }));
+      expect(within(example).getByText('Diego · Etapa 1 de 4')).toBeInTheDocument();
+      const faq = screen.getByRole('region', { name: 'Preguntas frecuentes' });
+      expect(faq).toHaveTextContent('Puedes compartirlo por enlace o elegir qué incluir en un PDF.');
+      expect(faq).toHaveTextContent('Personaliza tus plantillas y define cuánto tiempo quieres dedicarle a la entrevista.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps prices off the landing and renders the contact', () => {

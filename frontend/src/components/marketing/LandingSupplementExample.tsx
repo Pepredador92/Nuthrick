@@ -24,7 +24,11 @@ export function LandingSupplementExample() {
       </div>
     </div>
     <Phone title="Mis suplementos" tone="supplement">
-      <div aria-live="polite"><p className="landing-screen-label">Indicaciones de ejemplo</p><h4>{option.name} · {option.form}</h4><p>{option.instruction}</p></div>
+      <div aria-live="polite">
+        <p className="landing-screen-label">Indicaciones de ejemplo</p>
+        <h4>{option.name} · {option.form}</h4>
+        <ul className="landing-supplement-instruction"><li>{option.instruction}</li></ul>
+      </div>
     </Phone>
   </div>;
 }
