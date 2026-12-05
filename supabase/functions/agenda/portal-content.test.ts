@@ -53,3 +53,26 @@ Deno.test('structured sharing preserves approved text and only explicit patient 
   if(!rejected)throw new Error('Invalid structured field accepted');
  }
 });
+
+Deno.test('preserves only the explicitly published prenatal chart data', () => {
+  const consultationId = '53d8ee4e-fdd8-4b77-b0f4-41c147106ab5';
+  const prenatal = {
+    sourceIds: [consultationId],
+    evolution: {
+      consultationId, date: '2026-11-20', gain: {
+        gain: 4, range: [2, 5], position: 'inside', weekLabel: 'Semana 20', category: 'Normopeso', notice: null,
+      },
+      trend: { points: [{ id: 'week:140', days: 140, weight: 64, internalNote: 'private' }], baseline: 60,
+        rate: [0.35, 0.5], pointNotice: null, referenceNotice: null },
+    },
+  };
+  const content = sanitizePortalContent({ goal: '', instructions: '', consultations: [], results: [], prenatal });
+  if (content.prenatal?.evolution.gain?.gain !== 4 || content.prenatal.evolution.trend?.points.length !== 1) {
+    throw new Error('Missing prenatal charts');
+  }
+  if (JSON.stringify(content).includes('internalNote')) throw new Error('Private field retained');
+  let rejected = false;
+  try { sanitizePortalContent({ goal: '', instructions: '', consultations: [], results: [], prenatal: { ...prenatal, sourceIds: [] } }); }
+  catch { rejected = true; }
+  if (!rejected) throw new Error('Prenatal chart accepted without a source consultation');
+});

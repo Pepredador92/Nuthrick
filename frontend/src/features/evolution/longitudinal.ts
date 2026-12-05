@@ -95,7 +95,7 @@ export type LongitudinalHistory = {
   consultations: Consultation[];
   series: LongitudinalSeries[];
   measurementProfile?: { profile: MeasurementProfile; seriesIds: string[] };
-  prenatal?: { evolution: PrenatalEvolution; current: boolean };
+  prenatal?: { evolution: PrenatalEvolution; current: boolean; sourceIds?: string[] };
 };
 
 const categoryOrder: Record<LongitudinalCategory, number> = {

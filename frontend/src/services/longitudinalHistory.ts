@@ -22,6 +22,7 @@ import { loadPrenatalMeasurements } from "@/src/services/prenatalMeasurements";
 export async function loadLongitudinalHistory(
   patientId: string,
   prenatalPatient?: Pick<Patient, "birth_date" | "height_cm">,
+  completedPrenatalOnly = false,
 ): Promise<LongitudinalHistory> {
   const [
     consultationsResult,
@@ -92,9 +93,13 @@ export async function loadLongitudinalHistory(
   if (!latest) return history;
   // The existing RPC returns the patient's saved visits and editable weights for each pregnancy.
   const data = await loadPrenatalMeasurements(latest.id);
-  const evolution = buildPrenatalEvolution(data, prenatalPatient);
+  const completed = new Set(visits.filter(visit => visit.status === "completed").map(visit => visit.id));
+  const records = completedPrenatalOnly ? data.records.filter(record => completed.has(record.consultation_id)) : data.records;
+  const evolution = buildPrenatalEvolution({ ...data, records }, prenatalPatient);
+  const pregnancy = records[0]?.pregnancy_id;
+  const sourceIds = records.filter(record => record.pregnancy_id === pregnancy).map(record => record.consultation_id);
   if (!evolution) return history;
   const relevantIds = new Set(history.series.flatMap(series => series.points.map(point => point.consultation_id)));
   const latestRelevant = visits.findLast(visit => relevantIds.has(visit.id) || visit.id === evolution.consultationId);
-  return { ...history, prenatal: { evolution, current: latestRelevant?.id === evolution.consultationId } };
+  return { ...history, prenatal: { evolution, sourceIds, current: latestRelevant?.id === evolution.consultationId } };
 }

@@ -1,3 +1,6 @@
+import { PatientPrenatalEvolution } from './PatientPrenatalEvolution';
+import { availablePrenatalCharts } from '@/src/features/evolution/prenatalEvolution';
+import type { Patient } from '@/src/types/domain';
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { ErrorState, LoadingState } from "@/src/components/ui/Status";
@@ -149,11 +152,13 @@ export function PatientEvolutionTable({
   currentConsultationId,
   onOpenConsultation,
   compactHeader = false,
+  prenatalPatient,
 }: {
   patientId: string;
   currentConsultationId?: string | null;
   onOpenConsultation?: (consultationId: string) => void;
   compactHeader?: boolean;
+  prenatalPatient?: Pick<Patient, "birth_date" | "height_cm">;
 }) {
   const [history, setHistory] = useState<LongitudinalHistory | null>(null);
   const [error, setError] = useState("");
@@ -166,7 +171,7 @@ export function PatientEvolutionTable({
     setLoading(true);
     setError("");
     try {
-      setHistory(await loadLongitudinalHistory(patientId));
+      setHistory(await loadLongitudinalHistory(patientId, prenatalPatient));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No pudimos cargar el historial comparativo.");
     } finally {
@@ -179,7 +184,7 @@ export function PatientEvolutionTable({
     return () => window.clearTimeout(timer);
     // The data load intentionally follows the patient displayed in the modal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patientId]);
+  }, [patientId, prenatalPatient?.birth_date, prenatalPatient?.height_cm]);
 
   const visible = useMemo(
     () => (history?.series ?? []).filter(
@@ -188,9 +193,11 @@ export function PatientEvolutionTable({
     [filter, history?.series, query],
   );
 
+  const prenatal = history?.prenatal?.evolution;
+  const prenatalIds = availablePrenatalCharts(prenatal).map(chart => chart.id);
   if (loading) return <LoadingState label="Cargando historial comparativo…" />;
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
-  if (!history || history.consultations.length === 0 || history.series.length === 0) {
+  if (!history || history.consultations.length === 0 || (history.series.length === 0 && !prenatalIds.length)) {
     return (
       <div className="consultation-section-banner rounded-xl border border-dashed border-[#cbd8d1] bg-[#fbfdfb] px-5 py-8 text-center">
         <p className="font-semibold text-[#26443b]">Todavía no hay mediciones o resultados para comparar.</p>
@@ -201,6 +208,9 @@ export function PatientEvolutionTable({
 
   return (
     <section aria-labelledby="evolution-table-heading">
+      {prenatal && prenatalIds.length > 0 && <div className="mb-5">
+        <PatientPrenatalEvolution evolution={prenatal} ids={prenatalIds} />
+      </div>}
       <div className={`flex flex-col gap-3 border-b border-[#e4ebe7] pb-4 sm:flex-row sm:items-end ${compactHeader ? "sm:justify-end" : "consultation-section-banner sm:justify-between"}`}>
         {compactHeader ? (
           <h2 id="evolution-table-heading" className="sr-only">Tabla comparativa de evolución</h2>

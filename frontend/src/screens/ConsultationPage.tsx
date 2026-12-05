@@ -45,7 +45,7 @@ import { ConsultationCloseDialog, type ConsultationCloseDestination } from "@/sr
 import { ConsultationExitDialog } from "@/src/components/consultations/ConsultationExitDialog";
 import { ConsultationNotes } from "@/src/components/consultations/ConsultationNotes";
 import { ConsultationMeasurements } from "@/src/components/consultations/ConsultationMeasurements";
-import type { PrenatalOptionalField } from "@/src/features/consultations/prenatalMeasurements";
+import { defaultPrenatalOptionalFields, type PrenatalOptionalField } from "@/src/features/consultations/prenatalMeasurements";
 import { LaboratoryReports } from "@/src/components/consultations/LaboratoryReports";
 import { PatientEvolutionTable } from "@/src/components/patients/PatientEvolutionTable";
 import {
@@ -142,6 +142,11 @@ function readWorkspace(id: string): ConsultationWorkspace | null {
   } catch {
     return null;
   }
+}
+
+function prenatalTemplateFields(template: LoadedTemplate["template"], profile: MeasurementProfile | null) {
+  if (!template.is_system) return template.prenatal_optional_measurements ?? null;
+  return profile === "prenatal" ? defaultPrenatalOptionalFields : null;
 }
 
 async function resolveTemplateMeasurementProfile(loaded: LoadedTemplate, snapshotName: string) {
@@ -397,8 +402,8 @@ function ConsultationEditor() {
         changeClinicalDate(dateInZone(new Date(consultationForLoad.consultation_date), loadedPatient.timezone));
         setSnapshot(startedSnapshot);
         setMeasurementProfile(matchedProfile);
-        setPrenatalMeasurements(startedSnapshot.template_id === loadedTemplate.template.id && !loadedTemplate.template.is_system
-          ? loadedTemplate.template.prenatal_optional_measurements ?? null : null);
+        setPrenatalMeasurements(startedSnapshot.template_id === loadedTemplate.template.id
+          ? prenatalTemplateFields(loadedTemplate.template, matchedProfile) : null);
         setValues(nextValues);
         valuesRef.current = nextValues;
         lastSaved.current = JSON.stringify(serverValues);
@@ -697,8 +702,9 @@ function ConsultationEditor() {
       saveTarget.current={id:consultation.id,revision:next.revision};
       autosave.reset(saved,nextValues);
       setSnapshot(next);
-      setMeasurementProfile(await resolveTemplateMeasurementProfile(latest, next.template_name));
-      setPrenatalMeasurements(latest.template.is_system ? null : latest.template.prenatal_optional_measurements ?? null);
+      const matchedProfile = await resolveTemplateMeasurementProfile(latest, next.template_name);
+      setMeasurementProfile(matchedProfile);
+      setPrenatalMeasurements(prenatalTemplateFields(latest.template, matchedProfile));
       setValues(nextValues);
       valuesRef.current = nextValues;
       lastSaved.current = JSON.stringify(nextValues);
@@ -1108,6 +1114,9 @@ function ConsultationEditor() {
       while (root.template.source_template_id) {
         const parent = byId.get(root.template.source_template_id);
         if (!parent || seen.has(parent.template.id)) break;
+        // A clinical interview can originate from a general design without being a version of it.
+        const profile = resolveMeasurementProfile(root.template.template_key, root.template.name);
+        if (profile && profile !== resolveMeasurementProfile(parent.template.template_key, parent.template.name)) break;
         root = parent;
         seen.add(root.template.id);
       }
@@ -1504,6 +1513,7 @@ function ConsultationEditor() {
         <div data-consultation-module="evolution" className="mt-6">
           <PatientEvolutionTable
             patientId={patient.id}
+            prenatalPatient={patient}
             currentConsultationId={consultation.id}
             onOpenConsultation={(targetConsultationId) => {
               if (targetConsultationId === consultation.id) return;

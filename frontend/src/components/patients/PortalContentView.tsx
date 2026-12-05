@@ -1,3 +1,5 @@
+import { PatientPrenatalEvolution } from './PatientPrenatalEvolution';
+import { availablePrenatalCharts } from '@/src/features/evolution/prenatalEvolution';
 import {SharedClinicalGuidance} from './SharedClinicalGuidance';
 import { Target, ClipboardList, Activity, CalendarDays } from "lucide-react";
 import type { PortalContent } from "@/src/services/patientPortal";
@@ -17,6 +19,8 @@ export function PortalContentView({
   section?: "all" | "today" | "results" | "history";
   showMethod?: boolean;
 }) {
+  const prenatal = content.prenatal?.evolution;
+  const prenatalIds = availablePrenatalCharts(prenatal).map(chart => chart.id);
   const progressResults = content.results.filter((result) => result.conceptCode === "weight" || result.conceptCode === "bmi");
   const otherResults = content.results.filter((result) => result.conceptCode !== "weight" && result.conceptCode !== "bmi");
   return (
@@ -48,14 +52,15 @@ export function PortalContentView({
       )}
       {(section === "all" || section === "results") && (
         <section className="portal-card portal-panel-card">
-          <PortalCardHeading icon={Activity} title="Mis resultados" subtitle="Tus valores, consulta a consulta" tone="blue" trailing={<span className="portal-count">{content.results.length}</span>} />
+          <PortalCardHeading icon={Activity} title="Mis resultados" subtitle="Tus valores, consulta a consulta" tone="blue" trailing={<span className="portal-count">{content.results.length + prenatalIds.length}</span>} />
           <div className="portal-card-body">
-            {!content.results.length && (
+            {!content.results.length && !prenatalIds.length && (
               <p className="text-[#74817d]">
                 Tus resultados aparecerán cuando tu nutriólogo los comparta.
               </p>
             )}
             {content.results.length > 0 && <p className="mb-5 text-sm leading-6 text-[#61776c]">Cada consulta cuenta una parte de tu historia. Explora tus registros y comparte tus dudas con tu nutriólogo.</p>}
+            {prenatal && prenatalIds.length > 0 && <div className="mb-5"><PatientPrenatalEvolution evolution={prenatal} ids={prenatalIds} /></div>}
             {progressResults.length > 0 && <div className="mb-5"><PortalClinicalProgressSummary results={progressResults} showSource={showMethod} /></div>}
             {otherResults.length > 0 && <div className="grid gap-4 md:grid-cols-2">
               {otherResults.map((result, i) => <PortalResultCard key={`${result.id}-${i}`} result={result} showMethod={showMethod} />)}

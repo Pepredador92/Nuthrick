@@ -1,3 +1,4 @@
+import { availablePrenatalCharts } from '@/src/features/evolution/prenatalEvolution';
 import {PortalClinicalSharing} from '@/src/components/patients/PortalClinicalSharing';
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -127,10 +128,9 @@ function OwnerPortal({ patientId }: { patientId: string }) {
     let active = true;
     void Promise.all([
       portalAction<PortalView>(access, "view"),
-      getPatient(patientId),
-      loadLongitudinalHistory(patientId),
+      getPatient(patientId).then(async patient => ({ patient, history: await loadLongitudinalHistory(patientId, patient ?? undefined, true) })),
     ])
-      .then(([data, patient, history]) => {
+      .then(([data, { patient, history }]) => {
         if (!active) return;
         setView(data);
         if (!searchParams.get("tab") && !searchParams.get("planId")) setTab(data.enabled ? "share" : "access");
@@ -204,6 +204,9 @@ function OwnerPortal({ patientId }: { patientId: string }) {
         .map((r) => ({ ...r, category: "Compartidos anteriormente" })),
     ];
   }, [history, consultations, draft.results]);
+  const prenatal = history?.prenatal;
+  const prenatalCharts = availablePrenatalCharts(prenatal?.evolution);
+  const prenatalAvailable = Boolean(prenatal?.sourceIds?.length && prenatalCharts.length);
   const content = useMemo<PortalContent>(
     () => ({
       ...draft,
@@ -468,7 +471,21 @@ function OwnerPortal({ patientId }: { patientId: string }) {
               </p>}
               <Link className="nuth-button-secondary mt-3 justify-center !text-sm" to={`/app/patients/${patientId}?view=history`}><History size={16} aria-hidden="true" />Ir al historial de consultas</Link>
             </div>
-            {!resultOptions.length && (
+            {(prenatalAvailable || draft.prenatal) && <label className="mt-4 flex items-start gap-3 rounded-xl border p-3 text-sm">
+              <input type="checkbox" checked={Boolean(draft.prenatal)} disabled={busy}
+                onChange={event => setDraft(({ prenatal: _previous, ...content }) => ({
+                  ...content,
+                  ...(event.target.checked && prenatal?.sourceIds ? { prenatal: { sourceIds: prenatal.sourceIds, evolution: prenatal.evolution } } : {}),
+                }))} />
+              <span><strong>Gráficas de evolución prenatal</strong>
+                <span className="block text-[#74817d]">Ganancia acumulada y seguimiento por semana de gestación.</span>
+              </span>
+            </label>}
+            {draft.prenatal && prenatalAvailable && prenatal?.sourceIds && <button type="button" className="nuth-button-secondary mt-2 !text-xs" disabled={busy}
+              onClick={() => setDraft(current => ({ ...current, prenatal: { sourceIds: prenatal.sourceIds!, evolution: prenatal.evolution } }))}>
+              Actualizar gráficas prenatales
+            </button>}
+            {!resultOptions.length && !prenatalAvailable && !draft.prenatal && (
               <p className="mt-4 text-sm">
                 No hay resultados de consultas finalizadas para compartir.
               </p>

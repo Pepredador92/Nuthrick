@@ -80,8 +80,9 @@ export function buildPrenatalEvolution(
       : days < prenatalRateStartWeek * 7 ? "Estimación del primer trimestre."
       : days > maxReferenceGestation ? "El intervalo orientativo está disponible hasta la semana 42 con 6 días." : null),
   };
+  const rate: ClinicalRange | null = results.reference?.rate ?? null;
   const trend = baseline !== null && points.length ? {
-    points, baseline, rate: results.reference?.rate ?? null, referenceNotice,
+    points, baseline, rate, referenceNotice,
     pointNotice: currentPoint ? null : "Completa el peso y la edad gestacional de la consulta para ubicarla en la gráfica.",
   } : null;
   return { consultationId: current.consultation_id, date: current.date, gain, trend };

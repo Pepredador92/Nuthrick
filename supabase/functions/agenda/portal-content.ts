@@ -22,8 +22,33 @@ export type SharedResult = {
   presentation?: SharedResultPresentation;
   points: { consultationId: string; date: string; value: string; classificationLabel?: string }[];
 };
+const prenatalCategories = ['Bajo peso', 'Normopeso', 'Sobrepeso', 'Obesidad'] as const;
+type PrenatalCategory = typeof prenatalCategories[number];
+export type SharedPrenatalEvolution = {
+  sourceIds: string[];
+  evolution: {
+    consultationId: string;
+    date: string;
+    gain: {
+      gain: number;
+      range: readonly [number, number] | null;
+      position: 'inside' | 'below' | 'above' | null;
+      weekLabel: string | null;
+      category: PrenatalCategory | null;
+      notice: string | null;
+    } | null;
+    trend: {
+      points: { id: string; days: number; date?: string; daysKnown?: boolean; current?: boolean; weight: number }[];
+      baseline: number;
+      rate: readonly [number, number] | null;
+      pointNotice: string | null;
+      referenceNotice: string | null;
+    } | null;
+  };
+};
 export type PortalContent = ClinicalGuidance & {
   goal: string; instructions: string; results: SharedResult[];
+  prenatal?: SharedPrenatalEvolution;
   goalSource?: {consultationId:string;revision:number;questionKey:string}|null;
   consultations: { id: string; date: string; title: string; summary: string }[];
 };
@@ -94,10 +119,48 @@ function resultPresentation(value: unknown): SharedResultPresentation {
   return result;
 }
 /** Construct a patient-only DTO, never forward raw clinical snapshots. */
+function sanitizePrenatal(value: unknown): SharedPrenatalEvolution {
+  const { sourceIds, evolution } = obj(value);
+  const ids = [...new Set(arr(sourceIds, 100).map(uuid))];
+  const record = obj(evolution);
+  const consultationId = uuid(record.consultationId);
+  if (!ids.includes(consultationId) || (!record.gain && !record.trend)) throw new Error('invalid_input');
+  const nullableText = (value: unknown) => value === null ? null : str(value, 300, true);
+  const range = (value: unknown): [number, number] | null => {
+    if (value === null) return null;
+    const pair = arr(value, 2);
+    const lower = finite(pair[0], 0, 1000);
+    return [lower, finite(pair[1], lower, 1000)];
+  };
+  const gain = record.gain ? obj(record.gain) : null;
+  const trend = record.trend ? obj(record.trend) : null;
+  const position = gain?.position;
+  const category = prenatalCategories.find(value => value === gain?.category) ?? null;
+  if (gain && gain.category !== null && !category) throw new Error('invalid_input');
+  if (gain && position !== null && position !== 'above' && position !== 'below' && position !== 'inside') throw new Error('invalid_input');
+  const points = trend ? arr(trend.points, 400).map(value => {
+    const point = obj(value);
+    return { id: str(point.id, 100, true), days: finite(point.days, 0, 307), weight: finite(point.weight, 0.1, 1000),
+      ...(point.date ? { date: date(point.date) } : {}),
+      ...(typeof point.daysKnown === 'boolean' ? { daysKnown: point.daysKnown } : {}),
+      ...(typeof point.current === 'boolean' ? { current: point.current } : {}) };
+  }) : [];
+  if (trend && !points.length) throw new Error('invalid_input');
+  return { sourceIds: ids, evolution: {
+    consultationId,
+    date: date(record.date),
+    gain: gain ? { gain: finite(gain.gain, -1000, 1000), range: range(gain.range),
+      position: position as 'above' | 'below' | 'inside' | null, weekLabel: nullableText(gain.weekLabel),
+      category, notice: nullableText(gain.notice) } : null,
+    trend: trend ? { points, baseline: finite(trend.baseline, 0.1, 1000), rate: range(trend.rate),
+      pointNotice: nullableText(trend.pointNotice), referenceNotice: nullableText(trend.referenceNotice) } : null,
+  } };
+}
 export function sanitizePortalContent(value: unknown): PortalContent {
   const content = obj(value);
   return {
     ...sanitizeClinicalGuidance(content),
+    ...(content.prenatal ? { prenatal: sanitizePrenatal(content.prenatal) } : {}),
     goal: str(content.goal, 12000), instructions: str(content.instructions, 12000),
     ...(content.goalSource ? {goalSource:goalSource(content.goalSource)} : {}),
     results: arr(content.results, 60).map(value => {

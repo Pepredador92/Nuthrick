@@ -12,6 +12,20 @@ const content: PortalContent = { goal: "", instructions: "", consultations: [], 
 }] };
 
 describe("patient charts and publication preview", () => {
+  it("renders only published prenatal charts within patient results", () => {
+    const consultationId = "finalized";
+    const { rerender } = render(<PortalContentView content={{ ...content, results: [] }} section="results" />);
+    expect(screen.queryByRole("region", { name: "Evolución prenatal" })).not.toBeInTheDocument();
+    rerender(<PortalContentView section="results" content={{ ...content, results: [], prenatal: {
+      sourceIds: [consultationId], evolution: { consultationId, date: "2026-11-20",
+        gain: { gain: 4, position: "inside", range: [2, 5], category: "Normopeso", notice: null, weekLabel: "Semana 20" },
+        trend: { points: [{ id: "week:140", days: 140, weight: 64 }], baseline: 60, rate: [0.35, 0.5], pointNotice: null, referenceNotice: null },
+      },
+    } }} />);
+    const charts = within(screen.getByRole("region", { name: "Evolución prenatal" }));
+    expect(charts.getByRole("heading", { name: "Ganancia de peso acumulada" })).toBeVisible();
+    expect(charts.getByRole("heading", { name: "Seguimiento de ganancia gestacional" })).toBeVisible();
+  });
   it("shows only the shared series, charts, neutral changes and chronological value history", () => {
     render(<PortalContentView content={content} section="results" showMethod={false} />);
     expect(screen.getByRole("img", { name: /Gráfica de evolución de Peso/ })).toBeVisible();

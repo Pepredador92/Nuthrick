@@ -177,21 +177,20 @@ vi.mock("@/src/services/consultations", () => ({
             },
           },
         ],
-  listAvailableTemplates: async (type: string) =>
-    type === "initial"
-      ? [fixtures.template, fixtures.sportsTemplate]
-      : [
-          {
-            ...fixtures.template,
-            template: {
-              ...fixtures.template.template,
-              id: "follow-up-template",
-              name: "Seguimiento",
-              description: "Seguimiento configurado.",
-              consultation_type: "follow_up",
-            },
-          },
-        ],
+  listAvailableTemplates: async (type: string) => {
+    const initial = type === "initial";
+    const base = initial ? fixtures.template : {
+      ...fixtures.template,
+      template: { ...fixtures.template.template, id: "follow-up-template", name: "Seguimiento",
+        description: "Seguimiento configurado.", consultation_type: "follow_up" },
+    };
+    const prenatal = {
+      ...base,
+      template: { ...base.template, id: `prenatal-${type}`, name: initial ? "Primera consulta prenatal · 10 min" : "Seguimiento prenatal · 8 min",
+        template_key: `personal-${type}-prenatal`, is_system: false, source_template_id: base.template.id },
+    };
+    return initial ? [base, fixtures.sportsTemplate, prenatal] : [base, prenatal];
+  },
   loadTemplateById: mocks.loadTemplate,
   reopenConsultationForEdit: mocks.reopen,
   beginConsultation: mocks.begin,
@@ -839,6 +838,19 @@ describe("consultation save and review workflow", () => {
     expect(mocks.begin).not.toHaveBeenCalled();
     expect(mocks.updateDate).not.toHaveBeenCalled();
   });
+  it.each([
+    ["Consulta inicial", "Primera consulta prenatal · 10 min", "prenatal-initial"],
+    ["Consulta de seguimiento", "Seguimiento prenatal · 8 min", "prenatal-follow_up"],
+  ])("offers a private prenatal design directly under %s", async (type, label, id) => {
+    mocks.listConsultations.mockResolvedValue([]);
+    mount("/app/patients/patient/consultations/new");
+    fireEvent.click(await screen.findByRole("button", { name: type }));
+    const picker = await screen.findByRole("combobox", { name: "Tipo de entrevista" });
+    expect(within(picker).getByRole("option", { name: label })).toHaveValue(id);
+    fireEvent.change(picker, { target: { value: id } });
+    expect(screen.getByRole("combobox", { name: "Versión" })).toHaveValue(id);
+  });
+
   it("starts a consultation from a professional template id and renders its snapshot", async () => {
     mocks.listConsultations.mockResolvedValueOnce([]);
     mocks.getSnapshot.mockResolvedValue(null);

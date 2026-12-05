@@ -728,6 +728,7 @@ function HistoryModal({
 function EvolutionModal({
   patientId,
   patientName,
+  prenatalPatient,
   consultations,
   onClose,
   onExport,
@@ -735,6 +736,7 @@ function EvolutionModal({
 }: {
   patientId: string;
   patientName: string;
+  prenatalPatient: Pick<Patient, "birth_date" | "height_cm">;
   consultations: Consultation[];
   onClose: () => void;
   onExport: () => void;
@@ -773,6 +775,7 @@ function EvolutionModal({
         <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">
           <PatientEvolutionTable
             patientId={patientId}
+            prenatalPatient={prenatalPatient}
             compactHeader
             onOpenConsultation={(consultationId) => {
               const consultation = consultations.find((item) => item.id === consultationId);
@@ -1595,6 +1598,7 @@ export function PatientDetailPage() {
       {evolutionOpen && (
         <EvolutionModal
           patientId={patient.id}
+          prenatalPatient={patient}
           patientName={patient.full_name}
           consultations={consultations}
           onClose={() => setEvolutionOpen(false)}
