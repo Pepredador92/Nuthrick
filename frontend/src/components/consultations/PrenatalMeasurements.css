@@ -104,3 +104,6 @@ html[data-nuthrick-theme="night"] .prenatal-catalog-badge {
   background: #723c58;
   color: #ffe4ef;
 }
+
+.prenatal-workspace .prenatal-results[hidden],
+.prenatal-workspace .prenatal-capture[hidden] { display: none; }

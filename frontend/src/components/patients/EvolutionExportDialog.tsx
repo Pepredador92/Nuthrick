@@ -1,3 +1,4 @@
+import { measurementProfiles } from "@/src/features/consultations/measurementProfiles";
 import {PdfDesignSelector,type PdfDesign} from "@/src/components/documents/PdfDesignSelector";
 import { requireEntitlement } from '@/src/features/admin/api';
 import { useEffect, useMemo, useState } from "react";
@@ -104,6 +105,9 @@ export function EvolutionExportDialog({
   const prenatal = history?.prenatal;
   const prenatalOptions = availablePrenatalCharts(prenatal?.evolution);
   const selectedPrenatal = prenatalOptions.filter(chart => selectedSet.has(chart.id));
+  const profile = history?.measurementProfile;
+  const profileIds = new Set(profile?.seriesIds);
+  const profileSeries = selectable.filter(series => profileIds.has(series.id));
   const selectedCount = selectedSeries.length + selectedPrenatal.length;
   const toggle = (id: string) => setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   const toggleCategory = (category: LongitudinalCategory) => {
@@ -157,6 +161,12 @@ export function EvolutionExportDialog({
           <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:overflow-hidden">
             <aside className="border-b border-[#e3eae4] bg-[#fbfcfa] p-5 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-6">
               <p className="text-sm leading-6 text-[#74817d]">El PDF incluye las gráficas seleccionadas y sus referencias. El TXT incluye los valores de cada registro.</p>
+              {profile && profileSeries.length > 0 && <div className="mt-4 rounded-xl border border-[#cbd8d1] p-3">
+                <p className="text-sm font-semibold">Seguimiento · {measurementProfiles[profile.profile].label}</p>
+                <button type="button" className="nuth-button-secondary mt-2" onClick={() => setSelected([
+                  ...selectedPrenatal.map(chart => chart.id), ...profileSeries.map(series => series.id),
+                ])}>Seleccionar gráficas del perfil</button>
+              </div>}
               <div className="mt-5 space-y-5">
                 {prenatalOptions.length > 0 && <section>
                   <h3 className="text-sm font-semibold text-[#315c4e]">Evolución prenatal</h3>
@@ -223,7 +233,7 @@ export function EvolutionExportDialog({
                 <PatientPrenatalEvolution evolution={prenatal.evolution} ids={selectedPrenatal.map(chart => chart.id)}
                   throughTerm={throughTerm} onTermViewChange={setThroughTerm} />
               </div>}
-              {!prenatal?.current && selectedSeries.length > 0 && <>
+              {!prenatal?.current && history?.measurementProfile?.profile !== "pediatric" && selectedSeries.length > 0 && <>
                 <fieldset disabled={busy !== null} className="mb-5"><ProgressReferenceControls series={selectedSeries} value={currentReferences} onChange={onReferencesChange ?? setLocalReferences}/></fieldset>
                 <div className="mb-5"><ClinicalProgressSummary series={selectedSeries} contextSeries={history?.series} references={currentReferences}/></div>
               </>}

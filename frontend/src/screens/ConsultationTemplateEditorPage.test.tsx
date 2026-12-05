@@ -91,6 +91,7 @@ const fixtures = vi.hoisted(() => {
 });
 
 vi.mock("@/src/services/consultations", () => ({
+  canonicalSystemTemplateKeys: { initial: "system-initial", follow_up: "system-follow-up" },
   listAvailableTemplates: api.list,
   loadSystemTemplate: api.system,
   createPersonalTemplateCopy: api.copy,
@@ -113,6 +114,15 @@ function mount() {
       </Routes>
     </MemoryRouter>,
   );
+}
+
+async function openPersonalOverview() {
+  fireEvent.click(await screen.findByRole("button", { name: "Continuar" }));
+  const base = screen.queryByRole("button", { name: "Consulta exploratoria" });
+  const family = base ?? await screen.findByRole("button", { name: "Consulta inicial deportiva" });
+  fireEvent.click(family);
+  const name = base ? /Consulta inicial deportiva.*min/ : /Versión completa.*min/;
+  fireEvent.click(await screen.findByRole("button", { name }));
 }
 
 beforeEach(() => {
@@ -143,6 +153,7 @@ beforeEach(() => {
 describe("catálogo profesional de plantillas", () => {
   it("configures optional prenatal measurements on an ordinary personal design", async () => {
     mount();
+    await openPersonalOverview();
     fireEvent.click(await screen.findByRole("button", { name: "Personalizar diseño" }));
     const enable = screen.getByLabelText("Abrir el espacio de mediciones prenatales con este diseño");
     expect(enable).not.toBeChecked();
@@ -155,6 +166,7 @@ describe("catálogo profesional de plantillas", () => {
 
   it("guides the editor through sections and back to the complete design", async () => {
     mount();
+    await openPersonalOverview();
     fireEvent.click(
       await screen.findByRole("button", { name: "Personalizar diseño" }),
     );
@@ -167,11 +179,10 @@ describe("catálogo profesional de plantillas", () => {
   });
   it("starts with the real section flow and opens the same question component in preview", async () => {
     mount();
+    await openPersonalOverview();
     expect(
-      await screen.findByRole("heading", { name: "Diseños de entrevista" }),
+      await screen.findByRole("heading", { name: "Diseño de entrevista" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Configuración" })).toHaveAttribute("href", "/app/settings");
-    expect(screen.getByRole("complementary", { name: "Dónde registrar los datos del paciente" })).toHaveTextContent("Nueva consulta");
     expect(
       screen.getByRole("region", { name: "Tu diseño de entrevista" }),
     ).toHaveTextContent("2 secciones · 1 preguntas");
@@ -204,6 +215,7 @@ describe("catálogo profesional de plantillas", () => {
     };
     api.list.mockResolvedValue([data]);
     mount();
+    await openPersonalOverview();
     fireEvent.click(
       await screen.findByRole("button", { name: "Personalizar diseño" }),
     );
@@ -228,6 +240,7 @@ describe("catálogo profesional de plantillas", () => {
   it("restores recommended design only after confirmation", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     mount();
+    await openPersonalOverview();
     fireEvent.click(
       await screen.findByRole("button", { name: "Personalizar diseño" }),
     );
@@ -245,14 +258,10 @@ describe("catálogo profesional de plantillas", () => {
   });
   it("edits metadata and ordered content, then saves the personal template", async () => {
     mount();
+    await openPersonalOverview();
     fireEvent.click(
       await screen.findByRole("button", { name: "Personalizar diseño" }),
     );
-    fireEvent.click(screen.getByText(/Otros diseños y variantes/));
-    await screen.findByRole("heading", { name: "Diseños disponibles" });
-    expect(screen.getAllByText("Consulta inicial deportiva")).toHaveLength(2);
-    expect(screen.getByText("Entrevista inicial Nuthrick")).toBeInTheDocument();
-    expect(screen.getByText("60 min")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Nombre"), {
       target: { value: "Consulta deportiva personalizada" },
@@ -281,13 +290,13 @@ describe("catálogo profesional de plantillas", () => {
     ]);
   });
 
-  it("supports default, duplicate, archive and permanent delete actions", async () => {
+  it("supports default and starts a private duplicate draft", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     mount();
+    await openPersonalOverview();
     fireEvent.click(
       await screen.findByRole("button", { name: "Personalizar diseño" }),
     );
-    fireEvent.click(screen.getByText(/Otros diseños y variantes/));
     await screen.findByRole("button", { name: "Hacer predeterminado" });
 
     fireEvent.click(
@@ -301,8 +310,15 @@ describe("catálogo profesional de plantillas", () => {
       await screen.findByRole("button", { name: "Personalizar diseño" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Duplicar diseño" }));
-    await waitFor(() => expect(api.copy).toHaveBeenCalled());
+    expect(screen.getByText(/Borrador de copia/)).toBeInTheDocument();
+    expect(api.copy).not.toHaveBeenCalled();
+  });
 
+  it("archives and deletes personal designs", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mount();
+    await openPersonalOverview();
+    fireEvent.click(screen.getByRole("button", { name: "Personalizar diseño" }));
     fireEvent.click(screen.getByRole("button", { name: "Archivar" }));
     await waitFor(() =>
       expect(api.archive).toHaveBeenCalledWith("personal-sports"),
@@ -320,10 +336,10 @@ describe("catálogo profesional de plantillas", () => {
   it("removes a question from a personal template before saving", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     mount();
+    await openPersonalOverview();
     fireEvent.click(
       await screen.findByRole("button", { name: "Personalizar diseño" }),
     );
-    fireEvent.click(screen.getByText(/Otros diseños y variantes/));
     await screen.findByRole("button", { name: "Quitar pregunta 1" });
 
     fireEvent.click(screen.getByRole("button", { name: "Quitar pregunta 1" }));

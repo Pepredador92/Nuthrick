@@ -1,3 +1,6 @@
+import { bodyCompositionSeries } from "@/src/features/evolution/bodyComposition";
+import { measurementProfiles, type MeasurementProfile } from "@/src/features/consultations/measurementProfiles";
+import { withMeasurementProfileSeries } from "@/src/features/evolution/measurementProfileSeries";
 import { supabase } from "@/src/lib/supabase";
 import {
   buildLongitudinalHistory,
@@ -29,6 +32,7 @@ export async function loadLongitudinalHistory(
     sessionsResult,
     reportsResult,
     laboratoryResultsResult,
+    profileResult,
   ] = await Promise.all([
     supabase.from("consultations").select("*").eq("patient_id", patientId),
     supabase
@@ -50,6 +54,7 @@ export async function loadLongitudinalHistory(
       .eq("patient_id", patientId),
     supabase.from("laboratory_reports").select("*").eq("patient_id", patientId),
     supabase.from("laboratory_results").select("*").eq("patient_id", patientId),
+    supabase.from("patient_measurement_workspaces").select("profile").eq("patient_id", patientId).maybeSingle(),
   ]);
 
   const results = [
@@ -66,7 +71,7 @@ export async function loadLongitudinalHistory(
     throw new Error("No pudimos cargar el historial comparativo de este paciente.");
   }
 
-  const history = buildLongitudinalHistory({
+  const base = buildLongitudinalHistory({
     consultations: (consultationsResult.data ?? []) as Consultation[],
     catalog: (catalogResult.data ?? []) as CatalogMeasurement[],
     measurements: (measurementsResult.data ?? []) as ConsultationMeasurement[],
@@ -76,6 +81,11 @@ export async function loadLongitudinalHistory(
     laboratoryReports: (reportsResult.data ?? []) as LaboratoryReport[],
     laboratoryResults: (laboratoryResultsResult.data ?? []) as LaboratoryResult[],
   });
+  const profile = profileResult.data?.profile;
+  if (profile !== "pediatric" && profile !== "prenatal") base.series.push(...bodyCompositionSeries(base.series));
+  const history = typeof profile === "string" && Object.hasOwn(measurementProfiles, profile)
+    ? withMeasurementProfileSeries(base, profile as MeasurementProfile)
+    : base;
   if (!prenatalPatient) return history;
   const visits = history.consultations.filter(visit => !visit.deleted_at && visit.status !== "cancelled");
   const latest = visits.at(-1);

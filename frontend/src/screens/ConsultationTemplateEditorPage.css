@@ -125,3 +125,103 @@ html[data-nuthrick-theme='night'] .consultation-design-workspace .design-questio
 html[data-nuthrick-theme='night'] .consultation-design-workspace .design-section-nav nav button:hover {
   background: #294a51;
 }
+
+.consultation-design-workspace .design-advice {
+  background: linear-gradient(135deg, #fff3c3, #f9dfa0);
+  border-color: #d6ad55;
+  color: #403116;
+}
+html[data-nuthrick-theme='night'] .consultation-design-workspace .design-advice {
+  background: linear-gradient(135deg, #634918, #483617);
+  border-color: #a7803e;
+  color: #fff2cc;
+}
+
+.design-planned-template { background: var(--planned-bg); border-color: var(--planned-edge); color: var(--planned-ink); }
+:is(.design-planned-template, .design-template-toolbar)[data-tone='mint'] { --planned-bg: #dff3e7; --planned-edge: #86b79a; --planned-ink: #244c36; }
+:is(.design-planned-template, .design-template-toolbar)[data-tone='blue'] { --planned-bg: #e3edf9; --planned-edge: #95b2d3; --planned-ink: #294971; }
+:is(.design-planned-template, .design-template-toolbar)[data-tone='sand'] { --planned-bg: #f2e9d7; --planned-edge: #c6a879; --planned-ink: #5a4426; }
+:is(.design-planned-template, .design-template-toolbar)[data-tone='violet'] { --planned-bg: #e9e3f8; --planned-edge: #ad9acb; --planned-ink: #48346d; }
+:is(.design-planned-template, .design-template-toolbar)[data-tone='rose'] { --planned-bg: #f6e2e7; --planned-edge: #c894a3; --planned-ink: #6d3546; }
+:is(.design-planned-template, .design-template-toolbar)[data-tone='peach'] { --planned-bg: #fae5d5; --planned-edge: #d2a183; --planned-ink: #673e24; }
+:is(.design-planned-template, .design-template-toolbar)[data-tone='lavender'] { --planned-bg: #eee4f4; --planned-edge: #bb9bc8; --planned-ink: #5c396a; }
+:is(.design-planned-template, .design-template-toolbar)[data-tone='lime'] { --planned-bg: #edf1d5; --planned-edge: #a8b477; --planned-ink: #43501f; }
+:is(.design-planned-template, .design-template-toolbar)[data-tone='teal'] { --planned-bg: #dcefeb; --planned-edge: #84b2a9; --planned-ink: #275049; }
+html[data-nuthrick-theme='night'] .design-planned-template {
+  background: color-mix(in srgb, var(--planned-ink) 55%, #142825);
+  color: var(--planned-bg);
+}
+
+.design-catalog-title {
+  font-family: Arial, sans-serif;
+  font-size: clamp(1.9rem, 4vw, 3rem);
+  font-weight: 650;
+  line-height: 1.07;
+  letter-spacing: -.055em;
+}
+.design-catalog-title em {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  color: #476b31;
+}
+html[data-nuthrick-theme='night'] .design-catalog-title em { color: #dcec79; }
+
+:is(.design-planned-template, .design-template-toolbar)[data-tone='forest'] {
+  --planned-bg: #d7f0bc;
+  --planned-edge: #72a64c;
+  --planned-ink: #254a22;
+}
+[data-interview-stage] .design-planned-template {
+  border-inline-start-width: 4px;
+  box-shadow: 0 8px 16px -7px #102c2859;
+}
+[data-interview-stage='initial'] .design-planned-template {
+  background: color-mix(in srgb, var(--planned-bg) 50%, var(--planned-edge));
+}
+[data-interview-stage='follow_up'] .design-planned-template {
+  background: color-mix(in srgb, var(--planned-bg) 67%, #fff);
+}
+html[data-nuthrick-theme='night'] [data-interview-stage='initial'] .design-planned-template {
+  background: color-mix(in srgb, var(--planned-ink) 72%, var(--planned-edge));
+}
+html[data-nuthrick-theme='night'] [data-interview-stage='follow_up'] .design-planned-template {
+  background: color-mix(in srgb, var(--planned-ink) 40%, #142825);
+}
+html[data-nuthrick-theme='night'] [data-interview-stage] .design-planned-template {
+  box-shadow: 0 8px 16px -6px #000b;
+}
+.design-catalog-available:hover { outline: 2px solid var(--planned-edge); outline-offset: 2px; }
+
+.design-catalog-objective {
+  color: #416051;
+  text-wrap: balance;
+}
+html[data-nuthrick-theme='night'] .design-catalog-objective { color: #c0d5c8; }
+
+.design-interview-duration {
+  background: #e3f1e5;
+  color: #245541;
+}
+html[data-nuthrick-theme='night'] .design-interview-duration {
+  background: #29493c;
+  color: #d9f1dd;
+}
+
+.design-interview-title[data-tone='lavender'] { color: #5c396a; }
+html[data-nuthrick-theme='night'] .design-interview-title[data-tone='lavender'] { color: #dfbee9; }
+
+.consultation-design-workspace .design-template-toolbar {
+  background: color-mix(in srgb, var(--planned-bg) 50%, var(--planned-edge));
+  border-color: var(--planned-edge);
+  color: var(--planned-ink);
+}
+.consultation-design-workspace .design-template-toolbar[data-stage='follow_up'] {
+  background: color-mix(in srgb, var(--planned-bg) 67%, #fff);
+}
+html[data-nuthrick-theme='night'] .consultation-design-workspace .design-template-toolbar {
+  background: color-mix(in srgb, var(--planned-ink) 72%, var(--planned-edge));
+  color: var(--planned-bg);
+}
+html[data-nuthrick-theme='night'] .consultation-design-workspace .design-template-toolbar[data-stage='follow_up'] {
+  background: color-mix(in srgb, var(--planned-ink) 40%, #142825);
+}

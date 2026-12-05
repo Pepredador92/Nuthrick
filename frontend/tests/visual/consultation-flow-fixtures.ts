@@ -1,3 +1,6 @@
+import { resolveMeasurementProfile } from "../../src/features/consultations/measurementProfiles";
+import type { LoadedTemplate } from "../../src/services/consultations";
+import { listAvailableTemplates as interviewPreviewCatalog } from './template-editor-fixtures';
 // Offline fixture for the actual consultation screen. No real patient data or AI calls.
 import {
   composeObjective,
@@ -17,7 +20,11 @@ export * from "../../src/services/consultations";
 export * from "../../src/services/patients";
 export * from "./clinical-copilot-fixtures";
 export { reviewClinicalAIBatch } from "../../src/services/ai";
-const followUp = location.search.includes("follow-up");
+const params = new URLSearchParams(location.search);
+const startsFromPatient = params.has("patient");
+const demoProfile = params.get("profile") ?? (params.has("pediatric") ? "pediatric" : params.has("composition") ? "weight" : null);
+const pediatricDemo = demoProfile === "pediatric";
+const followUp = params.has("follow-up");
 const consultation = {
   id: "demo",
   patient_id: "patient",
@@ -27,15 +34,30 @@ const consultation = {
   consultation_date: "2026-10-12T12:00:00Z",
   sequence_number: 0,
 };
+const catalog = await interviewPreviewCatalog(consultation.consultation_type) as unknown as LoadedTemplate[];
+const profileTemplate = demoProfile ? catalog.find(({ template }) =>
+  resolveMeasurementProfile(template.template_key, template.name) === demoProfile ||
+  template.template_key === `system_catalog_${demoProfile}_${consultation.consultation_type}`
+) : undefined;
+
+function snapshotStructure(chosen: LoadedTemplate) {
+  return withWorkflowSections({
+    consultation_type: chosen.template.consultation_type,
+    sections: chosen.sections.map(section => ({
+      ...section,
+      questions: chosen.questions.filter(question => question.section_id === section.id),
+    })),
+  });
+}
 const snapshot = {
   id: "snapshot",
   consultation_id: "demo",
   patient_id: "patient",
   revision: 1,
-  template_id: "template",
-  template_version: 3,
-  template_name: followUp ? "Entrevista de seguimiento" : "Entrevista inicial",
-  structure: withWorkflowSections(
+  template_id: profileTemplate?.template.id ?? "template",
+  template_version: profileTemplate?.template.version ?? 3,
+  template_name: profileTemplate?.template.name ?? (followUp ? "Entrevista de seguimiento" : "Entrevista inicial"),
+  structure: profileTemplate ? snapshotStructure(profileTemplate) : withWorkflowSections(
     followUp
       ? {
         consultation_type: "follow_up",
@@ -68,7 +90,8 @@ const template = {
 };
 export const getPatient = async () => ({
   id: "patient",
-  full_name: "Paciente de demostración",
+  full_name: pediatricDemo ? "Paciente pediátrico de demostración" : "Paciente de demostración",
+  ...(pediatricDemo ? { birth_date: "2025-06-12" } : {}),
   timezone: "America/Mexico_City",
 });
 const demoNotes: PatientNote[] = [];
@@ -95,6 +118,7 @@ export const deletePatientNote = async (id: string) => {
   if (index >= 0) demoNotes.splice(index, 1);
 };
 let discarded = false;
+let previewConsultation = consultation;
 const designPreview = location.search.includes("clinical-design");
 const pesParts = {
   pes_problem: "Patrón de comidas inconsistente",
@@ -173,32 +197,42 @@ let answers: Record<string, unknown> = designPreview
   ? JSON.parse(
     localStorage.getItem("qa-design-answers") || JSON.stringify(seededAnswers),
   )
-  : {};
+  : pediatricDemo ? { stage: "Lactante mayor · 6–23 meses" } : {};
 export async function clinicalObjective(
   ...args: Parameters<typeof previewObjective>
 ) {
   const workspace = await previewObjective(...args);
   return { ...workspace, facts: [...workspace.facts, ...reviewFacts] };
 }
-export const listConsultations = async () => discarded ? [] : [consultation];
+export const listConsultations = async () => discarded || startsFromPatient ? [] : [consultation];
 export const discardConsultationDraft = async () => {
   discarded = true;
   answers = {};
 };
-export const beginConsultation = async () => {
+export const beginConsultation = async (_patientId: string, type: "initial" | "follow_up") => {
   discarded = false;
-  return consultation;
+  previewConsultation = { ...consultation, consultation_type: type };
+  return previewConsultation;
 };
 export const updateConsultationDate = async (_id: string, date: string) => ({
-  ...consultation,
+  ...previewConsultation,
   consultation_date: date + "T12:00:00Z",
 });
 export const loadActiveTemplate = async () => template;
-export const ensureSnapshot = async () => snapshot;
-export const listAvailableTemplates = async () => [template];
-export const getSnapshot = async () => snapshot;
-export const prepareConsultationWorkflow = async () => snapshot;
-export const loadTemplateById = async () => template;
+export const ensureSnapshot = async (_consultation: unknown, chosen: import("../../src/services/consultations").LoadedTemplate) => startsFromPatient ? {
+  ...snapshot,
+  template_id: chosen.template.id,
+  template_version: chosen.template.version ?? 1,
+  template_name: chosen.template.name,
+  structure: snapshotStructure(chosen),
+} : snapshot;
+export const listAvailableTemplates = async (type: string) => startsFromPatient ? interviewPreviewCatalog(type) : [template];
+export const getSnapshot = async () => startsFromPatient ? null : snapshot;
+export const prepareConsultationWorkflow = async (value = snapshot) => value;
+export const loadTemplateById = async (id: string) => {
+  const available = await interviewPreviewCatalog(previewConsultation.consultation_type);
+  return available.find(item => item.template.id === id) ?? template;
+};
 export const loadSystemTemplate = async () => template;
 export const saveAnswers = async (
   _consultation: unknown,
@@ -311,3 +345,5 @@ export async function runAIRequest(
     },
   };
 }
+
+export const canonicalSystemTemplateKeys = { initial: "system_initial_v2", follow_up: "system_follow_up_v1" } as const;

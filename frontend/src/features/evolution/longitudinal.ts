@@ -3,6 +3,7 @@ import type { Consultation, PatientMeasurement } from "@/src/types/domain";
 import { withConsultationDisplayNumbers } from "@/src/features/patients/patientUtils";
 import type { ConsultationMeasurement, CatalogMeasurement } from "@/src/services/consultationMeasurements";
 import type { LaboratoryReport, LaboratoryResult } from "@/src/services/laboratories";
+import type { MeasurementProfile } from "@/src/features/consultations/measurementProfiles";
 import type { PrenatalEvolution } from "./prenatalEvolution";
 
 export type LongitudinalCategory =
@@ -93,6 +94,7 @@ export type LongitudinalHistoryInput = {
 export type LongitudinalHistory = {
   consultations: Consultation[];
   series: LongitudinalSeries[];
+  measurementProfile?: { profile: MeasurementProfile; seriesIds: string[] };
   prenatal?: { evolution: PrenatalEvolution; current: boolean };
 };
 
@@ -353,6 +355,7 @@ export function buildLongitudinalHistory(
       source_reference: {
         calculation_result_id: result.id,
         calculation_code: result.calculation_code,
+        method_version: result.method_version,
         result_key: result.result_key,
         method: method,
       },

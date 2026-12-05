@@ -1,3 +1,4 @@
+import type { MeasurementsView } from "./ConsultationMeasurements";
 import { useEffect, useState, type ReactNode } from "react";
 import { Save, Settings2 } from "lucide-react";
 import { ErrorState, LoadingState } from "@/src/components/ui/Status";
@@ -26,7 +27,9 @@ type Props = {
   answers: Readonly<Record<string, unknown>>;
   optionalFields?: PrenatalOptionalField[];
   workspaceCodes?: string[];
+  view?: MeasurementsView;
   onEditWorkspace?: () => void;
+  onSaved?: () => Promise<void>;
   workspaceSaving?: boolean;
   onPendingChange: (pending: boolean) => void;
   beforeSave: () => Promise<boolean>;
@@ -71,7 +74,7 @@ function pregnancyDraft(record?: PrenatalRecord): PrenatalDraft {
 }
 
 export function PrenatalMeasurements({
-  consultation, patient, clinicalDate, answers, optionalFields = [], workspaceCodes, onEditWorkspace, workspaceSaving,
+  consultation, patient, clinicalDate, answers, optionalFields = [], workspaceCodes, onEditWorkspace, workspaceSaving, onSaved, view,
   onPendingChange, beforeSave, openInterview,
 }: Props) {
   const [data, setData] = useState(emptyData);
@@ -226,6 +229,7 @@ export function PrenatalMeasurements({
       setMeasurements(Object.fromEntries(Object.entries(saved.measurements).map(([key, value]) => [key, textValue(value)])));
       setDirty(false);
       setEditedWeights(null);
+      await onSaved?.();
       setNotice("Mediciones prenatales guardadas.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No pudimos guardar las mediciones.");
@@ -293,7 +297,7 @@ export function PrenatalMeasurements({
     </header>
     {error && <p className="prenatal-alert" role="alert">{error}</p>}
     {notice && <p className="prenatal-notice" role="status">{notice}</p>}
-    <fieldset className="prenatal-card prenatal-capture" disabled={saving}>
+    <fieldset hidden={view !== undefined && view !== "register"} className="prenatal-card prenatal-capture" disabled={saving}>
       <div className="prenatal-capture-top">
         <h3>Datos para la valoración</h3>
         {(interview.weeks !== null || interview.days !== null || interview.activity !== null || interview.preWeight !== null || interview.type !== null || interview.typePending || interview.gestationPending) &&
@@ -314,11 +318,13 @@ export function PrenatalMeasurements({
       {workspaceCodes && prenatalCoreWorkspaceCodes.some(code => !workspaceCodes.includes(code)) &&
         <p className="prenatal-muted">Puedes agregar los datos prenatales que te falten desde Editar espacio.</p>}
     </fieldset>
+    <div hidden={view !== undefined && view !== "history" && view !== "register"}>
     {(fieldCodes.includes("prenatal_previous_weight") || savedWeights.length > 0 || editedWeights !== null) && <PrenatalWeeklyWeights key={pregnancy} weights={weeklyWeights} gestation={gestation} disabled={saving || workspaceSaving === true || !pregnancy}
       pending={editedWeights !== null} onSave={() => void save()}
       onChange={(weights) => { setEditedWeights(weights); setError(""); setNotice(""); }}
       onEditing={setEditingWeight} onDiscard={() => { setEditedWeights(null); setError(""); }} />}
-    <div className="prenatal-results" aria-label="Resultados prenatales">
+    </div>
+    <div hidden={view !== undefined && view !== "results"} className="prenatal-results" aria-label="Resultados prenatales">
       <section className="prenatal-card">
         <h3>IMC pregestacional</h3>
         {results.bmi !== null ? <><strong className="prenatal-result-value">{formatKg(results.bmi, 2)} kg/m²</strong>
@@ -340,6 +346,7 @@ export function PrenatalMeasurements({
         <a className="prenatal-link" href={driReferenceUrl} target="_blank" rel="noreferrer">Ver ecuaciones DRI 2023</a>
       </section>
     </div>
+    <div hidden={view !== undefined && view !== "charts"} className="space-y-4">
     {results.gain !== null
       ? <PrenatalGainChart gain={results.gain} range={results.range} position={results.position} weekLabel={weekLabel} category={results.category?.label ?? null} notice={gainNotice} />
       : <section className="prenatal-card"><h3>Ganancia de peso acumulada</h3><p className="prenatal-muted">{missingGain}</p></section>}
@@ -348,5 +355,6 @@ export function PrenatalMeasurements({
         pointNotice={pointNotice} referenceNotice={referenceNotice} />
       : <section className="prenatal-card"><h3>Seguimiento de ganancia gestacional</h3><p className="prenatal-muted">{canCompareHistory ? "Registra el peso pregestacional para ver la ganancia por semana." : "Selecciona el embarazo para ver su evolución."}</p></section>}
     {canCompareHistory && <PrenatalArmEvolutionChart points={armPoints} />}
+    </div>
   </section>;
 }

@@ -7,7 +7,7 @@ import references from "@/src/features/interpretations/references.json";
 const interpretationsApi = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock("@/src/services/interpretations", () => ({ loadInterpretationData: interpretationsApi.load }));
 
-const api = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn(), saveWorkspace: vi.fn(), saveFollowup: vi.fn() }));
+const api = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn(), saveWorkspace: vi.fn(), saveFollowup: vi.fn(), savePatientWorkspace: vi.fn() }));
 const calculationApi = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
 const bioimpedanceApi = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
 const patientApi = vi.hoisted(() => ({ update: vi.fn() }));
@@ -24,6 +24,7 @@ vi.mock("@/src/services/consultationMeasurements", async () => ({
   saveConsultationMeasurements: api.save,
   saveMeasurementWorkspace: api.saveWorkspace,
   savePatientMeasurementFollowup: api.saveFollowup,
+  savePatientMeasurementWorkspace: api.savePatientWorkspace,
 }));
 vi.mock("@/src/services/consultationCalculations", () => ({
   loadCalculationCatalog: calculationApi.load,
@@ -91,6 +92,30 @@ describe("ConsultationMeasurements", () => {
     bioimpedanceApi.load.mockResolvedValue({ catalog: [], devices: [], measurements: [], standardByDevice: new Map(), sessions: [] });
   });
 
+  it("prefills the interview profile without changing the professional workspace", async () => {
+    render(<ConsultationMeasurements consultation={consultation} patient={patient} suggestedProfile="weight" />);
+    expect(await screen.findByText("Perfil de mediciones · Control de peso")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /Cintura/ })).toBeInTheDocument();
+    expect(api.saveWorkspace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Resultados" }));
+    expect(screen.getByText("Datos necesarios: Peso actual y peso habitual")).toBeInTheDocument();
+  });
+
+  it("restores the patient selection and order ahead of the follow-up interview default", async () => {
+    api.load.mockResolvedValue({
+      catalog, values: [], workspaceIds: ["weight", "height", "waist_circumference"],
+      patientWorkspace: { profile: "weight", measurement_ids: ["hip_circumference", "weight"] },
+      hasFollowup: false, followupIds: [], previousValues: {},
+    });
+    render(<ConsultationMeasurements consultation={consultation} patient={patient} suggestedProfile="sport" />);
+    expect(await screen.findByText("Perfil de mediciones · Control de peso")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /Cintura/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Editar espacio" }));
+    const selected = within(screen.getByRole("region", { name: "Tus mediciones" }));
+    const text = selected.getByText("Cadera").compareDocumentPosition(selected.getByText("Peso corporal"));
+    expect(text & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("uses pink catalogue entries to set a prenatal workspace for this consultation and reuses the interview", async () => {
     loadPrenatalCatalog();
     prenatalApi.save.mockResolvedValue({ records: [], measurements: { weight: 62, height: 160 } });
@@ -103,7 +128,9 @@ describe("ConsultationMeasurements", () => {
     expect(editor.getByText("Semanas de gestación").closest(".prenatal-catalog-tile")).not.toBeNull();
     expect(editor.getByText("Actividad física habitual").closest(".prenatal-catalog-tile")).toBeNull();
     expect(editor.getAllByText("Peso corporal").every(item => !item.closest(".prenatal-catalog-tile"))).toBe(true);
+    editor.getByText("Datos de gestación", { exact: true }).closest("details")!.open = true;
     fireEvent.click(editor.getByRole("button", { name: "Agregar datos prenatales básicos" }));
+    fireEvent.click(editor.getByRole("button", { name: "Subir Semanas de gestación" }));
     fireEvent.click(editor.getByRole("button", { name: "Subir Semanas de gestación" }));
     fireEvent.click(editor.getByRole("button", { name: "Guardar cambios" }));
 
@@ -115,11 +142,14 @@ describe("ConsultationMeasurements", () => {
     expect(screen.getByLabelText("Días adicionales")).toHaveValue("0");
     expect(screen.getByLabelText("Actividad física habitual")).toHaveDisplayValue("Poco activa");
     expect(screen.getByLabelText("Actividad física habitual")).toBeDisabled();
-    expect(screen.queryByLabelText(/^cintura/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^cintura/i)).toBeVisible();
     fireEvent.change(screen.getByLabelText("Peso actual (kg)"), { target: { value: "62" } });
+    fireEvent.click(screen.getByRole("button", { name: "Resultados" }));
     expect(screen.getByText("2,514 kcal/día")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Gráficas" }));
     expect(screen.getByText("Dentro del intervalo orientativo")).toBeVisible();
     expect(screen.getByRole("heading", { name: "Seguimiento de ganancia gestacional" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Registro" }));
     expect(screen.getByRole("heading", { name: "Pesos por semana de gestación" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Guardar mediciones" }));
     expect(await screen.findByText("Mediciones prenatales guardadas.")).toBeVisible();
@@ -165,6 +195,7 @@ describe("ConsultationMeasurements", () => {
     expect(screen.getByLabelText(/peso corporal/i, { selector: "input" })).toBeInTheDocument();
     expect(screen.getByLabelText(/^estatura/i, { selector: "input" })).toHaveValue("174");
     fireEvent.change(screen.getByLabelText(/peso corporal/i, { selector: "input" }), { target: { value: "82.4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Resultados" }));
     expect(screen.getByText("27.2")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /guardar mediciones/i }));
     await waitFor(() => expect(api.save).toHaveBeenCalledWith(expect.anything(), { weight: 82.4 }));
@@ -194,13 +225,16 @@ describe("ConsultationMeasurements", () => {
     expect(height).toHaveValue("");
     fireEvent.change(screen.getByLabelText(/^peso corporal/i, { selector: "input" }), { target: { value: "82.4" } });
     fireEvent.change(height, { target: { value: "175,5 cm" } });
+    fireEvent.click(screen.getByRole("button", { name: "Resultados" }));
     expect(screen.getByText("26.8")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /guardar mediciones/i }));
     await waitFor(() => expect(api.save).toHaveBeenCalledWith(consultation, { weight: 82.4, height: 175.5 }));
     await waitFor(() => expect(patientApi.update).toHaveBeenCalledWith("patient", { height_cm: 175.5 }));
     await waitFor(() => expect(calculationApi.save).toHaveBeenCalledWith("consultation", expect.objectContaining({ bmi: expect.objectContaining({ displayedResult: "26.8", inputs: expect.objectContaining({ height: expect.objectContaining({ value: "175.5" }) }) }) }), false));
     await waitFor(() => expect(changedPatient).toHaveBeenCalledWith(expect.objectContaining({ height_cm: 175.5 })));
-    expect(screen.getByText("175.5 cm")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Registro" }));
+    expect(screen.getByText("175.5 cm")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Resultados" }));
     expect(screen.getByText("26.8")).toBeInTheDocument();
     expect(height).toHaveValue("175.5");
   });
@@ -256,7 +290,9 @@ describe("ConsultationMeasurements", () => {
     render(<ConsultationMeasurements consultation={consultation} patient={patient} />);
     const weight = await screen.findByLabelText(/peso corporal/i, { selector: "input" });
     fireEvent.change(weight, { target: { value: "82,4 kg" } });
+    fireEvent.click(screen.getByRole("button", { name: "Resultados" }));
     expect(screen.getByText("27.2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Registro" }));
     fireEvent.blur(weight);
     expect(weight).toHaveValue("82.4");
     fireEvent.change(weight, { target: { value: "82,4 lb" } });
@@ -315,11 +351,16 @@ describe("ConsultationMeasurements", () => {
     render(<ConsultationMeasurements consultation={consultation} patient={patient} />);
     const weight = await screen.findByLabelText(/peso corporal/i, { selector: "input" });
     fireEvent.change(weight,{target:{value:"74"}});
+    fireEvent.click(screen.getByRole("button", { name: "Resultados" }));
     expect(screen.getAllByText("Peso normal")[0]).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Registro" }));
     fireEvent.change(weight,{target:{value:"82"}});
+    fireEvent.click(screen.getByRole("button", { name: "Resultados" }));
     expect(screen.getAllByText("Sobrepeso / preobesidad")[0]).toBeInTheDocument();
     expect(screen.queryAllByText("Peso normal")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Registro" }));
     fireEvent.change(weight,{target:{value:""}});
+    fireEvent.click(screen.getByRole("button", { name: "Resultados" }));
     expect(screen.queryAllByText("Sobrepeso / preobesidad")).toHaveLength(0);
     expect(api.save).not.toHaveBeenCalled();
   });
@@ -327,6 +368,7 @@ describe("ConsultationMeasurements", () => {
     const snapshot = {state:"classified",rule:{id:"original",label:"Clasificación histórica",lower:25,upper:30,lowerInclusive:true,upperInclusive:false,description:"Original"},reference:references[0],value:27.8,unit:"kg/m²",context:{age:34,sex:"male",pregnant:false,bmi:27.8},interpretedAt:"2026-09-04T12:00:00Z"};
     interpretationsApi.load.mockResolvedValue({references:[{...references[0],version:"99"}],pregnant:false,pregnancyFromInterview:false,saved:[{id:"saved",consultation_id:"consultation",calculation_code:"bmi",method_name:"IMC",method_version:"original",raw_result:27.8,displayed_result:"27.8",unit:"kg/m²",result_values:{},input_snapshot:{weight:{value:"84.2"},height:{value:"174"}},dependency_snapshot:{},definition_snapshot:calculations[0].definition,interpretation_snapshot:snapshot}]});
     render(<ConsultationMeasurements consultation={consultation} patient={patient} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Resultados" }));
     expect((await screen.findAllByText("Clasificación histórica"))[0]).toBeInTheDocument();
     expect(screen.getByText("27.8")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button",{name:/guardar mediciones/i}));
@@ -370,6 +412,7 @@ describe("ConsultationMeasurements", () => {
   });
   it("adds formula inputs to the global workspace without creating clinical values", async () => {
     render(<ConsultationMeasurements consultation={consultation} patient={patient} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Resultados" }));
     await screen.findByRole("heading", { name: "Datos calculados" });
     fireEvent.click(screen.getByRole("tab", { name: "Métodos" }));
     fireEvent.click(screen.getByRole("button", { name: /agregar faltantes a mi espacio/i }));

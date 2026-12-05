@@ -1,3 +1,4 @@
+import { keyPointsInterview } from '../_shared/interview-key-points.ts';
 import { buildInterventionContext, hydrateInterventionOutput, type InterventionContext } from './intervention.ts';
 import { productOriginAllowed, siteOrigin } from '../_shared/site.ts';
 import { createClient } from '@supabase/supabase-js';
@@ -183,6 +184,31 @@ Deno.serve(async request => {
         }
         const { data: source, error } = await db.rpc(r.feature==='patient_instructions' ? 'ai_patient_instructions_source' : 'ai_clinical_source',{p_owner:owner,p_patient:r.patientId,p_consultation:r.consultationId,p_revision:r.revision});
         if (error || !source) throw new AIError('context_unavailable');
+        if (r.feature === 'consultation_summary') {
+          const snapshot = await db.from('consultation_snapshots').select('structure')
+            .eq('professional_id', owner).eq('patient_id', r.patientId!).eq('consultation_id', r.consultationId!)
+            .eq('revision', r.revision!).single();
+          const [answers, notes] = await Promise.all([
+            db.from('consultation_answers').select('question_key,value').eq('professional_id', owner)
+              .eq('patient_id', r.patientId!).eq('consultation_id', r.consultationId!).eq('revision', r.revision!),
+            db.from('patient_notes').select('content').eq('professional_id', owner)
+              .eq('patient_id', r.patientId!).eq('consultation_id', r.consultationId!).is('deleted_at', null)
+              .order('updated_at', { ascending: false }).order('id', { ascending: false }).limit(15),
+          ]);
+          if (snapshot.error || answers.error || notes.error) throw new AIError('context_unavailable');
+          const interview = keyPointsInterview(snapshot.data.structure.sections, Object.fromEntries(answers.data.map(answer => [answer.question_key, answer.value])));
+          if (!interview.eligible) throw new AIError('context_unavailable');
+          const clinical = source as ClinicalSource;
+          const redact = (value: string) => redactClinicalText(value, clinical.identifiers);
+          const context = {
+            interview: interview.answers.map(({ question, value }) => ({ question: redact(question), answer: redact(JSON.stringify(value)) })),
+            recall: withConfirmedRecall({ ...clinical, facts: [] }).facts.map(fact => redact(fact.finding)),
+            notes: notes.data.map(note => redact(note.content.slice(0, 2000))),
+          };
+          const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(context)));
+          const stamp = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+          return { stamp, context };
+        }
         let clinical = r.feature==='recall_24h' ? source as ClinicalSource : withConfirmedRecall(source as ClinicalSource);
         if (r.batchId || r.objectiveTextStyle === 'patient_v1') clinical = clinicalBatchSource(clinical);
         let previous: Record<string, unknown> | undefined;

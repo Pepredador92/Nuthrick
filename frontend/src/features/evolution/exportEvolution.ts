@@ -1,3 +1,4 @@
+import { compositionLoss } from "./bodyComposition";
 import type {PdfDesign} from "../../../../supabase/functions/agenda/document-design";
 import { formatPatientDate } from "@/src/features/patients/patientUtils";
 import type { ProfessionalDocumentInfo } from "@/src/features/consultations/exportText";
@@ -74,11 +75,19 @@ export function evolutionTextExport(
     "",
   ];
 
+  const useAdultReferences = history.measurementProfile?.profile !== "pediatric" && !history.prenatal?.current;
   const prenatalLines = prenatalExportLines(selection.prenatal);
   lines.push(...prenatalLines);
   for (const item of series) {
     lines.push(item.label);
     if (item.provenance) lines.push(`Procedencia: ${item.provenance}`);
+    if (item.conceptCode === "fat_mass_lost") {
+      const loss = compositionLoss(numericPoints(item).at(-1));
+      if (loss?.split) {
+        const fatPercent = Math.round(loss.fatKg / loss.total * 100);
+        lines.push(`Composición del peso perdido: ${formatReferenceNumber(loss.total)} kg · grasa ${fatPercent}% · masa libre de grasa ${100 - fatPercent}%`);
+      }
+    }
     if (item.visualization === "somatochart") {
       for (const point of somatochartPoints(item)) {
         lines.push(`- ${formatPatientDate(point.consultation_date)}: X ${point.x} · Y ${point.y}`);
@@ -87,9 +96,9 @@ export function evolutionTextExport(
       for (const point of numericPoints(item)) {
         lines.push(`- ${formatPatientDate(point.consultation_date)}: ${point.display_value}${point.unit ? ` ${point.unit}` : ""}`);
         const referenceOptions = selection.references ?? emptyProgressReferences;
-        const classification = pointClassification(item, point, history.series, referenceOptions);
+        const classification = useAdultReferences ? pointClassification(item, point, history.series, referenceOptions) : null;
         if (classification) lines.push(`  ${classification.origin}: ${classification.label} · ${classification.source}`);
-        if (item.conceptCode === "weight") {
+        if (useAdultReferences && item.conceptCode === "weight") {
           const reference = weightReference(point, history.series, referenceOptions);
           if (reference.interval) lines.push(`  Intervalo por IMC adulto: ${formatReferenceNumber(reference.interval.lower)} a menos de ${formatReferenceNumber(reference.interval.upper)} kg · talla ${reference.interval.heightCm} cm · OMS`);
           if (reference.recorded) lines.push(`  Referencia registrada: ${formatReferenceNumber(reference.recorded.value)} kg · ${reference.recorded.method ?? "Método no registrado"}`);

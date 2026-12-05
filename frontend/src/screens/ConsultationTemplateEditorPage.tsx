@@ -4,8 +4,10 @@ import {
   ArrowLeft,
   ArrowUp,
   Archive,
+  Clock,
   Copy,
   Eye,
+  Lightbulb,
   LoaderCircle,
   Plus,
   RotateCcw,
@@ -25,7 +27,8 @@ import {
 } from "@/src/features/consultations/questionnaire";
 import {
   archiveTemplate,
-  createPersonalTemplateCopy,
+  canonicalSystemTemplateKeys,
+  createBlankTemplate,
   deleteTemplate,
   listAvailableTemplates,
   loadSystemTemplate,
@@ -58,6 +61,45 @@ const types: Array<[ConsultationQuestionType, string]> = [
 const newKey = (prefix: string) =>
   prefix + "-" + crypto.randomUUID().replaceAll("-", "").slice(0, 16);
 
+const plannedInterviews = [
+  ["Deportiva", "mint", "Personas que entrenan o practican deporte."],
+  ["Enfermedades crónicas", "blue", "Personas que viven con una enfermedad crónica."],
+  ["Geriátrica", "sand", "Personas adultas mayores."],
+  ["Neurológica", "violet", "Personas con una condición neurológica."],
+  ["Oncológica", "rose", "Personas con diagnóstico de cáncer."],
+  ["Pediátrica", "peach", "Niñas, niños y adolescentes."],
+  ["Prenatal", "lavender", "Personas embarazadas."],
+  ["Sobrepeso u obesidad", "lime", "Personas con sobrepeso u obesidad."],
+  ["Tratamiento con GLP-1", "teal", "Personas en tratamiento con medicamentos GLP-1."],
+] as const;
+
+function interviewDisplayName({ template }: LoadedTemplate) {
+  return template.template_key === canonicalSystemTemplateKeys[template.consultation_type]
+    ? "Consulta exploratoria"
+    : template.name;
+}
+
+function belongsToInterview(item: LoadedTemplate, base: LoadedTemplate, catalog: LoadedTemplate[]) {
+  const seen = new Set<string>();
+  let current: LoadedTemplate | undefined = item;
+  while (current && !seen.has(current.template.id)) {
+    if (current.template.id === base.template.id) return true;
+    seen.add(current.template.id);
+    const parentId: string | null = current.template.source_template_id;
+    current = catalog.find((entry) => entry.template.id === parentId);
+  }
+  return false;
+}
+
+async function listInterviewCatalog() {
+  const groups = await Promise.all([
+    listAvailableTemplates("initial", true, true),
+    listAvailableTemplates("follow_up", true, true),
+  ]);
+  return [...groups[0].filter(item => item.template.consultation_type === "initial"),
+    ...groups[1].filter(item => item.template.consultation_type === "follow_up")];
+}
+
 export function ConsultationTemplateEditorPage() {
   const setup = useConsultationSetup();
   const rawType = useParams().consultationType;
@@ -72,12 +114,15 @@ export function ConsultationTemplateEditorPage() {
   const [notice, setNotice] = useState("");
   const [active, setActive] = useState(0);
   const [preview, setPreview] = useState(false);
+  const [screen, setScreen] = useState<"intro" | "catalog" | "versions" | "editor">("intro");
+  const [versionBase, setVersionBase] = useState<LoadedTemplate | null>(null);
   const [overview, setOverview] = useState(true);
   const [previewValues, setPreviewValues] = useState<Record<string, unknown>>(
     {},
   );
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false);
+  const draftSource = useRef<string | null>(null);
   const markDirty = () => {
     setDirty(true);
     dirtyRef.current = true;
@@ -89,22 +134,22 @@ export function ConsultationTemplateEditorPage() {
       setError("");
       try {
         const [available, latest] = await Promise.all([
-          listAvailableTemplates(type, false, true),
+          listInterviewCatalog(),
           loadSystemTemplate(type, true),
         ]);
         const template =
           available.find((item) => item.template.id === preferredId) ??
           available.find(
-            (item) => item.template.is_default && item.template.is_active,
+            (item) => item.template.consultation_type === type && item.template.is_default && item.template.is_active,
           ) ??
           available.find(
-            (item) => !item.template.is_system && item.template.is_active,
+            (item) => item.template.consultation_type === type && !item.template.is_system && item.template.is_active,
           ) ??
           available.find(
-            (item) => item.template.is_system && item.template.is_active,
+            (item) => item.template.consultation_type === type && item.template.is_system && item.template.is_active,
           ) ??
-          available[0] ??
           latest;
+        draftSource.current = null;
         setTemplates(available);
         setLoaded(template);
         setSystem(latest);
@@ -186,38 +231,50 @@ export function ConsultationTemplateEditorPage() {
         ),
       });
   };
-  const copy = async (source: LoadedTemplate) => {
-    if (
-      dirty &&
-      !window.confirm(
-        "¿Descartar los cambios sin guardar y crear una copia de esta versión?",
-      )
-    )
-      return;
+  const [blankType, setBlankType] = useState(type);
+  const startBlank = async () => {
+    if (dirty && !window.confirm("¿Descartar los cambios sin guardar y crear otra entrevista?")) return;
     setSaving(true);
     setError("");
     try {
-      const copied = await createPersonalTemplateCopy(
-        source,
-        newKey("personal-" + type),
-      );
-      setLoaded(copied);
-      setTemplates(await listAvailableTemplates(type, false, true));
+      const blank = await createBlankTemplate(blankType, newKey("personal-" + blankType));
+      draftSource.current = null;
+      setVersionBase(null);
+      setLoaded(blank);
+      setScreen("editor");
+      setTemplates((current) => [...current, blank]);
       setPreview(false);
       setOverview(false);
       setActive(0);
       setDirty(false);
       dirtyRef.current = false;
-      setNotice(
-        "Copia personal lista. Puedes editar guiones, preguntas y opciones. Las consultas existentes no cambian automáticamente.",
-      );
+      setNotice("Empieza agregando una sección y después escribe tus preguntas.");
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "No se pudo crear la copia.",
-      );
+      setError(cause instanceof Error ? cause.message : "No pudimos crear la entrevista.");
     } finally {
       setSaving(false);
     }
+  };
+  const copy = (source: LoadedTemplate) => {
+    if (dirty && !window.confirm("¿Descartar los cambios sin guardar y abrir otro borrador?")) return;
+    const draft = structuredClone(source);
+    const id = crypto.randomUUID();
+    const sectionIds = new Map(draft.sections.map((section) => [section.id, crypto.randomUUID()]));
+    draftSource.current = source.template.id;
+    draft.template = {
+      ...draft.template, id, name: interviewDisplayName(source).slice(0, 110) + " · copia",
+      is_system: false, is_default: false, source_template_id: source.template.id,
+    };
+    draft.sections = draft.sections.map((section) => ({ ...section, id: sectionIds.get(section.id)!, template_id: id }));
+    draft.questions = draft.questions.map((question) => ({ ...question, id: crypto.randomUUID(), section_id: sectionIds.get(question.section_id)! }));
+    setLoaded(draft);
+    setPreview(false);
+    setOverview(false);
+    setActive(0);
+    setError("");
+    setDirty(false);
+    dirtyRef.current = false;
+    setNotice("Borrador de copia. Guarda tus cambios para agregar la versión al catálogo.");
   };
   const save = async () => {
     if (!loaded) return;
@@ -258,13 +315,28 @@ export function ConsultationTemplateEditorPage() {
     setSaving(true);
     setError("");
     try {
-      const originalPrenatalFields = templates.find((item) => item.template.id === loaded.template.id)?.template.prenatal_optional_measurements ?? null;
+      let pending = loaded;
+      if (draftSource.current) {
+        const blank = await createBlankTemplate(
+          loaded.template.consultation_type, newKey("personal"), draftSource.current,
+        );
+        pending = {
+          ...loaded,
+          template: { ...blank.template, name: loaded.template.name, description: loaded.template.description, estimated_duration_minutes: loaded.template.estimated_duration_minutes, prenatal_optional_measurements: loaded.template.prenatal_optional_measurements },
+          sections: loaded.sections.map((section) => ({ ...section, template_id: blank.template.id })),
+        };
+        draftSource.current = null;
+        setLoaded(pending);
+        setDirty(true);
+        dirtyRef.current = true;
+      }
+      const originalPrenatalFields = templates.find((item) => item.template.id === pending.template.id)?.template.prenatal_optional_measurements ?? null;
       const prenatalFields = loaded.template.prenatal_optional_measurements ?? null;
       const saved = JSON.stringify(prenatalFields) === JSON.stringify(originalPrenatalFields)
-        ? await saveTemplate(loaded)
-        : await saveTemplate(loaded, prenatalFields);
+        ? await saveTemplate(pending)
+        : await saveTemplate(pending, prenatalFields);
       setLoaded(saved);
-      setTemplates(await listAvailableTemplates(type, false, true));
+      setTemplates(await listInterviewCatalog());
       setDirty(false);
       dirtyRef.current = false;
       setNotice(
@@ -283,6 +355,7 @@ export function ConsultationTemplateEditorPage() {
       !window.confirm("¿Descartar los cambios sin guardar y abrir otro diseño?")
     )
       return;
+    draftSource.current = null;
     setLoaded(template);
     setActive(0);
     setOverview(true);
@@ -361,7 +434,7 @@ export function ConsultationTemplateEditorPage() {
       return;
     setSaving(true);
     try {
-      await restoreSystemTemplate(type);
+      await restoreSystemTemplate(loaded?.template.consultation_type ?? type);
       await load();
       setNotice("Las nuevas consultas usarán el diseño predeterminado.");
     } catch (cause) {
@@ -374,6 +447,26 @@ export function ConsultationTemplateEditorPage() {
       setSaving(false);
     }
   };
+  const header = <header className="design-hero rounded-[24px] bg-[#173d36] p-5 text-white sm:p-7">
+    <h1 className="text-3xl font-semibold">Diseño de entrevista</h1>
+  </header>;
+
+  if (screen === "intro") return (
+    <div className="consultation-design-workspace w-full min-w-0 pb-24">
+      {header}
+      <section aria-labelledby="design-intro-title" className="design-advice mt-5 w-full rounded-2xl border border-[var(--nuth-line)] p-5 sm:p-7">
+        <div className="flex items-start justify-between gap-4">
+          <h2 id="design-intro-title" className="text-xl font-semibold">Adapta las preguntas a tu forma de dar consulta</h2>
+          <Lightbulb className="shrink-0" size={24} aria-hidden="true" />
+        </div>
+        <p className="mt-3 text-sm leading-6">Usa la plantilla de Nuthrick como punto de partida. Elige qué preguntas te ayudan a conocer a tus pacientes y ajusta cómo las haces.</p>
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <button type="button" className="nuth-button justify-center" onClick={() => setScreen("catalog")}>Continuar</button>
+        </div>
+      </section>
+    </div>
+  );
+
   if (loading) return <LoadingState label="Cargando diseños de consulta…" />;
   if (!loaded)
     return (
@@ -382,6 +475,108 @@ export function ConsultationTemplateEditorPage() {
         onRetry={() => void load()}
       />
     );
+  if (screen === "catalog") return (
+    <div className="consultation-design-workspace w-full min-w-0 pb-24">
+      {header}
+      <button type="button" className="nuth-button-secondary mt-4" onClick={() => setScreen("intro")}>
+        <ArrowLeft size={16} aria-hidden="true" /> Atrás
+      </button>
+      <aside className="design-advice mt-5 flex items-start justify-between gap-4 rounded-2xl border p-5 sm:p-7" aria-label="Consejo">
+        <p>Hay dos tipos de consulta. La <strong>consulta inicial</strong> te ayuda a conocer al paciente y la <strong>consulta de seguimiento</strong> a revisar cómo ha avanzado desde la cita anterior.</p>
+        <Lightbulb className="shrink-0" size={24} aria-hidden="true" />
+      </aside>
+      <section className="mt-5" aria-labelledby="interview-catalog-title">
+        <h2 id="interview-catalog-title" className="design-catalog-title text-center">Plantillas <em>existentes</em></h2>
+        <div className="mt-4 grid gap-6 sm:grid-cols-2">
+          {([["initial", "Inicial"], ["follow_up", "De seguimiento"]] as const).map(([kind, title]) => (
+            <section key={kind} aria-labelledby={`interview-group-${kind}`} data-interview-stage={kind} className="min-w-0">
+              <h3 id={`interview-group-${kind}`} className="text-center text-lg font-semibold">{title}</h3>
+              <p className="design-catalog-objective mx-auto mb-4 mt-1 max-w-xs text-center text-sm leading-5">
+                {kind === "initial"
+                  ? "Conoce al paciente y acuerden qué trabajar primero."
+                  : "Revisen qué funcionó y ajusten el plan juntos."}
+              </p>
+              <div className="grid gap-3">
+                {templates.filter((item) => item.template.consultation_type === kind && !templates.some(parent => parent.template.id === item.template.source_template_id && parent.template.consultation_type === kind) && !plannedInterviews.some(([label]) => label === item.template.name)).map((item) => (
+                  <button key={item.template.id} type="button"
+                    data-tone="forest" className="design-planned-template design-catalog-available rounded-2xl border p-5 text-center font-semibold"
+                    onClick={() => {
+                      setVersionBase(item);
+                      setScreen("versions");
+                    }}>
+                    {interviewDisplayName(item)}
+                  </button>
+                ))}
+                {plannedInterviews.map(([label, tone, audience]) => {
+                  const available = templates.find((item) => item.template.consultation_type === kind && item.template.name === label);
+                  return <button key={label} type="button" disabled={!available} data-tone={tone}
+                    className={`design-planned-template rounded-2xl border p-5 text-center font-semibold ${available ? "design-catalog-available" : ""}`}
+                    onClick={() => {
+                      if (!available) return;
+                      setVersionBase(available);
+                      setScreen("versions");
+                    }}>
+                    <span>{label}</span>
+                    <span className="block text-xs font-normal">{audience}</span>
+                  </button>;
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+        {error && <p role="alert" className="mt-4">{error}</p>}
+        <div className="mt-5 flex flex-wrap items-end gap-3">
+          <label className="grid gap-1 text-sm font-semibold">
+            Tipo de la nueva entrevista
+            <select className="nuth-input" value={blankType} onChange={(event) => setBlankType(event.target.value === "follow_up" ? "follow_up" : "initial")}>
+              <option value="initial">Inicial</option>
+              <option value="follow_up">De seguimiento</option>
+            </select>
+          </label>
+          <button type="button" className="nuth-button-secondary" disabled={saving} onClick={() => void startBlank()}>
+            <Plus size={16} aria-hidden="true" /> Crear entrevista desde cero
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+
+  if (screen === "versions" && versionBase) return (
+    <div className="consultation-design-workspace w-full min-w-0 pb-24">
+      {header}
+      <button type="button" className="nuth-button-secondary mt-4" onClick={() => setScreen("catalog")}>
+        <ArrowLeft size={16} aria-hidden="true" /> Atrás
+      </button>
+      <section className="mt-5" aria-labelledby="interview-versions-title">
+        <h2 id="interview-versions-title" className="design-catalog-title">{interviewDisplayName(versionBase)}</h2>
+        <p className="mt-2 text-sm">{versionBase.template.consultation_type === "initial" ? "Inicial" : "De seguimiento"} · Elige una versión para revisar sus preguntas o crear una copia.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2" data-interview-stage={versionBase.template.consultation_type}>
+          {[versionBase, ...templates.filter((item) => item.template.id !== versionBase.template.id && belongsToInterview(item, versionBase, templates))].map((item) => {
+            const activeSections = new Set(item.sections.filter((section) => section.is_active).map((section) => section.id));
+            const minutes = item.template.estimated_duration_minutes ?? Math.ceil(item.questions.filter((question) => question.is_active && activeSections.has(question.section_id)).length / 2);
+            return <button key={item.template.id} type="button"
+              data-tone={plannedInterviews.find(([label]) => label === versionBase.template.name)?.[1] ?? "forest"}
+              className="design-planned-template design-catalog-available rounded-2xl border p-5 text-center"
+              onClick={() => { selectTemplate(item); setScreen("editor"); }}>
+              <strong className="block">{item.template.id === versionBase.template.id ? "Versión completa" : item.template.name}</strong>
+              <span className="mt-2 inline-flex items-center gap-2 text-sm"><Clock size={16} aria-hidden="true" />{minutes} min</span>
+            </button>;
+          })}
+        </div>
+      </section>
+    </div>
+  );
+
+  const activeSectionIds = new Set(loaded.sections.filter((item) => item.is_active).map((item) => item.id));
+  const activeQuestionCount = loaded.questions.filter((question) => question.is_active && activeSectionIds.has(question.section_id)).length;
+  const estimatedMinutes = Math.ceil(activeQuestionCount / 2);
+  const interviewDuration = (
+    <p className="design-interview-duration mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold" role="status">
+      <Clock size={16} aria-hidden="true" />
+      Tiempo estimado: {estimatedMinutes} min
+    </p>
+  );
+  const templateTone = plannedInterviews.find(([label]) => label === (versionBase ?? loaded).template.name)?.[1] ?? "forest";
   const readonly = loaded.template.is_system;
   const configuredPrenatalFields = loaded.template.prenatal_optional_measurements;
   const prenatalFieldOrder = configuredPrenatalFields
@@ -518,34 +713,12 @@ export function ConsultationTemplateEditorPage() {
   return (
     <div className="consultation-design-workspace w-full min-w-0 pb-24 [overflow-wrap:anywhere]">
       <Link to="/app/settings" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-[#3d705d]"><ArrowLeft size={16} />Configuración</Link>
-      <header className="design-hero rounded-[24px] bg-[#173d36] p-5 text-white sm:p-7">
-        <p className="text-xs text-white/60">
-          Configuración · Guiones y cuestionarios
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold">Diseños de entrevista</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-white/70">
-          Elige un diseño, personaliza sus preguntas y úsalo al iniciar una nueva consulta.
-        </p>
-        <nav aria-label="Tipo de diseño" className="mt-5 flex flex-wrap gap-2">
-          {(["initial", "follow_up"] as const).map((item) => (
-            <Link
-              key={item}
-              to={"/app/consultation-templates/" + item}
-              className={
-                "rounded-xl px-4 py-2 text-sm font-semibold " +
-                (type === item
-                  ? "bg-[#efbd6b] text-[#173d36]"
-                  : "border border-white/20 text-white/70")
-              }
-            >
-              {item === "initial" ? "Entrevista inicial" : "Seguimiento"}
-            </Link>
-          ))}
-        </nav>
-      </header>
-      <aside className="design-purpose mt-4 rounded-2xl border border-[#dfe5e1] p-4 text-sm leading-6" aria-label="Dónde registrar los datos del paciente">
-        <strong>Aquí configuras las preguntas de la entrevista.</strong> Para registrar las respuestas de un paciente, ve a <Link to="/app/patients" className="font-semibold underline">Pacientes</Link>, abre su ficha y selecciona <strong>Nueva consulta</strong>.
-      </aside>
+      {header}
+      <button type="button" className="nuth-button-secondary mt-4" onClick={() => {
+        if (dirty && !window.confirm("¿Volver atrás sin guardar los cambios?")) return;
+        if (dirty) void load();
+        setScreen(versionBase ? "versions" : "catalog");
+      }}><ArrowLeft size={16} aria-hidden="true" /> Atrás</button>
       <ConsultationSetupReview disabled={dirty || saving} />
       {overview && notice && <p role="status" className="mt-4 rounded-xl bg-[#edf5ef] p-4 text-sm text-[#315e4f]">{notice}</p>}
       {overview && error && <p role="alert" className="mt-4 rounded-xl bg-[#fbe9e5] p-4 text-sm text-[#963f32]">{error}</p>}
@@ -555,27 +728,18 @@ export function ConsultationTemplateEditorPage() {
           aria-label="Tu diseño de entrevista"
         >
           <p className="nuth-eyebrow">Tu diseño de entrevista</p>
-          <h2 className="mt-2 text-2xl font-semibold">
-            {loaded.template.name}
+          <h2 className="design-interview-title mt-2 text-2xl font-semibold" data-tone={loaded.template.name === "Prenatal" ? "lavender" : undefined}>
+            {interviewDisplayName(loaded)}
           </h2>
           <p className="mt-2 text-sm text-[#607269]">
-            {loaded.sections.filter((s) => s.is_active).length} secciones ·{" "}
-            {
-              loaded.questions.filter(
-                (q) =>
-                  q.is_active &&
-                  loaded.sections.some(
-                    (s) => s.id === q.section_id && s.is_active,
-                  ),
-              ).length
-            }{" "}
-            preguntas
+            {activeSectionIds.size} secciones · {activeQuestionCount} preguntas
             {loaded.template.is_default
               ? " · Diseño predeterminado"
               : readonly
                 ? " · Recomendado por Nuthrick"
                 : " · Diseño personal"}
           </p>
+          {interviewDuration}
           <div className="mt-5 flex flex-wrap gap-2">
             <button
               className="nuth-button"
@@ -646,82 +810,27 @@ export function ConsultationTemplateEditorPage() {
           </p>
         </section>
       )}
-      <details className="design-variants-card mt-5 rounded-2xl border border-[#dfe5e1] p-4 sm:p-5">
-        <summary className="cursor-pointer font-semibold">
-          Otros diseños y variantes · {templates.length}
-        </summary>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="mt-4 text-lg font-semibold">Diseños disponibles</h2>
-            <p className="mt-1 text-sm text-[#74817d]">
-              Selecciona uno para editarlo o crea otro a partir de la base de
-              Nuthrick.
-            </p>
-          </div>
-          {system && (
-            <button
-              type="button"
-              className="nuth-button-secondary shrink-0"
-              disabled={saving}
-              onClick={() => void copy(system)}
-            >
-              <Plus size={16} />
-              Crear nueva desde la base
-            </button>
-          )}
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {templates.map((item) => (
-            <button
-              key={item.template.id}
-              type="button"
-              onClick={() => selectTemplate(item)}
-              className={
-                "min-w-0 rounded-xl border p-4 text-left transition " +
-                (loaded.template.id === item.template.id
-                  ? "border-[#315e4f] bg-[#edf4ee]"
-                  : "border-[#dfe5e1] hover:border-[#709883]") +
-                (item.template.is_active ? "" : " opacity-60")
-              }
-            >
-              <span className="block font-semibold">{item.template.name}</span>
-              {item.template.description && (
-                <span className="mt-1 line-clamp-2 block text-xs leading-5 text-[#63786c]">
-                  {item.template.description}
-                </span>
-              )}
-              <span className="mt-3 flex flex-wrap gap-1 text-[10px] text-[#74817d]">
-                {item.template.estimated_duration_minutes && (
-                  <span>{item.template.estimated_duration_minutes} min</span>
-                )}
-                {item.template.is_default && (
-                  <span className="rounded-full bg-white px-2 py-0.5 font-semibold">
-                    Predeterminado
-                  </span>
-                )}
-                {item.template.is_system && <span>Base Nuthrick</span>}
-                {!item.template.is_active && <span>Archivada</span>}
-              </span>
-            </button>
-          ))}
-        </div>
-      </details>
       {!overview && (
         <>
+          <div className="flex">
           <button
-            className="mt-5 text-sm font-semibold text-[#3d705d]"
+            type="button"
+            className="nuth-button-secondary mt-4 w-fit"
             onClick={() => setOverview(true)}
           >
             Volver al diseño completo
           </button>
-          <div className="design-editor-toolbar mt-5 flex flex-wrap items-center justify-between gap-3">
+          </div>
+          <div className="design-editor-toolbar design-template-toolbar mt-5 flex flex-wrap items-center justify-between gap-3"
+            data-tone={templateTone} data-stage={loaded.template.consultation_type}>
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold">{loaded.template.name}</h2>
-              <p className="mt-1 text-xs text-[#74817d]">
+              <h2 className="design-interview-title text-lg font-semibold" data-tone={loaded.template.name === "Prenatal" ? "lavender" : undefined}>{interviewDisplayName(loaded)}</h2>
+              <p className="mt-1 text-xs">
                 {readonly ? "Base Nuthrick" : "Personal"} ·{" "}
                 {loaded.sections.filter((s) => s.is_active).length} secciones
                 activas
               </p>
+              {interviewDuration}
             </div>
             <div className="flex flex-wrap gap-2">
               {readonly ? (
@@ -740,7 +849,7 @@ export function ConsultationTemplateEditorPage() {
                     <button
                       type="button"
                       className="nuth-button-secondary"
-                      disabled={saving || dirty}
+                      disabled={saving || dirty || Boolean(draftSource.current)}
                       onClick={() => void makeDefault()}
                     >
                       <Star size={16} />
@@ -750,7 +859,7 @@ export function ConsultationTemplateEditorPage() {
                   <button
                     type="button"
                     className="nuth-button-secondary"
-                    disabled={saving || dirty}
+                    disabled={saving || dirty || Boolean(draftSource.current)}
                     onClick={() => void copy(loaded)}
                   >
                     <Copy size={16} />
@@ -759,7 +868,7 @@ export function ConsultationTemplateEditorPage() {
                   <button
                     type="button"
                     className="nuth-button-secondary"
-                    disabled={saving || dirty}
+                    disabled={saving || dirty || Boolean(draftSource.current)}
                     onClick={() => void setArchived(loaded.template.is_active)}
                   >
                     {loaded.template.is_active ? (
@@ -772,7 +881,7 @@ export function ConsultationTemplateEditorPage() {
                   <button
                     type="button"
                     className="nuth-button-secondary text-red-700"
-                    disabled={saving || dirty}
+                    disabled={saving || dirty || Boolean(draftSource.current)}
                     onClick={() => void remove()}
                   >
                     <Trash2 size={16} />
@@ -792,7 +901,7 @@ export function ConsultationTemplateEditorPage() {
                   <button
                     type="button"
                     className="nuth-button"
-                    disabled={saving || !dirty}
+                    disabled={saving || (!dirty && !draftSource.current)}
                     onClick={() => void save()}
                   >
                     {saving ? (
@@ -807,7 +916,9 @@ export function ConsultationTemplateEditorPage() {
             </div>
           </div>
           {!readonly &&
+            !draftSource.current &&
             system &&
+            system.template.consultation_type === loaded.template.consultation_type &&
             loaded.template.source_template_id !== system.template.id && (
               <div className="mt-4 rounded-xl bg-[#fff6e5] p-4 text-sm text-[#7b5d30]">
                 Hay un diseño recomendado más reciente. Tu copia no se ha

@@ -220,11 +220,11 @@ vi.mock('@/src/services/foodCatalog', () => ({ listFoodItems: async () => [], cr
 
 vi.mock("@/src/components/consultations/ConsultationMeasurements", async () => {
   const { useEffect, useState } = await import("react");
-  return { ConsultationMeasurements: ({ onPendingChange }: { onPendingChange: (pending: boolean) => void }) => {
+  return { ConsultationMeasurements: ({ onPendingChange, suggestedProfile }: { onPendingChange: (pending: boolean) => void; suggestedProfile?: string }) => {
     const [value, setValue] = useState("");
     const [pending, setPending] = useState(false);
     useEffect(() => onPendingChange(pending), [pending, onPendingChange]);
-    return <section><input aria-label="Peso de prueba" value={value} onChange={(e) => { setValue(e.target.value); setPending(true); }} /><button onClick={() => setPending(false)}>Guardar medición de prueba</button></section>;
+    return <section aria-label={suggestedProfile ? `Perfil de prueba: ${suggestedProfile}` : undefined}><input aria-label="Peso de prueba" value={value} onChange={(e) => { setValue(e.target.value); setPending(true); }} /><button onClick={() => setPending(false)}>Guardar medición de prueba</button></section>;
   } };
 });
 vi.mock("@/src/components/consultations/LaboratoryReports", async () => {
@@ -513,6 +513,7 @@ describe("consultation save and review workflow", () => {
     const modal = screen.getByRole("dialog", { name: "Notas de la consulta" });
     const input = within(modal).getByRole("textbox", { name: "Nueva nota" });
     expect(input).toHaveFocus();
+    expect(within(modal).queryByRole("button", { name: "Puntos clave" })).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: content } });
     fireEvent.click(within(modal).getByRole("button", { name: "Cerrar notas" }));
     expect(button).toHaveFocus();
@@ -526,6 +527,30 @@ describe("consultation save and review workflow", () => {
     expect(mocks.listPatientNotes).toHaveBeenCalledWith("patient", "draft");
     expect(input).toHaveValue("");
   });
+  it("offers key points at 60% saved and leaves the generated note editable", async () => {
+    const snapshot = structuredClone(fixtures.snapshot);
+    const sample = snapshot.structure.sections[0].questions[0];
+    snapshot.structure.sections = [{ section_key: "sample", title: "Entrevista de ejemplo",
+      questions: Array.from({ length: 5 }, (_, index) => ({ ...sample, question_key: `sample_${index}`, label: `Pregunta ${index + 1}`, visibility_condition: undefined })),
+    }];
+    mocks.getSnapshot.mockResolvedValue(snapshot);
+    mocks.answerState.answers = { sample_0: "Respuesta 1", sample_1: "Respuesta 2", sample_2: "Respuesta 3" };
+    mocks.generate.mockResolvedValue({ generationId: "generation", status: "succeeded", output: { text: "Exploré sus horarios." } });
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Notas" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Notas de la consulta" }));
+    const button = await dialog.findByRole("button", { name: "Puntos clave" });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await dialog.findByText("Borrador listo para revisar.");
+    expect(mocks.generate).toHaveBeenCalledWith(expect.objectContaining({ feature: "consultation_summary", patientId: "patient", consultationId: "draft", revision: 1 }));
+    expect(mocks.createPatientNote).not.toHaveBeenCalled();
+    const input = dialog.getByRole("textbox", { name: "Nueva nota" });
+    expect(input).toHaveValue("Exploré sus horarios.");
+    fireEvent.change(input, { target: { value: "Revisé sus horarios de comida." } });
+    expect(input).toHaveValue("Revisé sus horarios de comida.");
+  });
+
   it("edits and confirms deletion of a consultation note without losing the new-note text", async () => {
     const note = { id: "saved-note", content: "Nota original", consultation_id: "draft", updated_at: "2026-11-20T12:00:00Z" };
     mocks.listPatientNotes.mockResolvedValue([note]);
@@ -619,7 +644,7 @@ describe("consultation save and review workflow", () => {
     mocks.listConsultations.mockResolvedValue([{ ...fixtures.c, consultation_type: 'follow_up' }]);
     mount();
     await screen.findByRole('heading', { name: 'Apertura de prueba' });
-    expect(within(screen.getByRole('navigation', { name: 'Secciones de la entrevista' })).queryByText(/Recordatorio|PES|Objetivos/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('combobox', { name: 'Ir a una sección' })).queryByText(/Recordatorio|PES|Objetivos/)).not.toBeInTheDocument();
     await openModule('Recordatorio de 24 horas');
     expect(screen.getByRole('button', { name: 'Capturar recordatorio' })).toBeVisible();
     fireEvent.click(screen.getByText('Registro detallado del día y preguntas de apoyo'));
@@ -664,7 +689,7 @@ describe("consultation save and review workflow", () => {
     await openModule('Entrevista');
     await openModule('Recordatorio de 24 horas');
     expect(screen.getByLabelText('Texto capturado')).toHaveValue('Dos huevos y tres tortillas.');
-    fireEvent.click(screen.getByRole('button', { name: 'Revisar cierre de consulta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar consulta' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('checkbox'));
     expect(within(dialog).getByRole('status')).toHaveTextContent('Recordatorio de 24 horas');
@@ -788,13 +813,13 @@ describe("consultation save and review workflow", () => {
     expect(screen.getByRole("button", { name: "Eliminar borrador" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Consulta de seguimiento/ }));
     expect(await screen.findByRole("dialog", { name: "Elige un diseño de seguimiento" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Seguimiento.*Duración aproximada/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Iniciar consulta" })).not.toBeInTheDocument();
     expect(mocks.begin).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Eliminar borrador para empezar otra" }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar eliminación" }));
     await waitFor(() => expect(mocks.discard).toHaveBeenCalledWith("draft"));
     mocks.listConsultations.mockResolvedValue([]);
-    fireEvent.click(await screen.findByRole("button", { name: /Seguimiento.*Duración aproximada/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Iniciar consulta" }));
     expect(
       await screen.findByRole("heading", { name: "Apertura de prueba" }),
     ).toBeInTheDocument();
@@ -848,14 +873,10 @@ describe("consultation save and review workflow", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Consulta inicial/ }));
     expect(await screen.findByRole("dialog", { name: "Elige un diseño de consulta inicial" })).toBeInTheDocument();
-    const systemOption = screen.getByRole("button", { name: /Entrevista.*45 min/ });
-    expect(systemOption).toHaveClass("consultation-template-choice-system");
-    expect(systemOption).toHaveTextContent("NOM-004-SSA3-2012");
-    expect(systemOption).toHaveTextContent("NOM-043-SSA2-2012");
-    expect(systemOption).toHaveTextContent("NOM-008-SSA3-2017");
-    expect(screen.getByRole("button", { name: /Consulta inicial deportiva.*60 min/ })).toHaveClass("consultation-template-choice-personal");
+    fireEvent.change(screen.getByLabelText("Tipo de entrevista"), { target: { value: "sports-template" } });
+    expect(screen.getByLabelText("Versión")).toHaveValue("sports-template");
     expect(screen.getByText("60 min")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Consulta inicial deportiva.*60 min/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar consulta" }));
     expect(
       await screen.findByRole("heading", { name: "Entrenamiento" }),
     ).toBeInTheDocument();
@@ -868,6 +889,8 @@ describe("consultation save and review workflow", () => {
         template: expect.objectContaining({ id: "sports-template" }),
       }),
     );
+    await openModule("Mediciones");
+    expect(await screen.findByRole("region", { name: "Perfil de prueba: sport" })).toBeVisible();
   });
   it("saves the most recent keystroke before changing sections", async () => {
     mount();
@@ -887,21 +910,20 @@ describe("consultation save and review workflow", () => {
       await screen.findByLabelText(/detalle breve de prueba/i),
     ).toHaveValue("Respuesta recién escrita");
   });
-  it("uses the section cards to navigate through the existing save flow", async () => {
+  it("uses the section selector to navigate through the existing save flow", async () => {
     mount();
     await screen.findByRole("heading", { name: "Apertura de prueba" });
     fireEvent.change(screen.getByLabelText(/detalle breve de prueba/i), {
-      target: { value: "Respuesta desde tarjeta" },
+      target: { value: "Respuesta antes de cambiar de sección" },
     });
-    const sections = screen.getByRole("navigation", {
-      name: "Secciones de la entrevista",
+    fireEvent.change(screen.getByRole("combobox", { name: "Ir a una sección" }), {
+      target: { value: "1" },
     });
-    fireEvent.click(within(sections).getByRole("button", { name: /Cierre de prueba/ }));
     expect(await screen.findByRole("heading", { name: "Cierre de prueba" })).toBeInTheDocument();
     expect(mocks.save).toHaveBeenCalledWith(
       expect.objectContaining({ id: "draft" }),
       expect.objectContaining({ revision: 1 }),
-      { note: "Respuesta desde tarjeta" },
+      { note: "Respuesta antes de cambiar de sección" },
     );
   });
   it("preserves answers and permits navigation after a failed background save", async () => {
@@ -972,14 +994,14 @@ describe("consultation save and review workflow", () => {
     await openModule("Entrevista");
     await openModule("Mediciones");
     expect(screen.getByLabelText("Peso de prueba")).toHaveValue("87.6");
-    fireEvent.click(screen.getByRole("button", { name: "Revisar cierre de consulta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar consulta" }));
     let dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox"));
     expect(within(dialog).getByRole("button", { name: "Cerrar y ver historial" })).toBeDisabled();
     expect(mocks.finish).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Volver a la consulta" }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar medición de prueba" }));
-    fireEvent.click(screen.getByRole("button", { name: "Revisar cierre de consulta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar consulta" }));
     dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("checkbox")).not.toBeChecked();
     fireEvent.click(within(dialog).getByRole("checkbox"));
@@ -999,7 +1021,7 @@ describe("consultation save and review workflow", () => {
       fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
       fireEvent.change(await screen.findByRole("combobox", { name: /Confirmación de prueba/ }), { target: { value: "Revisado" } });
       await openModule("Mediciones");
-      fireEvent.click(screen.getByRole("button", { name: "Revisar cierre de consulta" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cerrar consulta" }));
       const dialog = await screen.findByRole("dialog");
       fireEvent.click(within(dialog).getByRole("checkbox"));
       fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar y ver historial" }));
@@ -1030,7 +1052,7 @@ describe("consultation save and review workflow", () => {
     mount();
     await screen.findByRole("heading", { name: "Apertura de prueba" });
     await openModule("Mediciones");
-    fireEvent.click(screen.getByRole("button", { name: "Revisar cierre de consulta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar consulta" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Cerrar consulta" }));
     expect(dialog.queryByLabelText(/Horario que acordaron|Barrera pendiente|Nota adicional opcional|Detalle breve/)).not.toBeInTheDocument();
     const review = dialog.getByRole("combobox", { name: /Se habló del horario/ });
@@ -1088,7 +1110,7 @@ describe("consultation save and review workflow", () => {
     });
     mount();
     await screen.findByRole("heading", { name: "Apertura de prueba" });
-    fireEvent.click(screen.getByRole("button", { name: "Revisar cierre de consulta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar consulta" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Cerrar consulta" }));
     const required = within(dialog.getByRole("region", { name: "Preguntas obligatorias" }));
     expect(required.getByText(message)).toBeVisible();
@@ -1103,7 +1125,7 @@ describe("consultation save and review workflow", () => {
     await openModule("Laboratorios");
     fireEvent.click(screen.getByRole("button", { name: "Editar laboratorio de prueba" }));
     await openModule("Entrevista");
-    fireEvent.click(screen.getByRole("button", { name: "Revisar cierre de consulta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar consulta" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox"));
     expect(within(dialog).getByRole("status")).toHaveTextContent("Laboratorios");
@@ -1117,7 +1139,7 @@ describe("consultation save and review workflow", () => {
       target: { value: "2" },
     });
     await screen.findByRole("heading", { name: "Revisa lo conversado" });
-    fireEvent.click(screen.getByRole('button', { name: 'Revisar cierre de consulta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar consulta' }));
     const dialog = await screen.findByRole('dialog');
     const history = within(dialog).getByRole('button', { name: 'Cerrar y ver historial' });
     expect(history).toBeDisabled();
@@ -1195,10 +1217,10 @@ describe("consultation save and review workflow", () => {
         await waitFor(()=>expect(screen.getByRole('button',{name:'Agregar objetivo'})).toBeEnabled());
         fireEvent.click(screen.getByRole('button', { name: 'Agregar objetivo' }));
         editObjectiveOutcome(objective);
-            fireEvent.click(screen.getByRole('button', { name: 'Guardar consulta' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
         await waitFor(()=>expect(mocks.draftState.answers['objective:treatment_objective']).toEqual(expect.objectContaining({goals:[expect.objectContaining({outcome:objective})]})));
       }
-      fireEvent.click(screen.getByRole('button', { name: 'Revisar cierre de consulta' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar consulta' }));
       const dialog = await screen.findByRole('dialog');
       fireEvent.click(within(dialog).getByRole('checkbox'));
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar y ver historial' }));
@@ -1218,7 +1240,7 @@ describe("consultation save and review workflow", () => {
       screen.getByRole("combobox", { name: /Confirmación de prueba/ }),
       { target: { value: "Revisado" } },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Revisar cierre de consulta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar consulta' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('checkbox'));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar y ver historial' }));
@@ -1273,7 +1295,7 @@ describe("closing a consultation before the diet workshop", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(mocks.finish).not.toHaveBeenCalled();
     expect(mocks.discard).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Revisar cierre de consulta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar consulta" }));
     const dialog = await screen.findByRole("dialog", { name: "Cerrar consulta" });
     expect(within(dialog).getByRole("checkbox")).not.toBeChecked();
     fireEvent.click(within(dialog).getByRole("checkbox"));
@@ -1369,7 +1391,7 @@ describe("closing a consultation before the diet workshop", () => {
     await openFollowup();
     fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Evolución" })).toHaveAttribute("aria-current", "page"));
-    const finishButtons = screen.getAllByRole("button", { name: "Revisar cierre de consulta" });
+    const finishButtons = screen.getAllByRole("button", { name: "Cerrar consulta" });
     fireEvent.click(finishButtons[finishButtons.length - 1]);
     const dialog = await screen.findByRole("dialog", { name: workshopCloseTitle });
     expect(within(dialog).getByText(/Hay datos obligatorios sin completar/)).toBeVisible();
@@ -1726,7 +1748,7 @@ describe("consultation exit edge cases", () => {
     mocks.begin.mockImplementationOnce(() => new Promise<typeof fixtures.c>(resolve => { resolveStart = resolve; }));
     mount("/app/patients/patient/consultations/new");
     fireEvent.click(await screen.findByRole("button", { name: /Consulta inicial/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Entrevista.*Duración aproximada/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Iniciar consulta" }));
     await waitFor(() => expect(mocks.begin).toHaveBeenCalledOnce());
     const dialog = await requestExit();
     expect(within(dialog).getByRole("button", { name: "Guardar borrador y salir" })).toBeDisabled();

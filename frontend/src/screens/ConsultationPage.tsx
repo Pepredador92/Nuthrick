@@ -1,3 +1,5 @@
+import { keyPointsInterview } from '../../../supabase/functions/_shared/interview-key-points';
+import { resolveMeasurementProfile, type MeasurementProfile } from "@/src/features/consultations/measurementProfiles";
 import {ConsultationDrafts,ConsultationDraftPosition,type ConsultationDraftController,type ConsultationDraftStatus} from '@/src/components/consultations/ConsultationDrafts';
 import {ClinicalStepNotice,type ClinicalCompletion} from '@/src/components/consultations/ClinicalStepNotice';
 import {ClinicalFollowUp} from '@/src/components/consultations/ClinicalFollowUp';
@@ -142,6 +144,22 @@ function readWorkspace(id: string): ConsultationWorkspace | null {
   }
 }
 
+async function resolveTemplateMeasurementProfile(loaded: LoadedTemplate, snapshotName: string) {
+  const visited = new Set<string>();
+  let current: LoadedTemplate | null = loaded;
+  let name = snapshotName;
+  while (current && !visited.has(current.template.id)) {
+    const { id, template_key, source_template_id }: LoadedTemplate["template"] = current.template;
+    visited.add(id);
+    const profile = resolveMeasurementProfile(template_key, name);
+    if (profile) return profile;
+    if (!source_template_id || visited.has(source_template_id)) break;
+    current = await loadTemplateById(source_template_id).catch(() => null);
+    name = current?.template.name ?? "";
+  }
+  return null;
+}
+
 export function ConsultationPage() {
   const { patientId, consultationId } = useParams();
   return <ConsultationEditor key={`${patientId}:${consultationId ?? "new"}`} />;
@@ -163,12 +181,15 @@ function ConsultationEditor() {
     setClinicalDate(date);
   };
   const [snapshot, setSnapshot] = useState<ConsultationSnapshot | null>(null);
+  const [measurementProfile, setMeasurementProfile] = useState<MeasurementProfile | null>(null);
   const [prenatalMeasurements, setPrenatalMeasurements] = useState<PrenatalOptionalField[] | null>(null);
   const [latest, setLatest] = useState<LoadedTemplate | null>(null);
   const [availableTemplates, setAvailableTemplates] = useState<
     LoadedTemplate[]
   >([]);
   const [selectedConsultationType, setSelectedConsultationType] = useState<Consultation["consultation_type"] | null>(null);
+  const [selectedFamily, setSelectedFamily] = useState("");
+  const [selectedVersion, setSelectedVersion] = useState("");
   const selectionDialog = useRef<HTMLDialogElement>(null);
   const selectionOpener = useRef<HTMLButtonElement>(null);
   const [openDrafts, setOpenDrafts] = useState<Consultation[]>([]);
@@ -353,13 +374,15 @@ function ConsultationEditor() {
           : serverValues;
         saveTarget.current={id:consultationForLoad.id,revision:startedSnapshot.revision};
         autosave.reset(saved,nextValues,cachedBase,!!workspace && (workspace.requiresReview || !cachedBase));
+        const matchedProfile = await resolveTemplateMeasurementProfile(loadedTemplate, startedSnapshot.template_name);
         const changedPersonal =
           startedSnapshot.template_id === loadedTemplate.template.id &&
           startedSnapshot.template_version < loadedTemplate.template.version;
         setLatest(
           changedPersonal
             ? loadedTemplate
-            : existingSnapshot && loadedTemplate.template.is_system &&
+            : existingSnapshot && loadedTemplate.template.is_system && !matchedProfile &&
+                !loadedTemplate.template.template_key?.startsWith("system_catalog_") &&
                 (systemTemplate.template.id !== startedSnapshot.template_id ||
                   systemTemplate.template.version > startedSnapshot.template_version)
               ? systemTemplate
@@ -373,6 +396,7 @@ function ConsultationEditor() {
         setConsultation(consultationHistory.current.find((item) => item.id === consultationForLoad.id)!);
         changeClinicalDate(dateInZone(new Date(consultationForLoad.consultation_date), loadedPatient.timezone));
         setSnapshot(startedSnapshot);
+        setMeasurementProfile(matchedProfile);
         setPrenatalMeasurements(startedSnapshot.template_id === loadedTemplate.template.id && !loadedTemplate.template.is_system
           ? loadedTemplate.template.prenatal_optional_measurements ?? null : null);
         setValues(nextValues);
@@ -673,6 +697,7 @@ function ConsultationEditor() {
       saveTarget.current={id:consultation.id,revision:next.revision};
       autosave.reset(saved,nextValues);
       setSnapshot(next);
+      setMeasurementProfile(await resolveTemplateMeasurementProfile(latest, next.template_name));
       setPrenatalMeasurements(latest.template.is_system ? null : latest.template.prenatal_optional_measurements ?? null);
       setValues(nextValues);
       valuesRef.current = nextValues;
@@ -1075,54 +1100,34 @@ function ConsultationEditor() {
     const selectedTemplates = availableTemplates.filter(
       (item) => item.template.consultation_type === selectedConsultationType,
     );
-    const renderChoices = (items: LoadedTemplate[]) =>
-      items.map((item) => {
-        return (
-          <button
-            type="button"
-            key={item.template.id}
-            disabled={busy}
-            className={`consultation-template-choice ${item.template.is_system ? "consultation-template-choice-system" : "consultation-template-choice-personal"}`}
-            onClick={() => void load(item)}
-          >
-            <span className="consultation-template-heading">
-              {item.template.name}
-            </span>
-            {item.template.description ? (
-              <span className="consultation-template-description">
-                {item.template.description}
-              </span>
-            ) : null}
-            <span className="consultation-template-meta">
-              <span className="consultation-template-duration">
-                <Clock3 size={17} aria-hidden="true" />
-                <span>Duración aproximada</span>
-                <strong>{item.template.estimated_duration_minutes ? `${item.template.estimated_duration_minutes} min` : "No definida"}</strong>
-              </span>
-              {item.template.is_default && (
-                <span className="consultation-template-badge consultation-template-default">
-                  Predeterminada
-                </span>
-              )}
-              {item.template.is_system && (
-                <span className="consultation-template-badge consultation-template-system">
-                  Base Nuthrick
-                </span>
-              )}
-              {!item.template.is_system && <span className="consultation-template-badge consultation-template-personal">Diseño propio</span>}
-            </span>
-            {item.template.is_system && (
-              <span className="consultation-template-references">
-                <strong>Referencias normativas de apoyo</strong>
-                <span>NOM-004-SSA3-2012 · Expediente clínico</span>
-                <span>NOM-043-SSA2-2012 · Orientación alimentaria</span>
-                <span className="consultation-template-reference-note">La NOM-008-SSA3-2017 corresponde solo cuando se atiende sobrepeso u obesidad.</span>
-              </span>
-            )}
-            <span className="consultation-template-choose">Usar este diseño <ChevronRight size={16} aria-hidden="true" /></span>
-          </button>
-        );
-      });
+    const families = new Map<string, { label: string; versions: LoadedTemplate[] }>();
+    const byId = new Map(selectedTemplates.map(item => [item.template.id, item]));
+    for (const item of selectedTemplates) {
+      let root = item;
+      const seen = new Set([root.template.id]);
+      while (root.template.source_template_id) {
+        const parent = byId.get(root.template.source_template_id);
+        if (!parent || seen.has(parent.template.id)) break;
+        root = parent;
+        seen.add(root.template.id);
+      }
+      const id = root.template.id;
+      const label = root.template.is_system && (/^system_(initial|follow_up)_v/.test(root.template.template_key ?? "") || /^(consulta|entrevista) (inicial|de seguimiento)$/i.test(root.template.name))
+        ? "Consulta exploratoria"
+        : root.template.name;
+      const family = families.get(id) ?? { label, versions: [] };
+      family.versions.push(item);
+      families.set(id, family);
+    }
+    const familyOptions = [...families].sort(([, a], [, b]) => a.label.localeCompare(b.label, "es"));
+    const familyId = families.has(selectedFamily) ? selectedFamily : familyOptions[0]?.[0] ?? "";
+    const versions = families.get(familyId)?.versions ?? [];
+    const chosen = versions.find(item => item.template.id === selectedVersion)
+      ?? versions.find(item => item.template.is_default)
+      ?? versions.find(item => item.template.id === familyId)
+      ?? versions[0];
+    const activeSections = new Set(chosen?.sections.filter(section => section.is_active).map(section => section.id));
+    const minutes = chosen?.template.estimated_duration_minutes ?? Math.ceil((chosen?.questions.filter(question => question.is_active && activeSections.has(question.section_id)).length ?? 0) / 2);
     return <>{exitDialog}
       <div className="mx-auto max-w-4xl">
         <Link
@@ -1201,15 +1206,11 @@ function ConsultationEditor() {
           </div>
         )}
         <div className="consultation-type-choices mt-6">
-          <button type="button" ref={selectedConsultationType === "initial" ? selectionOpener : null} className="consultation-type-card consultation-type-initial" onClick={(event) => { selectionOpener.current = event.currentTarget; setSelectedConsultationType("initial"); }}>
-            <span className="consultation-type-icon"><ClipboardList size={24} aria-hidden="true" /></span>
-            <span className="consultation-type-content"><strong>Consulta inicial</strong><span>Conoce su historia, hábitos y objetivos.</span></span>
-            <ChevronRight size={20} aria-hidden="true" />
+          <button type="button" ref={selectedConsultationType === "initial" ? selectionOpener : null} className="consultation-type-card consultation-type-initial" onClick={(event) => { selectionOpener.current = event.currentTarget; setSelectedFamily(""); setSelectedVersion(""); setSelectedConsultationType("initial"); }}>
+            <strong>Consulta inicial</strong>
           </button>
-          <button type="button" ref={selectedConsultationType === "follow_up" ? selectionOpener : null} className="consultation-type-card consultation-type-followup" onClick={(event) => { selectionOpener.current = event.currentTarget; setSelectedConsultationType("follow_up"); }}>
-            <span className="consultation-type-icon"><RotateCcw size={24} aria-hidden="true" /></span>
-            <span className="consultation-type-content"><strong>Consulta de seguimiento</strong><span>Revisa avances y acuerdos previos.</span></span>
-            <ChevronRight size={20} aria-hidden="true" />
+          <button type="button" ref={selectedConsultationType === "follow_up" ? selectionOpener : null} className="consultation-type-card consultation-type-followup" onClick={(event) => { selectionOpener.current = event.currentTarget; setSelectedFamily(""); setSelectedVersion(""); setSelectedConsultationType("follow_up"); }}>
+            <strong>Consulta de seguimiento</strong>
           </button>
         </div>
         <p className="mt-5 text-sm text-[#66766f]">
@@ -1222,7 +1223,7 @@ function ConsultationEditor() {
               <h2 id="consultation-design-dialog-title" tabIndex={-1}>
                 Elige un diseño de {selectedConsultationType === "initial" ? "consulta inicial" : "seguimiento"}
               </h2>
-              <p>Compara las preguntas y el tiempo aproximado antes de comenzar.</p>
+              <p>Elige el tipo de entrevista y la versión que quieres usar.</p>
             </div>
             <button type="button" className="nuth-button-secondary consultation-design-dialog-close" aria-label="Cerrar diseños" onClick={() => setSelectedConsultationType(null)}><X size={18} /></button>
           </div>
@@ -1235,7 +1236,37 @@ function ConsultationEditor() {
               {canDiscardDraft(selectedDraft) && <button type="button" className="nuth-button-secondary mt-3 consultation-discard-action" disabled={busy} onClick={() => setDiscardDraft(selectedDraft)}>Eliminar borrador para empezar otra</button>}
             </section>
           ) : selectedTemplates.length ? (
-            <div className="consultation-template-options">{renderChoices(selectedTemplates)}</div>
+            <section className="consultation-template-options">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="grid gap-2 text-sm font-semibold">
+                  Tipo de entrevista
+                  <select className="nuth-input w-full" value={familyId} onChange={event => {
+                    setSelectedFamily(event.target.value);
+                    setSelectedVersion("");
+                  }}>
+                    {familyOptions.map(([id, family]) => <option key={id} value={id}>{family.label}</option>)}
+                  </select>
+                </label>
+                <label className="grid gap-2 text-sm font-semibold">
+                  Versión
+                  <select className="nuth-input w-full" value={chosen?.template.id ?? ""} onChange={event => setSelectedVersion(event.target.value)}>
+                    {versions.map(item => <option key={item.template.id} value={item.template.id}>
+                      {versions.length > 1 && item.template.id === familyId && item.template.is_system ? "Versión completa" : item.template.id === familyId ? families.get(familyId)?.label : item.template.name}
+                    </option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="consultation-interview-estimate inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3 py-2" role="status">
+                  <Clock3 size={20} aria-hidden="true" />
+                  <span className="text-sm font-semibold">Tiempo estimado de la entrevista:</span>
+                  <strong className="text-xl tabular-nums">{minutes} min</strong>
+                </p>
+                <button type="button" className="nuth-button" disabled={busy || !chosen} onClick={() => { if (chosen) void load(chosen); }}>
+                  Iniciar consulta
+                </button>
+              </div>
+            </section>
           ) : (
             <section className="consultation-no-designs">
               <ClipboardList size={22} aria-hidden="true" />
@@ -1325,23 +1356,6 @@ function ConsultationEditor() {
               <SlidersHorizontal size={15} />
               Configurar diseño de entrevista
             </Link>
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2.5 text-xs font-semibold"
-              disabled={busy || saving}
-              onClick={() =>
-                void saveAll().then((ok) => {
-                  if (ok) setNotice("Borrador guardado.");
-                })
-              }
-            >
-              {saving ? (
-                <LoaderCircle className="animate-spin" size={15} />
-              ) : (
-                <Save size={15} />
-              )}
-              Guardar
-            </button>
           </div>
         </div>
       </header>
@@ -1364,11 +1378,6 @@ function ConsultationEditor() {
           onConfirm={destination => void saveFromClose(destination)}
         />
       )}
-      <div className="sticky top-0 z-20 mt-4 flex flex-wrap justify-end gap-2 rounded-xl bg-[#f7faf8]/95 p-2 backdrop-blur">
-        <ConsultationNotes patientId={patient.id} consultationId={consultation.id} onSaved={refreshObservations} />
-        <button type="button" className="nuth-button" disabled={busy || saving} onClick={()=>void saveAll().then(ok=>{if(ok)setNotice("Avance de la consulta guardado.");})}><Save size={16}/>Guardar consulta</button>
-        <button type="button" className="nuth-button-secondary" disabled={busy || saving} onClick={() => reviewClose()}><ClipboardCheck size={16} />Revisar cierre de consulta</button>
-      </div>
       <nav className="consultation-step-nav" aria-label="Módulos de la consulta">
         {consultationSteps.map((step, index) => <button key={step.key} type="button" aria-current={module === step.key ? 'page' : undefined} disabled={busy} onClick={() => void goModule(step.key)}><span aria-hidden="true">{index + 1}</span>{step.label}</button>)}
         <button type="button" disabled={busy || saving} onClick={reviewClose}><Salad size={15} />Taller de dietas</button>
@@ -1473,7 +1482,7 @@ function ConsultationEditor() {
       {measurementsOpened && (
         <div data-consultation-module="measurements" tabIndex={-1} className="mt-6" hidden={module !== "measurements"}>
           <ConsultationMeasurements key={consultation.id} consultation={consultation} patient={patient}
-            onPendingChange={setMeasurementsPending} onPatientChange={setPatient}
+            onPendingChange={setMeasurementsPending} onPatientChange={setPatient} suggestedProfile={measurementProfile}
             prenatal={{
               clinicalDate, answers: values, prenatalFields: prenatalMeasurements, beforeSave: saveAll,
               openInterview: () => {
@@ -1546,7 +1555,7 @@ function ConsultationEditor() {
             )}
           </div>
         )}
-        <InterviewWorkspace templateName={snapshot.template_name} sections={sections} values={values} active={active} busy={busy} onSection={(index) => void goTo(index)} headingRef={heading} reviewLabel="Revisar entrevista">
+        <InterviewWorkspace sections={sections} active={active} busy={busy} onSection={(index) => void goTo(index)} headingRef={heading} reviewLabel="Revisar entrevista">
             {reviewing ? (
               <div className="interview-review-card">
                 <p className="mt-3 text-sm leading-6 text-[#718176]">
@@ -1605,13 +1614,29 @@ function ConsultationEditor() {
             )}
         </InterviewWorkspace>
       </div>
-      <footer className="fixed inset-x-0 bottom-0 z-30 border-t border-[#dfe5e1] bg-white/95 px-3 py-3 backdrop-blur lg:left-[250px]">
-        <div className="interview-footer-inner">
-          <button type="button" className="nuth-button-secondary !px-3 !text-xs sm:!text-sm" disabled={busy || (module === 'interview' && active === 0) || (module === 'recall' && recallNavigation?.busy)} onClick={() => void previousStep()}><ChevronLeft size={15} />Anterior</button>
-          <div className="interview-next-step"><strong>{nextStepLabel()}</strong>{saveReview && !closeOpen && !exitDialog
+      <footer aria-label="Acciones de la consulta" className="consultation-fixed-footer fixed inset-x-0 bottom-0 z-30 border-t border-[#dfe5e1] bg-white/95 px-3 py-2 backdrop-blur lg:left-[250px]">
+        <div className="consultation-footer-layout">
+          <div className="consultation-footer-status">
+            {saveReview && !closeOpen && !exitDialog
             ? <button type="button" className="text-sm underline underline-offset-2" onClick={() => document.getElementById("consultation-save-review")?.focus()}>Revisar el guardado</button>
-            : <span role="status">{saveError ? 'Pendiente de sincronizar' : saving ? 'Guardando… puedes continuar' : module === 'recall' && recallNavigation?.busy ? 'Procesando el recordatorio…' : measurementsPending && module === 'measurements' ? 'Guarda las mediciones para continuar' : laboratoriesPending && module === 'laboratories' ? 'Guarda los estudios para continuar' : module === 'recall' && recallNavigation?.open && recallNavigation.stage === 0 && recallNavigation.nextDisabled ? 'Calcula el consumo con IA o agrega un alimento manualmente para continuar' : recallPending && module === 'recall' ? 'Confirma el recordatorio antes del cierre' : dirty ? 'Cambios sin guardar' : 'Cambios guardados'}</span>}</div>
-          <button type="button" className="nuth-button !px-3 !text-xs sm:!text-sm" disabled={busy || (module === 'measurements' && measurementsPending) || (module === 'laboratories' && laboratoriesPending) || (module === 'recall' && recallNavigation?.open && recallNavigation.nextDisabled)} onClick={() => void nextStep()}>{module === 'evolution' ? 'Revisar cierre de consulta' : module === 'recall' && recallNavigation?.open && recallNavigation.stage === 2 ? recallNavigation.saving ? 'Guardando…' : 'Confirmar recordatorio' : 'Siguiente'}<ChevronRight size={15} /></button>
+            : <span role="status">{saveError ? 'Pendiente de sincronizar' : saving ? 'Guardando… puedes continuar' : module === 'recall' && recallNavigation?.busy ? 'Procesando el recordatorio…' : measurementsPending && module === 'measurements' ? 'Guarda las mediciones para continuar' : laboratoriesPending && module === 'laboratories' ? 'Guarda los estudios para continuar' : module === 'recall' && recallNavigation?.open && recallNavigation.stage === 0 && recallNavigation.nextDisabled ? 'Calcula el consumo con IA o agrega un alimento manualmente para continuar' : recallPending && module === 'recall' ? 'Confirma el recordatorio antes del cierre' : dirty ? 'Cambios sin guardar' : 'Cambios guardados'}</span>}
+          </div>
+          <div className="consultation-footer-actions">
+            <ConsultationNotes patientId={patient.id} consultationId={consultation.id} onSaved={refreshObservations} keyPointsRevision={consultation.status === "draft" && keyPointsInterview(snapshot.structure.sections, JSON.parse(savedEncoded)).eligible ? snapshot.revision : null} />
+            <button type="button" className="nuth-button" disabled={busy || saving} onClick={() => void saveAll().then(ok => { if (ok) setNotice("Avance de la consulta guardado."); })}>
+              {saving ? <LoaderCircle className="animate-spin" size={16} aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}Guardar
+            </button>
+            <button type="button" className="nuth-button-secondary" disabled={busy || saving} onClick={() => reviewClose()}>
+              <ClipboardCheck size={16} aria-hidden="true" />Cerrar consulta
+            </button>
+          </div>
+          <div className="consultation-footer-previous">
+            <button type="button" className="nuth-button-secondary !px-3 !text-xs sm:!text-sm" disabled={busy || (module === 'interview' && active === 0) || (module === 'recall' && recallNavigation?.busy)} onClick={() => void previousStep()}><ChevronLeft size={15} />Anterior</button>
+          </div>
+          {module !== "evolution" && <div className="consultation-footer-next">
+            <small>{nextStepLabel()}</small>
+            <button type="button" className="nuth-button !px-3 !text-xs sm:!text-sm" disabled={busy || (module === 'measurements' && measurementsPending) || (module === 'laboratories' && laboratoriesPending) || (module === 'recall' && recallNavigation?.open && recallNavigation.nextDisabled)} onClick={() => void nextStep()}>{module === 'recall' && recallNavigation?.open && recallNavigation.stage === 2 ? recallNavigation.saving ? 'Guardando…' : 'Confirmar recordatorio' : 'Siguiente'}<ChevronRight size={15} /></button>
+          </div>}
         </div>
       </footer>
     </div></ConsultationDrafts></>

@@ -1,3 +1,4 @@
+import type { MeasurementProfile } from "@/src/features/consultations/measurementProfiles";
 import { supabase } from "@/src/lib/supabase";
 import type { Consultation } from "@/src/types/domain";
 
@@ -60,7 +61,7 @@ const defaultWorkspaceCodes = [
 ];
 
 export async function loadConsultationMeasurements(consultation: Consultation) {
-  const [catalogResult, valuesResult, workspaceResult, itemsResult, followupResult, followupItemsResult, previousValuesResult] = await Promise.all([
+  const [catalogResult, valuesResult, workspaceResult, itemsResult, followupResult, followupItemsResult, previousValuesResult, patientWorkspaceResult, previousPrenatalWorkspaceResult] = await Promise.all([
     supabase
       .from("measurement_types")
       .select("*")
@@ -91,8 +92,15 @@ export async function loadConsultationMeasurements(consultation: Consultation) {
       .neq("consultation_id", consultation.id)
       .lt("measured_at", consultation.consultation_date)
       .order("measured_at", { ascending: false }),
+    supabase.from("patient_measurement_workspaces").select("profile, measurement_ids")
+      .eq("patient_id", consultation.patient_id).maybeSingle(),
+    supabase.from("consultations").select("prenatal_workspace_ids")
+      .eq("patient_id", consultation.patient_id).neq("id", consultation.id)
+      .is("deleted_at", null).neq("status", "cancelled").not("prenatal_workspace_ids", "is", null)
+      .lt("consultation_date", consultation.consultation_date)
+      .order("consultation_date", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  if (catalogResult.error || valuesResult.error || workspaceResult.error || itemsResult.error || followupResult.error || followupItemsResult.error || previousValuesResult.error)
+  if (catalogResult.error || valuesResult.error || workspaceResult.error || itemsResult.error || followupResult.error || followupItemsResult.error || previousValuesResult.error || patientWorkspaceResult.error || previousPrenatalWorkspaceResult.error)
     throw new Error("No pudimos cargar las mediciones de esta consulta.");
   const catalog = catalogResult.data as CatalogMeasurement[];
   const workspaceIds = workspaceResult.data
@@ -102,6 +110,8 @@ export async function loadConsultationMeasurements(consultation: Consultation) {
         .filter((id): id is string => Boolean(id));
   return {
     catalog,
+    previousPrenatalWorkspace: previousPrenatalWorkspaceResult.data?.prenatal_workspace_ids as string[] | null | undefined,
+    patientWorkspace: patientWorkspaceResult.data as { profile: MeasurementProfile; measurement_ids: string[] } | null,
     values: valuesResult.data as ConsultationMeasurement[],
     workspaceIds,
     hasFollowup: Boolean(followupResult.data),
@@ -111,6 +121,20 @@ export async function loadConsultationMeasurements(consultation: Consultation) {
       return latest;
     }, {}),
   };
+}
+
+export async function savePatientMeasurementWorkspace(patientId: string, profile: MeasurementProfile, ids: string[]) {
+  const { error } = await supabase.from("patient_measurement_workspaces").upsert({
+    patient_id: patientId, profile, measurement_ids: [...new Set(ids)],
+  });
+  if (error) throw new Error("No pudimos guardar el espacio de este paciente.");
+}
+
+export async function savePrenatalSupplementaryMeasurements(consultationId: string, values: Record<string, string | number | boolean | null>) {
+  const { error } = await supabase.rpc("save_prenatal_supplementary_measurements", {
+    p_consultation_id: consultationId, p_values: values,
+  });
+  if (error) throw new Error("No pudimos guardar las mediciones adicionales.");
 }
 
 export async function saveMeasurementWorkspace(measurementTypeIds: string[]) {

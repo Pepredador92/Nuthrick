@@ -1549,7 +1549,7 @@ export function PatientDetailPage() {
                 Ver evolución
               </button>
             </div>
-            <div className="mt-5"><PatientEvolutionCharts key={patient.id} patientId={patient.id} prenatalPatient={patient} references={progressReferences} onReferencesChange={setProgressReferences} onOpenEvolution={() => setEvolutionExportOpen(true)} /></div>
+            <div className="mt-5"><PatientEvolutionCharts key={patient.id} patientId={patient.id} prenatalPatient={patient} revision={consultations.map(({ id, updated_at }) => `${id}:${updated_at}`).join(",")} references={progressReferences} onReferencesChange={setProgressReferences} onOpenEvolution={() => setEvolutionExportOpen(true)} /></div>
           </section>
         </main>
       </div>

@@ -135,7 +135,7 @@ export async function listAvailableTemplates(
     .select("id")
     .eq("consultation_type", type)
     .or(
-      `is_system.eq.false,template_key.eq.${canonicalSystemTemplateKeys[type]}`,
+      `is_system.eq.false,template_key.eq.${canonicalSystemTemplateKeys[type]},template_key.like.system_catalog_*`,
     )
     .order("is_default", { ascending: false })
     .order("is_system", { ascending: true })
@@ -144,11 +144,15 @@ export async function listAvailableTemplates(
   if (!includeInactive) query = query.eq("is_active", true);
   const { data, error } = await query;
   fail(error, "No pudimos cargar las plantillas disponibles.");
-  return Promise.all(
+  const loaded = await Promise.all(
     (data ?? []).map((item) =>
       loadTemplateById(item.id, includeInactiveContent),
     ),
   );
+  if (includeInactive || includeInactiveContent) return loaded;
+  return loaded.filter(item => item.sections.some(section =>
+    section.is_active && item.questions.some(question => question.is_active && question.section_id === section.id),
+  ));
 }
 
 export const listAvailableSystemTemplates = listAvailableTemplates;
@@ -478,6 +482,29 @@ export async function renameConsultation(
 
 export const listTemplate = (type: Consultation["consultation_type"]) =>
   loadActiveTemplate(type, true);
+
+export async function createBlankTemplate(
+  type: Consultation["consultation_type"],
+  templateKey: string,
+  sourceTemplateId: string | null = null,
+): Promise<LoadedTemplate> {
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  fail(authError);
+  if (!user) throw new Error("Inicia sesión para crear una entrevista.");
+  const { data, error } = await supabase.from("consultation_templates").insert({
+    professional_id: user.id,
+    template_key: templateKey,
+    name: type === "initial" ? "Nueva entrevista inicial" : "Nueva entrevista de seguimiento",
+    consultation_type: type,
+    version: 1,
+    source_template_id: sourceTemplateId,
+    is_system: false,
+    is_default: false,
+    is_active: true,
+  }).select("*").single();
+  fail(error, "No pudimos crear la entrevista.");
+  return { template: data as ConsultationTemplate, sections: [], questions: [] };
+}
 
 export async function createPersonalTemplateCopy(
   source: LoadedTemplate,

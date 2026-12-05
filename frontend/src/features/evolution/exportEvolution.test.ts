@@ -1,3 +1,4 @@
+import { withMeasurementProfileSeries } from "./measurementProfileSeries";
 import { describe, expect, it } from "vitest";
 import { evolutionTextExport, exportableSeries, numericPoints, progressMetrics, reportSeries } from "./exportEvolution";
 import type { LongitudinalHistory } from "./longitudinal";
@@ -50,6 +51,19 @@ describe("evolution export", () => {
     expect(text).toContain("Peso");
     expect(text).toContain("64.5 kg");
     expect(text).not.toContain("Nota cualitativa");
+  });
+
+  it("uses the same derived weight series for the patient profile and text export", () => {
+    const first = history.series[0].points[0];
+    const second = { ...first, consultation_id: "two", consultation_date: "2026-09-08T12:00:00Z", raw_value: 63.5 };
+    const result = withMeasurementProfileSeries({
+      consultations: [],
+      series: [{ ...history.series[0], conceptCode: "weight", points: [first, second] }],
+    }, "weight");
+    const rate = result.series.find(item => item.id.startsWith("profile:rate:"));
+    expect(rate?.points.map(point => point.raw_value)).toEqual([-1]);
+    expect(result.measurementProfile?.seriesIds).toContain(rate?.id);
+    expect(evolutionTextExport(patient, result, { seriesIds: [rate!.id] }, professional)).toContain("-1 kg/semana");
   });
 
   it("does not plot an absent or qualitative value at zero", () => {

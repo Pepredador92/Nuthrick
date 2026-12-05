@@ -11,5 +11,5 @@ const router = createMemoryRouter([{
     { path: '/app/patients/:patientId', element: <section><h1>Ficha del paciente de demostración</h1><Link className="nuth-button mt-5" to="/app/patients/patient/consultations/new">Nueva consulta</Link></section> },
     { path: '/app/messages', element: <section><h1>Mensajes de demostración</h1><Link className="nuth-button mt-5" to="/app/patients/patient">Volver al paciente</Link></section> },
   ],
-}], { initialEntries: ['/app/patients/patient', '/app/patients/patient/consultations/demo'] });
+}], { initialEntries: new URLSearchParams(location.search).has('patient') ? ['/app/patients/patient'] : ['/app/patients/patient', '/app/patients/patient/consultations/demo'] });
 createRoot(document.getElementById('root')!).render(<main style={{ padding: '20px clamp(14px, 3vw, 40px)' }}><div className="mb-4 flex justify-between text-xs"><span>Vista previa · Datos de demostración · Sin guardado ni consumo real</span><ThemeSwitcher /></div><RouterProvider router={router} /></main>);

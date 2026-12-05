@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { InterviewWorkspace, InterviewQuestionCard } from '../../src/components/consultations/InterviewWorkspace';
 import { QuestionField } from '../../src/components/consultations/QuestionField';
 import { InterviewReview } from '../../src/components/consultations/InterviewReview';
-import { initialInterview, interviewTemplateName } from '../../src/features/consultations/interviewTemplate';
+import { initialInterview } from '../../src/features/consultations/interviewTemplate';
 import { matchesCondition, type Answers } from '../../src/features/consultations/questionnaire';
 import { ThemeSwitcher } from '../../src/features/theme/ThemeSwitcher';
 import '../../app/globals.css';
@@ -17,7 +17,7 @@ function Preview() {
     <div className="consultation-workspace">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><p className="text-xs">Vista previa · Datos de demostración · Sin guardado real</p><ThemeSwitcher compact /></div>
       <header className="rounded-3xl p-6 text-white"><p className="text-xs uppercase tracking-widest">Consulta inicial · Entrevista</p><h1 className="mt-2 text-2xl font-semibold">Paciente de demostración</h1><p className="mt-2 text-sm">Escucha, registra y continúa a tu ritmo.</p></header>
-      <InterviewWorkspace templateName={interviewTemplateName} sections={sections} values={values} active={active} busy={false} onSection={goTo}>
+      <InterviewWorkspace sections={sections} active={active} busy={false} onSection={goTo}>
         {active === sections.length ? <div className="interview-review-card"><InterviewReview structure={initialInterview} values={values} onSection={goTo} showEmpty /></div> : <fieldset className="interview-question-grid">
           {sections[active].questions.filter(q => matchesCondition(q.visibility_condition, values)).map(question => <InterviewQuestionCard key={question.question_key} question={question}><QuestionField question={question} value={values[question.question_key]} onChange={value => setValues(previous => ({ ...previous, [question.question_key]: value }))} /></InterviewQuestionCard>)}
         </fieldset>}

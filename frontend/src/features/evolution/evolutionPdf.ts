@@ -1,3 +1,4 @@
+import { compositionLoss } from "./bodyComposition";
 import { jsPDF } from "jspdf";
 import { documentColors, documentRgb } from "../../../../supabase/functions/agenda/document-layout";
 import type { Patient } from "@/src/types/domain";
@@ -99,12 +100,13 @@ export async function buildEvolutionPdf(patient: Patient, history: LongitudinalH
   cursor = layout.y;
   const appendix: Array<{ title: string; details: string[] }> = [];
 
+  const useAdultReferences = history.measurementProfile?.profile !== "pediatric" && !history.prenatal?.current;
   const drawLineChart = (item: LongitudinalSeries) => {
     const points = numericPoints(item), latest = points.at(-1)!;
-    const classifications = classificationSummary(item, history.series, references);
-    const classification = classifications.displayed?.classification;
-    const classifiedPoint = classifications.displayed?.point;
-    const weight = item.conceptCode === "weight" ? weightReference(latest, history.series, references) : null;
+    const classifications = useAdultReferences ? classificationSummary(item, history.series, references) : null;
+    const classification = classifications?.displayed?.classification;
+    const classifiedPoint = classifications?.displayed?.point;
+    const weight = useAdultReferences && item.conceptCode === "weight" ? weightReference(latest, history.series, references) : null;
     const title = lines(item.label, width - 52, 10);
     const provenance = lines(`${points.length} registros · ${item.unit || "Medición registrada"}`, width - 12, 8);
     const headerHeight = Math.max(14, title.length * 4.7 + 5) + provenance.length * 3.3;
@@ -112,14 +114,15 @@ export async function buildEvolutionPdf(patient: Patient, history: LongitudinalH
     if (weight?.interval) notes.push(`Intervalo por IMC adulto: ${formatReferenceNumber(weight.interval.lower)} a <${formatReferenceNumber(weight.interval.upper)} kg · talla ${weight.interval.heightCm} cm · OMS`);
     if (weight?.recorded) notes.push(`Referencia registrada: ${formatReferenceNumber(weight.recorded.value)} kg${weight.recorded.method ? ` · ${weight.recorded.method}` : ""}`);
     if (weight?.target) notes.push(`Objetivo elegido: ${formatReferenceNumber(weight.target.value)} kg · IMC ${weight.target.bmi}`);
-    if (classifications.current?.reason) notes.push(`Sin clasificación en esta consulta: ${classifications.current.reason}`);
-    if (classifications.isHistorical && classifiedPoint) notes.push(`${classifications.historicalLabel} · ${formatPatientDate(classifiedPoint.consultation_date)} · ${classifiedPoint.display_value} ${classifiedPoint.unit ?? ""}`);
+    if (classifications?.current?.reason) notes.push(`Sin clasificación en esta consulta: ${classifications?.current.reason}`);
+    if (classifications?.isHistorical && classifiedPoint) notes.push(`${classifications.historicalLabel} · ${formatPatientDate(classifiedPoint.consultation_date)} · ${classifiedPoint.display_value} ${classifiedPoint.unit ?? ""}`);
     if (classification) notes.push(`${classification.origin}: ${classification.label} · ${classification.source}`);
     if (item.provenance) notes.unshift(`Método: ${item.provenance}`);
     const bandHeight = classification?.bands.length ? 11 : 0;
     const weightBarHeight = weight && (weight.recorded || weight.interval || weight.target) ? 11 : 0;
-    const classificationLines = classification ? lines(`${classifications.isHistorical ? "Última clasificación registrada" : "Clasificación registrada"}: ${classification.label}`, width - 12, 8) : [];
-    const detailHeight = classificationLines.length * 4 + bandHeight + weightBarHeight;
+    const classificationLines = classification ? lines(`${classifications?.isHistorical ? "Última clasificación registrada" : "Clasificación registrada"}: ${classification.label}`, width - 12, 8) : [];
+    const loss = item.conceptCode === "fat_mass_lost" ? compositionLoss(latest) : null;
+    const detailHeight = classificationLines.length * 4 + bandHeight + weightBarHeight + (loss?.split ? 14 : 0);
     const height = headerHeight + detailHeight + 49;
     card(height);
     text(title, margin + 6, cursor + 7, 10, true);
@@ -127,6 +130,17 @@ export async function buildEvolutionPdf(patient: Patient, history: LongitudinalH
     text(shortDate(latest.consultation_date), margin + width - 6, cursor + 13, 6.5, false, muted, "right");
     text(provenance, margin + 6, cursor + headerHeight - provenance.length * 3.3, 7, false, muted);
     let detailY = cursor + headerHeight + 1;
+    if (loss?.split) {
+      const x = margin + 6, barWidth = width - 12;
+      const ratio = loss.fatKg / loss.total, fatPercent = Math.round(ratio * 100);
+      text(`Composición del peso perdido · ${formatReferenceNumber(loss.total)} kg`, x, detailY, 8, true);
+      pdf.setFillColor(82, 105, 128);
+      if (ratio > 0) pdf.rect(x, detailY + 2, barWidth * ratio, 3, "F");
+      pdf.setFillColor(206, 119, 24);
+      if (ratio < 1) pdf.rect(x + barWidth * ratio, detailY + 2, barWidth * (1 - ratio), 3, "F");
+      text(`Masa grasa: ${formatReferenceNumber(loss.fatKg)} kg (${fatPercent}%) · Masa libre de grasa: ${formatReferenceNumber(loss.leanKg)} kg (${100 - fatPercent}%)`, x, detailY + 9, 7, false, muted);
+      detailY += 14;
+    }
     if (classificationLines.length) { text(classificationLines, margin + 6, detailY, 8, true, muted); detailY += classificationLines.length * 4; }
     if (classification?.bands.length) {
       const barX = margin + 6, barW = width - 12;
@@ -174,7 +188,7 @@ export async function buildEvolutionPdf(patient: Patient, history: LongitudinalH
     });
     text(`${points.length} registros · Método y unidades conservados`, margin + 6, cursor + height - 3.5, 6.5, false, muted);
     cursor += height + 6;
-    const classifiedHistory = classifications.history.flatMap(({ point, classification: saved, reason }) => {
+    const classifiedHistory = (classifications?.history ?? []).flatMap(({ point, classification: saved, reason }) => {
       const detail = saved ? `${saved.label} · ${saved.source}` : reason ? `Sin clasificación: ${reason}` : null;
       return detail ? [`${shortDate(point.consultation_date)} · ${point.display_value} ${point.unit ?? ""} · ${detail}`] : [];
     });
@@ -235,8 +249,8 @@ export async function buildEvolutionPdf(patient: Patient, history: LongitudinalH
   if (!series.length && !prenatalCount) flowText("No se seleccionaron indicadores numéricos para graficar.");
   layout.y = cursor;
   layout.contacts();
-  const usesWeight = series.some((item) => item.conceptCode === "weight" && item.points.some((point) => weightReference(point, history.series, references).interval));
-  const usesGallagher = series.some((item) => references.gallagherSeriesIds.includes(item.id));
+  const usesWeight = useAdultReferences && series.some((item) => item.conceptCode === "weight" && item.points.some((point) => weightReference(point, history.series, references).interval));
+  const usesGallagher = useAdultReferences && series.some((item) => references.gallagherSeriesIds.includes(item.id));
   const sources: string[] = [];
   if (usesWeight) sources.push("Peso por IMC: OMS, intervalo adulto 18.5 a <25. El objetivo individual es elegido por el profesional. who.int/data/nutrition/nlis/info/malnutrition-in-women");
   if (usesGallagher) sources.push("Gallagher et al. (2000), tabla 4. doi:10.1093/ajcn/72.3.694. Comparación orientativa seleccionada por el profesional según población, edad, sexo y método; conserva la clasificación histórica registrada. No constituye diagnóstico.");

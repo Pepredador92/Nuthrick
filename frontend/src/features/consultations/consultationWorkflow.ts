@@ -1,4 +1,6 @@
 import type { ConsultationSnapshotStructure } from '@/src/types/domain';
+import { objectiveKeys, followupKeys, questionModule } from '../../../../supabase/functions/_shared/interview-key-points';
+export { objectiveKeys, followupKeys, questionModule };
 import { initialInterview } from './interviewTemplate';
 
 type Section = ConsultationSnapshotStructure['sections'][number];
@@ -11,16 +13,6 @@ export const consultationSteps: { key: ConsultationModule; label: string }[] = [
   { key: 'clinical', label: 'Revisión clínica, PES y objetivos' },
   { key: 'evolution', label: 'Evolución' },
 ];
-export const objectiveKeys = ['objectives', 'treatment_objective', 'next_objectives'];
-export const followupKeys = ['next_appointment','followup_indicators','followup_plan'];
-const clinicalKeys = new Set([...objectiveKeys, ...followupKeys, 'nutrition_assessment', 'clinical_notes', 'first_actions', 'adjustments', 'professional_notes', 'recommendations', 'patient_instructions', 'next_appointment', 'measurement_notes', 'indicator_progress']);
-
-export function questionModule(key: string): 'interview' | 'recall' | 'clinical' {
-  if (key.startsWith('recall_')) return 'recall';
-  if (key.startsWith('pes_') || clinicalKeys.has(key)) return 'clinical';
-  return 'interview';
-}
-
 /** Presentation only: preserve every saved question, label, condition and answer key. */
 export function workflowSections(structure: ConsultationSnapshotStructure, module: 'interview' | 'recall' | 'clinical') {
   return structure.sections.flatMap(section => {

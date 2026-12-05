@@ -1,3 +1,5 @@
+import { compositionLoss } from "@/src/features/evolution/bodyComposition";
+import { measurementProfiles } from "@/src/features/consultations/measurementProfiles";
 import { availablePrenatalCharts } from "@/src/features/evolution/prenatalEvolution";
 import type { Patient } from "@/src/types/domain";
 import { PatientPrenatalEvolution } from "./PatientPrenatalEvolution";
@@ -270,11 +272,34 @@ export function EvolutionChartCard({
   compact?: boolean;
 }) {
   if (series.visualization === "somatochart") return <SomatochartCard series={series} compact={compact} />;
-  return <LineChartCard series={series} compact={compact} />;
+  const loss = series.conceptCode === "fat_mass_lost" ? compositionLoss(numericPoints(series).at(-1)) : null;
+  if (!loss) return <LineChartCard series={series} compact={compact} />;
+  const fatPercent = loss.split ? Math.round(100 * loss.fatKg / loss.total) : 0;
+  const format = (value: number) => value.toLocaleString("es-MX", { maximumFractionDigits: 2 });
+  return <div className="min-w-0 space-y-2">
+    <section className="rounded-xl border border-[#d9e7df] p-3" aria-label="Composición del cambio de peso">
+      <h4 className="text-sm font-semibold">Composición del cambio de peso</h4>
+      {loss.split && <>
+        <p className="my-1 text-xl font-semibold">{format(loss.total)} kg perdidos</p>
+        <div className="flex h-4 w-full overflow-hidden rounded-full" role="img" aria-label={`${fatPercent}% masa grasa y ${100 - fatPercent}% masa libre de grasa`}>
+          <span style={{ width: `${fatPercent}%`, background: "#526980" }} />
+          <span style={{ width: `${100 - fatPercent}%`, background: "#ce7718" }} />
+        </div>
+      </>}
+      <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
+        <div><dt>Masa grasa {loss.fatKg < 0 ? "ganada" : "perdida"}</dt><dd className="font-semibold">{format(Math.abs(loss.fatKg))} kg{loss.split && ` · ${fatPercent}%`}</dd></div>
+        <div><dt>Masa libre de grasa {loss.leanKg < 0 ? "ganada" : "perdida"}</dt><dd className="font-semibold">{format(Math.abs(loss.leanKg))} kg{loss.split && ` · ${100 - fatPercent}%`}</dd></div>
+      </dl>
+      <p className="mt-2 text-xs">Desde la primera medición comparable. La masa libre de grasa incluye más que músculo.</p>
+    </section>
+    <LineChartCard series={series} compact={compact} />
+  </div>;
 }
 
 function preferredSeries(history: LongitudinalHistory) {
   const all = graphableSeries(history);
+  const suggested = new Set(history.measurementProfile?.seriesIds);
+  if (suggested.size) return [...all.filter(series => suggested.has(series.id)), ...all.filter(series => !suggested.has(series.id))];
   const preferred = ["peso", "imc"]
     .map((term) => all.find((series) => series.label.toLocaleLowerCase().includes(term)))
     .filter((series): series is LongitudinalSeries => Boolean(series));
@@ -286,12 +311,14 @@ export function PatientEvolutionCharts({
   patientId,
   prenatalPatient,
   onOpenEvolution,
+  revision,
   references = emptyProgressReferences,
   onReferencesChange,
 }: {
   patientId: string;
   prenatalPatient?: Pick<Patient, "birth_date" | "height_cm">;
   onOpenEvolution: () => void;
+  revision?: string;
   references?: ProgressReferenceOptions;
   onReferencesChange?: (value: ProgressReferenceOptions) => void;
 }) {
@@ -316,7 +343,7 @@ export function PatientEvolutionCharts({
     return () => window.clearTimeout(timer);
     // The chart collection follows the patient whose profile is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patientId, prenatalPatient?.birth_date, prenatalPatient?.height_cm]);
+  }, [patientId, prenatalPatient?.birth_date, prenatalPatient?.height_cm, revision]);
   const series = useMemo(() => (history ? preferredSeries(history) : []), [history]);
 
   const prenatal = history?.prenatal;
@@ -337,10 +364,12 @@ export function PatientEvolutionCharts({
     <div className="min-w-0 space-y-4">
       {prenatal && (prenatalIds.length ? <PatientPrenatalEvolution evolution={prenatal.evolution} ids={prenatalIds} />
         : <p className="text-sm text-[#60766a]">Guarda el peso pregestacional y las mediciones de este embarazo para ver su evolución.</p>)}
-      {!prenatal?.current && <>
+      {!prenatal?.current && history?.measurementProfile?.profile !== "pediatric" && <>
         {onReferencesChange && <ProgressReferenceControls series={series} value={references} onChange={onReferencesChange} />}
         <ClinicalProgressSummary series={series} contextSeries={history?.series} references={references} />
       </>}
+      {history?.measurementProfile && history.measurementProfile.profile !== "prenatal" && history.measurementProfile.seriesIds.length > 0 &&
+        <p className="text-sm font-semibold">Seguimiento · {measurementProfiles[history.measurementProfile.profile].label}</p>}
       {series.length > 0 && <><div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]">
         <label className="min-w-0 text-xs font-semibold text-[#60766a]">Buscar una gráfica
           <input className="nuth-input mt-1" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Peso, cintura, pliegue…" />
