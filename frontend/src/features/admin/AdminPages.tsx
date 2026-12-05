@@ -211,43 +211,33 @@ export function AdminHome() {
         text="Gestiona profesionales, accesos y capacidades desde un solo lugar."
       />
       <Ready data={data} error={error}>
-        <div className="admin-metrics">
-          {[
-            ["Profesionales registrados", data?.registered],
-            ["Activos", data?.active],
-            ["En prueba", data?.trial],
-            ["Suspendidos", data?.suspended],
-          ].map(([label, n]) => (
-            <div className="admin-metric" key={label}>
-              <p>{label}</p>
-              <strong>{n}</strong>
-            </div>
-          ))}
+        <div className="admin-home-metrics-stack">
+          <RegistrationJourneyStats accessSummary={(newProfessionalsToday) => (
+          <>
+          <section className="admin-card journey-category" aria-labelledby="admin-professionals-summary">
+            <h2 id="admin-professionals-summary" className="admin-home-metrics-title">Profesionales y estado de acceso</h2>
+            <dl className="admin-home-summary">
+              {[
+                ["Profesionales registrados", data?.registered],
+                ["Activos", data?.active],
+                ["En prueba", data?.trial],
+                ["Suspendidos", data?.suspended],
+              ].map(([label, n]) => (
+                <div key={label} className={label === "Profesionales registrados" ? "admin-registered-highlight" : undefined}>
+                  <dt>{label}</dt>
+                  <dd>{n}
+                    {label === "Profesionales registrados" && (newProfessionalsToday ?? 0) > 0 && (
+                      <span className="admin-new-professionals">+{newProfessionalsToday} hoy</span>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <SiteVisitStats />
+          </>
+          )} />
         </div>
-        <div className="admin-grid">
-          {[
-            [
-              "professionals",
-              "Profesionales",
-              "Revisa cuentas, vigencia y excepciones.",
-            ],
-            ["plans", "Planes", "Decide qué incluye cada acceso."],
-            ["access", "Accesos", "Otorga pruebas y crea códigos beta."],
-            ["credits", "IA y créditos", "Consulta consumo y ajusta créditos."],
-            ["support", "Atención a nutriólogos", "Responde dudas y consulta el historial de soporte."],
-            ["prospects", "Atención a prospectos", "Atiende a quienes escriben desde la página de inicio."],
-          ].map(([path, title, text]) => (
-            <Link className="admin-card" to={`/admin/${path}`} key={path}>
-              <div className="flex justify-between">
-                <h2>{title}</h2>
-                <ArrowUpRight size={20} />
-              </div>
-              <p className="admin-note">{text}</p>
-            </Link>
-          ))}
-        </div>
-        <SiteVisitStats />
-        <RegistrationJourneyStats />
         <details className="admin-card admin-activity">
           <summary>
             <h2>Actividad administrativa <ChevronDown size={20} aria-hidden="true" /></h2>

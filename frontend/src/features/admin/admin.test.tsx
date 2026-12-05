@@ -242,7 +242,7 @@ describe("administrative authorization and entitlements", () => {
 describe("admin workflows", () => {
   it("places visits above the administrative activity and lets users toggle the history", async () => {
     route(<AdminHome />, "/admin", "/admin");
-    const visits = await screen.findByRole("region", { name: "Visitas públicas" });
+    const visits = await screen.findByRole("region", { name: "Visitas a Nuthrick" });
     const summary = screen.getByText("Actividad administrativa").closest("summary")!;
     const entry = await screen.findByText("Ajuste de prueba");
 

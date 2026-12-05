@@ -2,7 +2,7 @@ import { downloadBlob } from '@/src/features/consultations/exportText';
 import { DocumentLayout, documentColors, documentRgb } from '../../../../supabase/functions/agenda/document-layout';
 import { drawDocumentFooters } from '../../../../supabase/functions/agenda/document-letterhead';
 import {
-  clickMetrics, dayLabel, funnelMetrics, funnelNote, lines, localInstant, number, percentage,
+  clickMetrics, dayLabel, funnelMetrics, funnelNote, dailyLines, dailyTableLines, localInstant, number, percentage,
   registrationExportPeriod, registrationTrialRows, reportTitle, trackingNote, type RegistrationStats,
 } from './registrationJourneyMetrics';
 
@@ -21,7 +21,9 @@ function reportData(stats: RegistrationStats, generatedAt: Date) {
   const period = registrationExportPeriod(stats, generatedAt);
   const clicks = clickMetrics(stats.clicks);
   const starts = clicks.find(row => row.kind === 'start_free');
+  const seriesByDay = dailyTableLines(stats.daily);
   const sections = [
+    ...(stats.newProfessionalsToday == null ? [] : [{ label: 'Profesionales registrados hoy', value: number(stats.newProfessionalsToday) }]),
     { label: 'Visitas al landing', value: number(stats.landingVisits) },
     { label: 'Clics en Comenzar gratis', value: number(starts?.clicks ?? 0) },
     { label: 'Sesiones que pulsaron Comenzar gratis', value: number(starts?.sessions ?? 0) },
@@ -57,9 +59,9 @@ function reportData(stats: RegistrationStats, generatedAt: Date) {
     },
     {
       title: 'Datos por día',
-      headings: ['Fecha', 'Visitas al landing', 'Sesiones con clic en Comenzar gratis', 'Sesiones con clic en Elegir un plan'],
-      widths: [0.23, 0.19, 0.29, 0.29],
-      rows: stats.daily.map(day => [day.day, ...lines.map(series => number(day[series.key]))]),
+      headings: ['Fecha', ...seriesByDay.map(series => series.label)],
+      widths: [0.16, ...seriesByDay.map(() => 0.84 / seriesByDay.length)],
+      rows: stats.daily.map(day => [day.day, ...seriesByDay.map(series => number(day[series.key] ?? 0))]),
     },
   ];
   const trial = stats.trial;
@@ -151,7 +153,8 @@ function drawDailyChart(layout: DocumentLayout, daily: RegistrationStats['daily'
   layout.flushSection(chartHeight + 13);
   const left = x + 13, right = x + width - 2;
   const top = layout.y + 2, bottom = top + chartHeight - 10;
-  const ceiling = Math.max(1, ...daily.flatMap(day => lines.map(series => day[series.key])));
+  const lines = dailyLines(daily);
+  const ceiling = Math.max(1, ...daily.flatMap(day => lines.map(series => day[series.key] ?? 0)));
   const plotX = (index: number) => daily.length === 1 ? (left + right) / 2 : left + index * (right - left) / (daily.length - 1);
   const plotY = (value: number) => bottom - value * (bottom - top) / ceiling;
   for (const tick of new Set([0, Math.round(ceiling / 2), ceiling])) {
@@ -167,9 +170,9 @@ function drawDailyChart(layout: DocumentLayout, daily: RegistrationStats['daily'
     pdf.setDrawColor(...color);
     pdf.setFillColor(...color);
     pdf.setLineWidth(.55);
-    if (daily.length === 1) pdf.circle(plotX(0), plotY(daily[0][series.key]), .7, 'F');
+    if (daily.length === 1) pdf.circle(plotX(0), plotY(daily[0][series.key] ?? 0), .7, 'F');
     for (let index = 1; index < daily.length; index++) {
-      pdf.line(plotX(index - 1), plotY(daily[index - 1][series.key]), plotX(index), plotY(daily[index][series.key]));
+      pdf.line(plotX(index - 1), plotY(daily[index - 1][series.key] ?? 0), plotX(index), plotY(daily[index][series.key] ?? 0));
     }
   }
   for (const index of new Set([0, Math.floor((daily.length - 1) / 2), daily.length - 1])) {

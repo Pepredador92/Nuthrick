@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Download, Printer } from 'lucide-react';
 import { supabase } from '@/src/lib/supabase';
 import {
-  clickMetrics, dayLabel, eventLabels, funnelMetrics, funnelNote, lines, localInstant, number,
+  clickMetrics, dayLabel, eventLabels, funnelMetrics, funnelNote, dailyLines, dailyTableLines, localInstant, number,
   percentage, registrationTrialRows, reportTitle, stages, trackingNote, type RegistrationStats, type RegistrationTrialMetrics,
 } from './registrationJourneyMetrics';
 import './RegistrationJourneyStats.css';
+
+const mexicoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 const surfaceLabels = { landing: 'Landing', plans: 'Página de planes', chat: 'Chat', demo: 'Demostración' };
 
@@ -33,7 +35,9 @@ function TrialJourney({ trial }: { trial: RegistrationTrialMetrics }) {
 }
 
 function DailyChart({ daily }: { daily: RegistrationStats['daily'] }) {
-  const ceiling = Math.max(1, ...daily.flatMap(day => [day.landing, day.starts, day.plans]));
+  const lines = dailyLines(daily);
+  const tableLines = dailyTableLines(daily);
+  const ceiling = Math.max(1, ...daily.flatMap(day => lines.map(series => day[series.key] ?? 0)));
   const top = 15, bottom = 157, left = 40, right = 626;
   const x = (index: number) => left + index * (right - left) / Math.max(1, daily.length - 1);
   const y = (value: number) => bottom - value * (bottom - top) / ceiling;
@@ -50,19 +54,19 @@ function DailyChart({ daily }: { daily: RegistrationStats['daily'] }) {
       {labels.map(index => <text key={index} x={x(index)} y={bottom + 21}
         textAnchor={index === 0 ? 'start' : index === daily.length - 1 ? 'end' : 'middle'}>{dayLabel(daily[index].day)}</text>)}
       {lines.map(series => <g key={series.key}>
-        <polyline points={daily.map((day, index) => `${x(index)},${y(day[series.key])}`).join(' ')}
+        <polyline points={daily.map((day, index) => `${x(index)},${y(day[series.key] ?? 0)}`).join(' ')}
           fill="none" stroke={series.color} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
         {daily.filter((_, index) => daily.length <= 7 || labels.includes(index)).map(day => <circle key={day.day}
-          cx={x(daily.indexOf(day))} cy={y(day[series.key])} r={3} fill={series.color} />)}
+          cx={x(daily.indexOf(day))} cy={y(day[series.key] ?? 0)} r={3} fill={series.color} />)}
       </g>)}
     </svg>
     <ul className="journey-legend">{lines.map(series => <li key={series.key}><i style={{ background: series.color }} />{series.label}</li>)}</ul>
     <details className="journey-details">
       <summary>Ver datos por día</summary>
       <div className="journey-table-wrap"><table>
-        <thead><tr><th scope="col">Día</th>{lines.map(series => <th key={series.key} scope="col">{series.label}</th>)}</tr></thead>
+        <thead><tr><th scope="col">Día</th>{tableLines.map(series => <th key={series.key} scope="col">{series.label}</th>)}</tr></thead>
         <tbody>{[...daily].reverse().map(day => <tr key={day.day}><th scope="row">{dayLabel(day.day)}</th>
-          {lines.map(series => <td key={series.key}>{number(day[series.key])}</td>)}</tr>)}</tbody>
+          {tableLines.map(series => <td key={series.key}>{number(day[series.key] ?? 0)}</td>)}</tr>)}</tbody>
       </table></div>
     </details>
   </section>;
@@ -100,20 +104,43 @@ function PlanChart({ plans }: { plans: RegistrationStats['plans'] }) {
   </section>;
 }
 
+function JourneyTimeline({ session }: { session: RegistrationStats['recent'][number] }) {
+  const events = new Set(session.events.map(event => event.kind));
+  const steps = [
+    { label: 'Landing', reached: events.has('landing') },
+    { label: 'Demostración', reached: events.has('preview_started') || events.has('preview_step') || events.has('preview_completed') },
+    { label: 'Registro', reached: events.has('registration_open') || events.has('account_google') || events.has('account_email') },
+    { label: 'Cuenta confirmada', reached: session.reached >= 3 },
+    { label: 'Perfil completado', reached: session.reached >= 4 },
+    ...(session.registeredAt ? [{ label: 'Registro completado', reached: true }] : []),
+    ...(session.reached >= 5 ? [{ label: 'Stripe', reached: true }, { label: 'Suscripción activada', reached: session.reached >= 7 }] : []),
+  ];
+  const lastReached = steps.reduce((last, step, index) => step.reached ? index : last, -1);
+  return <ol className="journey-session-timeline" data-progress={lastReached} aria-label="Etapas del recorrido">
+    {steps.map((step, index) => <li key={step.label} data-reached={step.reached} data-track-filled={index < lastReached} aria-current={index === lastReached ? 'step' : undefined}>
+      <span className="journey-session-dot" aria-hidden="true" />
+      <span>{step.label}<span className="sr-only">{step.reached ? ', alcanzada' : ', sin evento registrado'}</span></span>
+    </li>)}
+  </ol>;
+}
+
 function RecentJourneys({ stats, loading, changePage }: {
   stats: RegistrationStats; loading: boolean; changePage: (page: number) => void;
 }) {
   const { recent, sessionPage, totalJourneys } = stats;
   const lastPage = Math.ceil(totalJourneys / 20);
-  return <details className="journey-details">
-    <summary>Recorridos por sesión</summary>
+  return <details className="admin-card journey-category journey-details">
+    <summary>Recorridos recientes por sesión</summary>
     {!recent.length ? <p className="admin-note">Todavía no hay recorridos para mostrar.</p> : <ul className="journey-recent" aria-busy={loading}>
       {recent.map(session => {
-        const last = session.events.at(-1)?.kind;
-        const label = last === 'preview_started' || last === 'preview_completed' ? eventLabels[last] : stages[session.reached];
         return <li key={session.id}>
+        <p className="journey-session-meta">
+          <strong>Sesión {session.id}</strong>
+          <small>{mexicoDay.format(new Date(session.latest)) === mexicoDay.format(new Date()) ? 'Hoy · ' : ''}{localInstant.format(new Date(session.latest))}</small>
+        </p>
+        <JourneyTimeline session={session} />
         <details>
-          <summary><strong>{label}</strong><small>{localInstant.format(new Date(session.latest))} · Sesión {session.id}</small></summary>
+          <summary>Ver eventos</summary>
           <ol>
             {session.events.map((event, index) => <li key={`${event.at}-${index}`}>
               <time dateTime={event.at}>{localInstant.format(new Date(event.at))}</time>
@@ -137,7 +164,7 @@ function RecentJourneys({ stats, loading, changePage }: {
   </details>;
 }
 
-export function RegistrationJourneyStats() {
+export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (newProfessionalsToday?: number) => ReactNode }) {
   const [days, setDays] = useState(30);
   const [sessionPage, setSessionPage] = useState(1);
   const [stats, setStats] = useState<RegistrationStats | null>(null);
@@ -169,6 +196,9 @@ export function RegistrationJourneyStats() {
   }, [days, retry, sessionPage]);
 
   const selected = stats?.days === days ? stats : null;
+  const todayKey = mexicoDay.format(new Date());
+  const today = selected?.daily.find(day => day.day.slice(0, 10) === todayKey);
+  const trial = selected?.trial;
   const starts = selected?.clicks.find(item => item.kind === 'start_free');
 
   async function exportReport(format: 'pdf' | 'txt' | 'print') {
@@ -195,7 +225,7 @@ export function RegistrationJourneyStats() {
     }
   }
 
-  return <section className="admin-card registration-journey" aria-labelledby="registration-journey-title">
+  return <section className="registration-journey" aria-labelledby="registration-journey-title">
     <header className="journey-header">
       <div><h2 id="registration-journey-title">{reportTitle}</h2>
         <p className="admin-note">Del landing a la activación · Horario de Ciudad de México</p></div>
@@ -220,31 +250,60 @@ export function RegistrationJourneyStats() {
       {exporting && <p role="status" className="admin-note">Preparando informe…</p>}
       {exportError && <p role="alert" className="admin-note">{exportError}</p>}
     </div>
+    {accessSummary?.(selected?.newProfessionalsToday)}
     {error ? <p role="alert" className="admin-note">No pudimos cargar el recorrido. <button type="button" className="admin-link" onClick={() => {
       setError(false); setRetry(current => current + 1);
     }}>Reintentar</button></p> : !selected ? <p role="status" className="admin-note">Cargando recorrido…</p> : <>
-      <div className="admin-metrics journey-metrics">
-        <div className="admin-metric"><p>Visitas al landing</p><strong>{number(selected.landingVisits)}</strong></div>
-        <div className="admin-metric"><p>Clics en Comenzar gratis</p><strong>{number(starts?.clicks ?? 0)}</strong>
-          <small>{number(starts?.sessions ?? 0)} sesiones</small></div>
-        <div className="admin-metric"><p>Sesiones con activación confirmada</p><strong>{number(selected.confirmed)}</strong>
+      <section className="admin-card journey-category" aria-labelledby="admin-prospect-today">
+        <h3 id="admin-prospect-today" className="admin-metric-period">Flujo de prospectos de hoy</h3>
+        <dl className="admin-home-summary admin-home-summary-today admin-home-summary-prospects">
+          <div><dt>{today?.landingSessions == null ? "Visitas al landing" : "Sesiones en el landing"}</dt><dd>{number(today?.landingSessions ?? today?.landing ?? 0)}</dd></div>
+          <div><dt>Sesiones que pulsaron Comenzar gratis</dt><dd>{number(today?.starts ?? 0)}</dd>{today?.startClicks != null && <small>{number(today.startClicks)} clics</small>}</div>
+          <div><dt>Sesiones que completaron el registro</dt><dd>{today?.registered == null ? "—" : number(today.registered)}</dd></div>
+        </dl>
+      <DailyChart daily={selected.daily} />
+      {today?.registered != null && <p className="admin-note">Los registros completados cuentan sesiones vinculadas a una prueba activada.</p>}
+      </section>
+      <RecentJourneys stats={selected} loading={selected.sessionPage !== sessionPage} changePage={setSessionPage} />
+      <section className="admin-card journey-category" aria-labelledby="journey-period-totals">
+      <h3 id="journey-period-totals" className="admin-metric-period">Totales del periodo seleccionado</h3>
+      <dl className="admin-home-summary admin-home-summary-visits">
+        <div><dt>Visitas al landing</dt><dd>{number(selected.landingVisits)}</dd></div>
+        <div><dt>Sesiones que pulsaron Comenzar gratis</dt><dd>{number(starts?.sessions ?? 0)}</dd>
+          <small>{number(starts?.clicks ?? 0)} clics</small></div>
+        <div><dt>Sesiones con activación confirmada</dt><dd>{number(selected.confirmed)}</dd>
           <small>{number(selected.trials)} iniciaron la prueba gratis</small></div>
-      </div>
+      </dl>
+      </section>
+      {trial?.demo_started_sessions != null && trial.demo_completed_sessions != null && (
+        <section className="admin-card journey-category" aria-labelledby="admin-demo-progress">
+          <h3 id="admin-demo-progress" className="admin-metric-period">Demostración del landing</h3>
+          <dl className="admin-home-summary admin-home-summary-visits">
+            <div><dt>Sesiones que empezaron</dt><dd>{number(trial.demo_started_sessions)}</dd></div>
+            <div><dt>Sesiones que terminaron</dt><dd>{number(trial.demo_completed_sessions)}</dd></div>
+            <div><dt>Sesiones que pulsaron ir al registro</dt><dd>{trial.demo_registration_sessions == null ? '—' : number(trial.demo_registration_sessions)}</dd></div>
+          </dl>
+        </section>
+      )}
       <p className="admin-note">{trackingNote(selected.since)}</p>
+      <details className="admin-card journey-category journey-details">
+        <summary>Registro y activación</summary>
       {selected.trial && <TrialJourney trial={selected.trial} />}
       <Funnel rows={selected.funnel} historical={Boolean(selected.trial)} />
-      <DailyChart daily={selected.daily} />
-      <PlanChart plans={selected.plans} />
-      <details className="journey-details">
-        <summary>Clics por paso del registro</summary>
+      </details>
+      <details className="admin-card journey-category journey-details">
+        <summary>Interés por plan</summary>
+        <PlanChart plans={selected.plans} />
+      </details>
+      <details className="admin-card journey-category journey-details">
+        <summary>Sesiones y clics por paso del registro</summary>
         <div className="journey-table-wrap"><table>
-          <thead><tr><th scope="col">Acción</th><th scope="col">Clics</th><th scope="col">Sesiones</th></tr></thead>
+          <thead><tr><th scope="col">Acción</th><th scope="col">Sesiones</th><th scope="col">Clics</th></tr></thead>
           <tbody>{clickMetrics(selected.clicks).map(row => <tr key={row.kind}>
-            <th scope="row">{row.label}</th><td>{number(row.clicks)}</td><td>{number(row.sessions)}</td>
+            <th scope="row">{row.label}</th><td>{number(row.sessions)}</td><td>{number(row.clicks)}</td>
           </tr>)}</tbody>
         </table></div>
       </details>
-      <RecentJourneys stats={selected} loading={selected.sessionPage !== sessionPage} changePage={setSessionPage} />
     </>}
   </section>;
 }

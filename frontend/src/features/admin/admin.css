@@ -843,3 +843,87 @@
     padding: 24px 21px;
   }
 }
+
+.admin-home-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding-block: 7px;
+  border-block: 1px solid var(--nuth-line);
+}
+.admin-home-summary > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 3px;
+  min-width: 0;
+  padding-inline: clamp(4px, 2vw, 20px);
+  text-align: center;
+}
+.admin-home-summary > div + div { border-inline-start: 1px solid var(--nuth-line); }
+.admin-home-summary dt {
+  color: var(--nuth-muted);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+.admin-home-summary dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-home-metrics-stack {
+  display: grid;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+.admin-home-metrics-title {
+  margin-bottom: 10px;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.admin-home-summary-visits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 12px;
+}
+
+.admin-metric-period {
+  margin: 16px 0 8px;
+  font-size: .9rem;
+  font-weight: 650;
+}
+.admin-home-summary-today {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: color-mix(in srgb, var(--nuth-action) 9%, transparent);
+}
+
+.admin-home-summary-prospects {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-home-summary > .admin-registered-highlight {
+  padding-block: 6px;
+  border-radius: 10px;
+  background: #dceee2;
+  color: #174638;
+}
+.admin-home-summary > .admin-registered-highlight dt { color: inherit; font-weight: 650; }
+.admin-home-summary > .admin-registered-highlight dd { font-size: 1.25rem; }
+html[data-nuthrick-theme='night'] .admin-home-summary > .admin-registered-highlight {
+  background: #254639;
+  color: #e4f5e8;
+}
+
+.admin-new-professionals {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: var(--nuth-surface);
+  color: inherit;
+  font-size: .7rem;
+  font-weight: 700;
+  vertical-align: middle;
+  white-space: nowrap;
+}

@@ -148,13 +148,31 @@ const p: ProfessionalDetail = {
     },
   ],
 };
+const fixtureDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 export const supabase = {
-  rpc: async (name: string, args?: { p_action: string }) => ({
+  rpc(name: string, args?: { p_action?: string; p_days?: number; p_session_page?: number }) {
+    const days = args?.p_days ?? 30;
+    const request = Promise.resolve({
     error: null,
     data:
       name === "admin_ai_operations" ? (args?.p_action === "alerts" ? {unread:aiOperationsFixture.alerts.unread} : args?.p_action === "mark_read" ? (aiOperationsFixture.alerts.unread=0,aiOperationsFixture.alerts.items.forEach(a=>a.is_read=true),{saved:true}) : aiOperationsFixture)
+            : name === "admin_registration_journey"
+        ? { days, since: null, landingVisits: 82, confirmed: 4, trials: 3, sessionPage: args?.p_session_page ?? 1, totalJourneys: 24, newProfessionalsToday: 2, funnel: [], clicks: [{ kind: "start_free", clicks: 18, sessions: 15 }], plans: [], daily: [{ day: fixtureDay, landing: 16, landingSessions: 14, starts: 5, startClicks: 7, plans: 2, registered: 2 }], recent: [
+          { id: "demo-01", latest: fixtureDay + "T16:00:00Z", reached: 3, registeredAt: fixtureDay + "T16:01:00Z", events: [
+            { kind: "landing", at: fixtureDay + "T15:55:00Z" },
+            { kind: "preview_completed", at: fixtureDay + "T15:58:00Z" },
+            { kind: "registration_open", at: fixtureDay + "T15:59:00Z" },
+            { kind: "account_ready", at: fixtureDay + "T16:00:00Z" },
+          ] },
+          { id: "demo-02", latest: fixtureDay + "T15:00:00Z", reached: 1, events: [
+            { kind: "landing", at: fixtureDay + "T14:58:00Z" },
+            { kind: "preview_started", at: fixtureDay + "T15:00:00Z" },
+          ] },
+        ] }
+      : name === "admin_registration_trial_metrics"
+        ? { launched_at: '2026-12-01T12:00:00Z', landing_sessions: 75, start_clicks: 18, start_sessions: 15, registration_sessions: 8, verified: 4, trials: 3, consultations_started: 2, consultations_completed: 1, active: 3, plan_clicks: 2, paid: 0, demo_started_sessions: 12, demo_completed_sessions: 7, demo_registration_sessions: 3, campaigns: [] }
       : name === "admin_site_analytics"
-        ? { total: 124, days: 30, pageviews: 124, visitors: 87, daily: [{ day: "2026-10-05", pageviews: 18, visitors: 12 }] }
+        ? { total: 124, days: 30, pageviews: 124, visitors: 87, daily: [{ day: fixtureDay, pageviews: 18, visitors: 12 }] }
         : name === "admin_commercial_costs"
           ? { checked_at: "2026-10-05", features: [{ feature: "ai.pes", usd_per_credit: 0.01, pricing_version: "demo" }] }
         : name === "plan_catalog"
@@ -197,5 +215,7 @@ export const supabase = {
                 ],
               } as Record<string, unknown>
             )[args?.p_action ?? ""] ?? { saved: true }),
-  }),
+    });
+    return Object.assign(request, { abortSignal: (_signal: AbortSignal) => request });
+  },
 };

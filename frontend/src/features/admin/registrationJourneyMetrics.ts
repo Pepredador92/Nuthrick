@@ -2,12 +2,12 @@ import type { RegistrationKind } from '../../../../supabase/functions/_shared/si
 
 type Activity = { kind: RegistrationKind; clicks: number; sessions: number };
 type PlanActivity = { id: string; name: string; clicks: number; sessions: number; monthly: number; annual: number; confirmed: number };
-type Day = { day: string; landing: number; starts: number; plans: number };
+type Day = { day: string; landing: number; starts: number; plans: number; registered?: number; landingSessions?: number; startClicks?: number };
 type SessionEvent = {
   kind: RegistrationKind; at: string; plan: string | null; confirmed: boolean;
   surface: 'landing' | 'plans' | 'chat' | 'demo' | null; interval: 'monthly' | 'annual' | null;
 };
-type Journey = { id: string; latest: string; reached: number; events: SessionEvent[] };
+type Journey = { id: string; latest: string; reached: number; registeredAt?: string | null; events: SessionEvent[] };
 export type RegistrationTrialMetrics = {
   launched_at: string; landing_sessions: number; start_clicks: number; start_sessions: number;
   registration_sessions: number; verified: number; trials: number; consultations_started: number;
@@ -18,7 +18,7 @@ export type RegistrationTrialMetrics = {
 };
 export type RegistrationStats = {
   days: number; since: string | null; landingVisits: number; confirmed: number; trials: number;
-  sessionPage: number; totalJourneys: number;
+  sessionPage: number; totalJourneys: number; newProfessionalsToday?: number;
   funnel: { step: number; sessions: number }[]; clicks: Activity[]; plans: PlanActivity[]; daily: Day[]; recent: Journey[];
   trial?: RegistrationTrialMetrics;
 };
@@ -39,10 +39,20 @@ const clickKinds: RegistrationKind[] = [
   'start_free', 'register_link', 'plan_click', 'account_google', 'account_email', 'profile_submit', 'checkout_submit',
 ];
 export const lines = [
-  { key: 'landing', label: 'Visitas al landing', color: 'var(--journey-landing)', printColor: '#13766c' },
+  { key: 'landingSessions', label: 'Sesiones en el landing', color: 'var(--journey-landing)', printColor: '#13766c' },
   { key: 'starts', label: 'Sesiones que pulsaron Comenzar gratis', color: 'var(--journey-start)', printColor: '#7954a3' },
-  { key: 'plans', label: 'Sesiones que pulsaron Elegir un plan', color: 'var(--journey-plan)', printColor: '#9f5020' },
+  { key: 'registered', label: 'Sesiones que completaron el registro', color: 'var(--journey-plan)', printColor: '#9f5020' },
 ] as const;
+export const dailyLines = (daily: Day[]) =>
+  lines.filter(series => series.key !== 'registered' || daily.some(day => day.registered != null)).map(series =>
+    series.key === 'landingSessions' && !daily.some(day => day.landingSessions != null)
+      ? { ...series, key: 'landing' as const, label: 'Visitas al landing' } : series);
+
+export const dailyTableLines = (daily: Day[]) => [
+  ...dailyLines(daily),
+  { key: 'plans' as const, label: 'Sesiones que eligieron un plan' },
+];
+
 export const number = (value: number) => value.toLocaleString('es-MX');
 export const percentage = (fraction: number) => fraction.toLocaleString('es-MX', { style: 'percent', maximumFractionDigits: 1 });
 const localDate = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' });
