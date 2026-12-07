@@ -6,6 +6,7 @@ import { Brand } from '@/src/components/ui/Brand';
 import { useAccess } from '@/src/features/admin/AccessProvider';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { isSimulation } from '@/src/features/simulator/state';
+import { openMetaRegistrationConfirmation } from '@/src/features/marketing/metaRegistration';
 import './registration-trial-welcome.css';
 import { dateLabel } from './api';
 import { activateRegistrationTrial, type RegistrationTrial } from './registrationTrial';
@@ -24,6 +25,7 @@ export function RegistrationTrialWelcome() {
       try {
         const trial = await activateRegistrationTrial();
         if (!current || !owner) return;
+        if (trial.state === 'activated' && openMetaRegistrationConfirmation()) return;
         if (trial.state !== 'ineligible') {
           await Promise.all([refreshProfile(), refreshAccess()]);
         }

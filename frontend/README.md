@@ -18,4 +18,6 @@ Variables requeridas:
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
 - `NEXT_PUBLIC_SITE_URL`
 
+Para medir registros de campañas de Meta, configura `NEXT_PUBLIC_META_PIXEL_ID` con el identificador del conjunto de datos. La medición es opcional y se activa en `nuthrick.com` cuando la persona acepta medir un clic de Meta. `CompleteRegistration` se envía una vez desde `/registro-confirmado` al activar una prueba nueva. Verifica el evento en **Probar eventos** antes de seleccionarlo como objetivo del conjunto de anuncios.
+
 El sitio de producción es `https://nuthrick-susy-asistencia.pepeolmedo.chatgpt.site`.
