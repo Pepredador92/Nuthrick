@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Activity, ArrowLeft, ArrowRight, Baby, Check, HeartPulse, MousePointerClick, RotateCcw, Target } from 'lucide-react';
-import { TrackedRegistrationLink } from '@/src/components/marketing/TrackedRegistrationLink';
+import { GoogleRegistrationButton } from '@/src/components/marketing/GoogleRegistrationButton';
 import { trackRegistration } from '@/src/services/siteAnalytics';
 import { consultationExamples } from './cases';
 
@@ -136,9 +136,7 @@ export function LandingDemo() {
           {phase === 'finish' && example && <div className="landing-demo-finish">
             <span className="landing-demo-finish-mark" aria-hidden="true"><Check size={24} /></span>
             <h3 ref={heading} tabIndex={-1}>Ahora te toca <em>ponerlo en práctica.</em></h3>
-            <TrackedRegistrationLink className="landing-hero-cta landing-start-pulse" href="/register" event={{ kind: 'register_link', surface: 'demo', demoCase: example.id, demoStep: 4 }}>
-              Comenzar gratis <ArrowRight size={20} aria-hidden="true" />
-            </TrackedRegistrationLink>
+            <GoogleRegistrationButton className="landing-demo-google" event={{ kind: 'register_link', surface: 'demo', demoCase: example.id, demoStep: 4 }} />
             <p>Con Google o correo. Sin tarjeta de crédito.</p>
             <button className="landing-demo-text-button" type="button" onClick={choosePatient}><RotateCcw size={15} aria-hidden="true" />Volver a ver la demostración</button>
           </div>}

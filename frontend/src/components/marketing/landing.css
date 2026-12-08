@@ -20,13 +20,60 @@
 .landing-price-link { white-space:nowrap; }
 .landing-menu-toggle { display:none; border:1px solid var(--line); border-radius:50%; width:40px; height:40px; place-items:center; }
 .landing-mobile-nav:not([hidden]) { display:grid; gap:16px; padding-block:20px; border-top:1px solid var(--line); font-size:14px; }
-.landing-hero { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:36px; align-items:center; padding-block:48px 60px; }
-.landing-hero-copy { min-width:0; }
-.landing-hero h1 em { display:block; }
-.landing-hero-copy .landing-lead { max-width:45ch; margin-top:22px; color:var(--muted); font-size:17px; line-height:1.65; }
+.landing-hero { display:grid; grid-template-columns:minmax(0,1.618fr) minmax(0,1fr); gap:clamp(29px,3.6vw,48px); align-items:center; padding-block:clamp(54px,6vw,78px) 72px; }
+.landing-hero-copy { min-width:0; max-width:700px; }
+.landing-discovery .landing-hero h1 { max-width:19ch; color:#153e30; font-size:clamp(46px,4.4vw,64px); font-weight:650; line-height:1.06; letter-spacing:-.052em; text-wrap:balance; }
+.landing-hero h1 em { display:block; margin-top:.08em; color:#4e3629; font-size:.86em; line-height:1.12; }
+.landing-hero-copy .landing-eyebrow { display:flex; align-items:center; gap:10px; margin-bottom:18px; color:#7a6855; }
+.landing-hero-copy .landing-eyebrow::before { content:""; width:8px; height:8px; flex:none; border-radius:50%; background:#d29f13; box-shadow:0 0 14px #d29f137a; }
+.landing-discovery .landing-hero-description { max-width:52ch; margin-top:20px; color:#4e3629; font-size:clamp(16px,1.15vw,18px); line-height:1.62; text-wrap:pretty; }
+.landing-hero .landing-google-action { margin-top:29px; }
+.landing-google-action { display:grid; gap:8px; width:min(100%,360px); }
+.landing-google-auth { display:inline-flex; align-items:center; justify-content:center; gap:11px; width:100%; min-height:52px; padding:10px 18px; border:1px solid #d9e1dc; border-radius:14px; background:#fff; color:#263b34; font-size:15px; font-weight:600; box-shadow:0 1px 3px #1830281a,0 8px 20px -16px #18302855; transition:transform .18s,border-color .18s,box-shadow .18s; }
+.landing-google-auth:hover:not(:disabled) { transform:translateY(-1px); border-color:#aabbb1; box-shadow:0 3px 8px #1830281c,0 12px 24px -16px #18302866; }
+.landing-google-auth:focus-visible { outline:3px solid #4285f4; outline-offset:3px; }
+.landing-google-auth:disabled { cursor:wait; opacity:.78; }
+.landing-google-mark { display:grid; width:21px; height:21px; flex:none; place-items:center; border:1px solid #d8dfdb; border-radius:50%; background:#fff; color:#4285f4; font-size:12px; font-weight:750; line-height:1; }
+.landing-google-spinner { color:#4285f4; }
+.landing-email-signup-link { justify-self:center; color:#5b7169; font-size:12px; line-height:1.5; text-decoration:underline; text-underline-offset:3px; transition:color .18s; }
+.landing-email-signup-link:hover { color:#153e30; }
+html[data-nuthrick-theme='night'] .landing-email-signup-link { color:#dce8dc; }
+html[data-nuthrick-theme='night'] .landing-email-signup-link:hover { color:#f4f0e6; }
+.landing-google-error { color:#ab2328; font-size:12px; line-height:1.5; }
 .landing-hero-copy .landing-trial-details { margin-top:12px; color:var(--muted); font-size:13px; }
 .landing-trial-details a, .landing-price-link, .landing-example-link { text-decoration:underline; text-underline-offset:3px; }
 .landing-example-link { display:inline-block; margin-top:8px; font-size:13px; color:var(--muted); }
+.landing-testimonials { position:relative; isolation:isolate; overflow:hidden; }
+.landing-testimonials::before { content:""; position:absolute; inset:0; z-index:-1; background:url('/images/landing/nuthrick-testimonials-forest.webp') center 48% / cover no-repeat; opacity:.15; pointer-events:none; }
+.landing-testimonials-heading { display:flex; align-items:end; justify-content:space-between; gap:28px; margin-bottom:28px; }
+.landing-testimonials-heading > div:first-child { max-width:760px; }
+.landing-testimonials-heading .landing-eyebrow { margin-bottom:10px; color:#7a6855; }
+.landing-testimonials-heading h2 { max-width:18ch; color:#153e30; text-wrap:balance; }
+.landing-testimonials-heading > div:first-child > p:not(.landing-eyebrow):not(.landing-testimonials-note) { margin-top:12px; color:var(--muted); font-size:16px; line-height:1.55; }
+.landing-testimonials-controls { display:flex; flex:none; gap:9px; }
+.landing-testimonials-controls button { display:grid; width:42px; height:42px; place-items:center; border:1px solid var(--line); border-radius:50%; background:#fff; color:#153e30; box-shadow:0 5px 14px #18302814; transition:transform .18s,border-color .18s,background .18s; }
+.landing-testimonials-controls button:hover { transform:translateY(-2px); border-color:#9bb59e; background:#edf3e9; }
+.landing-testimonials-controls button:last-child { width:36px; height:36px; align-self:center; color:#5b7169; }
+.landing-testimonials-viewport { overflow-x:auto; overflow-y:hidden; margin-inline:calc(clamp(20px,4vw,60px) * -1); padding:5px clamp(20px,4vw,60px) 18px; scrollbar-width:none; scroll-snap-type:x mandatory; }
+.landing-testimonials-viewport::-webkit-scrollbar { display:none; }
+.landing-testimonials-track { display:flex; width:max-content; gap:18px; }
+.landing-review-card { flex:0 0 min(360px,calc((92vw - 40px)/3)); min-height:260px; padding:22px; border:1px solid #dce3d7; border-radius:22px; background:linear-gradient(145deg,#fff 0%,#f4f7f0 100%); color:#263b34; box-shadow:0 12px 28px -20px #18302870,0 3px 8px #1830280c; scroll-snap-align:start; }
+.landing-review-card.is-featured { border-color:#91b53d; background:linear-gradient(145deg,#d9f58b 0%,#cbf568 100%); color:#183028; box-shadow:0 16px 34px -18px #55732a9c,0 0 0 2px #cbf56866; }
+.landing-review-topline { display:flex; align-items:center; gap:11px; }
+.landing-review-avatar { display:grid; width:38px; height:38px; flex:none; place-items:center; border:1px solid #d5e2c8; border-radius:50%; background:#e8f0dd url('/images/landing/nuthrick-testimonial-portraits.webp') no-repeat; background-size:300% 200%; }
+.landing-review-byline { display:grid; gap:3px; min-width:0; }
+.landing-review-byline strong { color:#263b34; font-size:13px; font-weight:650; }
+.landing-review-byline span { color:#5b7169; font-size:11px; }
+.landing-review-mark { margin-left:auto; color:#d29f13; font-family:Georgia,serif; font-size:40px; line-height:.8; }
+.landing-review-theme { margin-top:22px !important; color:#7a6855; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+.landing-review-card blockquote { margin:10px 0 0; color:#344b40; font-size:15px; line-height:1.58; }
+.landing-review-card.is-featured .landing-review-avatar { border-color:#153e30; background-color:#153e30; }
+.landing-review-card.is-featured .landing-review-byline strong,
+.landing-review-card.is-featured .landing-review-theme,
+.landing-review-card.is-featured blockquote { color:#183028; }
+.landing-review-card.is-featured .landing-review-byline span { color:#4e3629; }
+.landing-review-card.is-featured .landing-review-mark { color:#4e3629; }
+.landing-testimonials-note { margin-top:10px; color:var(--muted); font-size:13px; }
 .landing-hero-cta {
   display:inline-flex;
   align-items:center;
@@ -253,6 +300,9 @@ html[data-nuthrick-theme='night'] .landing-discovery .nuth-brand { color:inherit
  .landing-hero-copy { max-width:520px; }
  .landing-discovery h1 { font-size:clamp(40px,8vw,59px); }
  .landing-section { padding-block:48px; }
+ .landing-testimonials-heading { align-items:start; flex-direction:column; }
+ .landing-testimonials-viewport { scroll-padding-inline:clamp(16px,5vw,20px); }
+ .landing-review-card { flex-basis:min(86vw,360px); min-height:250px; padding:20px; }
  .landing-founder { padding-bottom:48px; }
  .landing-founder-card { grid-template-columns:1fr; padding:14px; gap:12px; }
  .landing-founder-copy { padding:15px 10px; }
@@ -278,7 +328,23 @@ html[data-nuthrick-theme='night'] .landing-discovery .nuth-brand { color:inherit
  .landing-footer > div { flex-direction:column; }
 }
 @media(prefers-reduced-motion:reduce) { .landing-discovery * { transition:none!important; scroll-behavior:auto!important; } }
-html[data-nuthrick-theme='night'] .landing-discovery { --ink:#f8f5ed; --paper:#102c28; --muted:#bfd0c4; --line:#35554c; }
+html[data-nuthrick-theme='night'] .landing-discovery { --ink:#f4f0e6; --paper:#183028; --muted:#dce8dc; --line:#35554c; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-hero h1 { color:#f4f0e6; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-hero h1 em { color:#d29f13; text-shadow:0 0 28px #d29f1329; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-hero-copy .landing-eyebrow { color:#dce8dc; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-hero-description { color:#dce8dc; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-testimonials-heading .landing-eyebrow { color:#d29f13; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-testimonials-heading h2 { color:#f4f0e6; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-testimonials-controls button { border-color:#49685d; background:#193830; color:#f4f0e6; box-shadow:0 5px 18px #071b16aa; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-testimonials-controls button:hover { border-color:#9cb86a; background:#25483c; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-review-card { border-color:#b7cabb; background:linear-gradient(145deg,#e4eee2 0%,#dce8dc 100%); color:#183028; box-shadow:0 14px 30px -18px #000a,0 0 0 1px #dce8dc55; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-review-card.is-featured { border-color:#a4ce40; background:linear-gradient(145deg,#d9f58b 0%,#cbf568 100%); color:#183028; box-shadow:0 16px 36px -16px #cbf56888,0 0 0 2px #cbf56888; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-review-avatar { border-color:#afc2ad; background-color:#f4f0e6; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-review-byline strong { color:#183028; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-review-byline span,
+html[data-nuthrick-theme='night'] .landing-discovery .landing-review-card blockquote { color:#4e3629; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-review-theme { color:#153e30; }
+html[data-nuthrick-theme='night'] .landing-discovery .landing-review-mark { color:#d29f13; }
 html[data-nuthrick-theme='night'] .landing-discovery .landing-header { background:#102c28ef; }
 html[data-nuthrick-theme='night'] .landing-discovery .landing-header-plans { border-color:#a2baa8; }
 html[data-nuthrick-theme='night'] .landing-discovery .landing-header-plans:hover { background:#d2e89f; color:#173f39; }
@@ -429,7 +495,7 @@ html[data-nuthrick-theme='night'] .landing-discovery .landing-founder-card { bac
 .landing-demo-finish-mark { display: grid; place-items: center; width: 50px; height: 50px; border: 1px solid light-dark(#a8c56a, #768e48); border-radius: 50%; background: light-dark(#e5efc2, #c4e3711c); color: light-dark(#42652b, #dcec79); box-shadow: 0 0 32px -12px #c9e67488; }
 .landing-demo-finish h3 { max-width: 760px; font-size: clamp(38px, 5.4vw, 64px); font-weight: 650; line-height: 1.07; letter-spacing: -.055em; text-wrap: balance; }
 .landing-demo-finish h3 em { display: block; font-family: Georgia, serif; font-weight: 400; color: light-dark(#476b31, #dcec79); }
-.landing-demo-finish .landing-hero-cta { min-width: 260px; margin-top: 10px; }
+.landing-demo-finish .landing-google-action { margin-top: 10px; }
 .landing-demo-finish > p { max-width: 32ch; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .landing-demo-finish .landing-demo-text-button { margin-top: 4px; }
 .landing-demo-note { margin-top: 24px !important; text-align: center; font-size: 12px; color: var(--muted); }
@@ -445,7 +511,7 @@ html[data-nuthrick-theme='night'] .landing-discovery .landing-founder-card { bac
   .landing-demo-blocks p { font-size: 15px; }
   .landing-demo-actions > button { padding-inline: 14px; }
   .landing-demo-completed { font-size: 12px; }
-  .landing-demo-finish .landing-hero-cta { min-width: 0; }
+  .landing-demo-finish .landing-google-action { width: min(100%, 360px); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .landing-demo-flow[data-phase='start']::before,
@@ -611,8 +677,7 @@ html[data-nuthrick-theme='night'] .landing-discovery { --landing-flow-arrow: #a6
   .landing-menu-to-phone { top: calc(100% + 5px); left: 50%; transform: translateX(-50%) rotate(90deg); }
 }
 
-.landing-discovery .landing-demo-finish .landing-hero-cta,
-.landing-discovery .landing-closing .landing-hero-cta { width: max-content; max-width: 100%; white-space: nowrap; }
+.landing-discovery .landing-closing .landing-google-action { margin:20px auto 0; }
 
 .landing-assistant-carousel {
   max-width: 900px;

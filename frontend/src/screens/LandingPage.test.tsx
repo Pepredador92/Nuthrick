@@ -12,9 +12,11 @@ describe('LandingPage', () => {
   it('renders its positioning and creator in the initial HTML without a router or auth', () => {
     const html = renderToString(<LandingPage />);
     expect(html).toContain('Software para nutriólogos');
-    expect(html).toContain('Tu consulta vale más que una dieta');
+    expect(html).toContain('Descubre lo que tu paciente necesita');
     expect(html).not.toContain('Acompaña a tus pacientes con calidad');
-    expect(html).toContain('Comenzar gratis');
+    expect(html).toContain('Continuar con Google');
+    expect(html).not.toContain('Comenzar gratis');
+    expect(html).not.toContain('¿Prefieres registrarte con correo?');
     expect(html).toContain('Creado por un nutriólogo.');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
   });
@@ -36,21 +38,35 @@ describe('LandingPage', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
     const nav = screen.getByRole('navigation', { name: 'Navegación móvil' });
-    expect(within(nav).getByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '/register');
+    expect(within(nav).getByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument();
     fireEvent.click(within(nav).getByRole('link', { name: 'Quién lo creó' }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    const startLinks = screen.getAllByRole('link', { name: 'Comenzar gratis' });
-    expect(startLinks.map(link => link.getAttribute('href'))).toEqual(['/register', '/register', '/register']);
+    const googleButtons = screen.getAllByRole('button', { name: 'Continuar con Google' });
+    expect(googleButtons).toHaveLength(3);
+    expect(googleButtons.every(button => button.querySelector('.landing-google-mark'))).toBe(true);
     expect(screen.getAllByRole('link', { name: 'Ver planes' }).every(link => link.getAttribute('href') === '/planes')).toBe(true);
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 
+  it('renders six testimonials with identities protected by labeled pseudonyms and portraits', () => {
+    render(<LandingPage />);
+    const section = screen.getByRole('region', { name: /Más nutriólogos como tú/ });
+    expect(within(section).getAllByRole('article')).toHaveLength(6);
+    expect(within(section).getByText(/Usamos seudónimos y retratos ilustrativos/)).toBeVisible();
+    expect(within(section).getAllByText('Seudónimo').filter(label => !label.closest('[aria-hidden]'))).toHaveLength(6);
+    expect(section.querySelectorAll('.landing-review-card.is-featured:not([aria-hidden])')).toHaveLength(1);
+    expect(within(section).getByRole('button', { name: 'Ver experiencia siguiente' })).toBeVisible();
+  });
+
   it('offers a captioned welcome video with on-demand playback', () => {
     render(<LandingPage />);
-    const hero = screen.getByRole('region', { name: /Tu consulta vale más que una dieta/ });
-    expect(within(hero).getByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '/register');
+    const hero = screen.getByRole('region', { name: /Descubre lo que tu paciente necesita/ });
+    expect(within(hero).getByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument();
     expect(within(hero).queryByRole('link', { name: 'Ver cómo funciona' })).not.toBeInTheDocument();
+    expect(within(hero).getByRole('link', { name: 'Registrarte con correo' })).toHaveAttribute('href', '/register');
+    expect(within(hero).queryByText('Sin tarjeta de crédito')).not.toBeInTheDocument();
+    expect(within(hero).queryByRole('link', { name: 'Ver planes' })).not.toBeInTheDocument();
     const video = hero.querySelector('video');
     expect(video).toHaveAccessibleName('Bienvenido a Nuthrick');
     expect(video).toHaveAttribute('controls');
@@ -71,7 +87,7 @@ describe('LandingPage', () => {
       expect(within(example).getByText('Etapa 1 de 4', { exact: false })).toBeInTheDocument();
       for (let i = 0; i < 3; i++) fireEvent.click(within(example).getByRole('button', { name: 'Siguiente' }));
       act(() => vi.advanceTimersByTime(3000));
-      expect(within(example).getByRole('link', { name: 'Comenzar gratis' })).toHaveAttribute('href', '/register');
+      expect(within(example).getByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument();
       fireEvent.click(within(example).getByRole('button', { name: 'Volver a ver la demostración' }));
       fireEvent.click(within(example).getByRole('button', { name: /Diego/ }));
       expect(within(example).getByText('Diego · Etapa 1 de 4')).toBeInTheDocument();

@@ -2,9 +2,8 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, Headphones, Send, X } from 'lucide-react';
-import { TrackedRegistrationLink } from '@/src/components/marketing/TrackedRegistrationLink';
-import { demonstrationPath } from '@/src/features/demonstration/cases';
+import { Headphones, Send, X } from 'lucide-react';
+import { GoogleRegistrationButton } from '@/src/components/marketing/GoogleRegistrationButton';
 import { SupportLauncher } from '@/src/features/support/SupportLauncher';
 import { publicPrice, type PublicPlan } from '@/src/lib/publicCommercial';
 import { prospectMessageLimit, prospectRequest, prospectSession, type GuideStep, type ProspectDetail, type ProspectGuide } from './api';
@@ -39,9 +38,7 @@ function GuidedChoices({ guide, plans, disabled, onChoose }: {
           ].filter(Boolean).join(' · ')}</span>
         </li>)}
       </ul>}
-    {showPlans && <TrackedRegistrationLink href={demonstrationPath} className="nuth-button prospect-plan-link" event={{ kind: 'start_free', surface: 'chat' }}>
-      Comenzar gratis<ArrowRight size={15} aria-hidden="true" />
-    </TrackedRegistrationLink>}
+    {showPlans && <GoogleRegistrationButton className="prospect-plan-link" event={{ kind: 'start_free', surface: 'chat' }} />}
     <div className="prospect-options">
       {guide.options.map(option => <button key={option.id} type="button" className="prospect-option" disabled={disabled}
         onClick={() => onChoose(option.id)}>{option.label}</button>)}

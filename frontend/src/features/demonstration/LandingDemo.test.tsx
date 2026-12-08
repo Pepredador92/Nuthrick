@@ -43,13 +43,11 @@ describe('LandingDemo', () => {
     completeCase();
     act(() => vi.advanceTimersByTime(2999));
     expect(screen.getByRole('heading', { name: '¿Qué vamos a revisar?' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Comenzar gratis' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continuar con Google' })).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1));
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ahora te toca ponerlo en práctica.' })).toHaveFocus();
-    const register = screen.getByRole('link', { name: 'Comenzar gratis' });
-    expect(register).toHaveAttribute('href', '/register');
-    register.addEventListener('click', event => event.preventDefault());
+    const register = screen.getByRole('button', { name: 'Continuar con Google' });
     fireEvent.click(register);
     expect(trackRegistration).toHaveBeenLastCalledWith({ kind: 'register_link', surface: 'demo', demoCase: 'control-de-peso', demoStep: 4 });
     expect(trackRegistration).toHaveBeenCalledWith({ kind: 'preview_completed', surface: 'demo', demoCase: 'control-de-peso', demoStep: 4 });
@@ -72,7 +70,7 @@ describe('LandingDemo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar paciente' }));
     act(() => vi.advanceTimersByTime(4000));
     expect(screen.getByRole('heading', { name: 'Selecciona uno' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Comenzar gratis' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continuar con Google' })).not.toBeInTheDocument();
   });
 
   it('does not steal focus when the visitor leaves the demonstration', () => {
@@ -82,7 +80,7 @@ describe('LandingDemo', () => {
     completeCase();
     screen.getByRole('button', { name: 'Otra sección' }).focus();
     act(() => vi.advanceTimersByTime(3000));
-    expect(screen.getByRole('link', { name: 'Comenzar gratis' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Otra sección' })).toHaveFocus();
   });
 });

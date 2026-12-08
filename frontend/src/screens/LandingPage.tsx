@@ -1,10 +1,10 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Public links cross the SSR marketing / React Router product boundary. */
-import { ArrowRight } from 'lucide-react';
-import { TrackedRegistrationLink } from '@/src/components/marketing/TrackedRegistrationLink';
+import { GoogleRegistrationButton } from '@/src/components/marketing/GoogleRegistrationButton';
 import { LandingHeader } from '@/src/components/marketing/LandingHeader';
 import { ProspectChat } from '@/src/features/prospects/ProspectChat';
 import { LandingDemo } from '@/src/features/demonstration/LandingDemo';
 import { LandingProductSections } from '@/src/components/marketing/LandingProductSections';
+import { LandingTestimonials } from '@/src/components/marketing/LandingTestimonials';
 import { Brand, BrandMark } from '@/src/components/ui/Brand';
 import { type PublicPlan } from '@/src/lib/publicCommercial';
 
@@ -23,10 +23,9 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
       <section className="landing-hero landing-shell" aria-labelledby="landing-title">
         <div className="landing-hero-copy">
           <p className="landing-eyebrow">Software para nutriólogos</p>
-          <h1 id="landing-title">Tu consulta vale más que una dieta, <em>¿listo para el siguiente nivel?</em></h1>
-          <TrackedRegistrationLink href="/register" className="landing-hero-cta landing-start-pulse" data-cta="hero-start-free" event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></TrackedRegistrationLink>
-          <p className="landing-trial-details">Sin tarjeta de crédito</p>
-          <a className="landing-example-link" href="/planes">Ver planes</a>
+          <h1 id="landing-title">Descubre lo que tu paciente necesita, <em>más allá de una dieta.</em></h1>
+          <p className="landing-hero-description">Tus pacientes llegan buscando una dieta, pero muchas veces necesitan algo más. Nuthrick te ayuda a descubrir qué necesitan trabajar, apoyándote en la evaluación nutricional y la inteligencia artificial para definir objetivos, estrategias e indicaciones que puedas retomar junto con ellos en cada consulta.</p>
+          <GoogleRegistrationButton className="landing-hero-google" data-cta="hero-start-google" event={{ kind: 'start_free', surface: 'landing' }} />
         </div>
         <figure className="landing-welcome">
           <video className="landing-welcome-video" width={720} height={1280} controls playsInline preload="none"
@@ -39,6 +38,7 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
         </figure>
       </section>
 
+      <LandingTestimonials />
       <LandingDemo />
       <LandingProductSections />
 
@@ -60,10 +60,10 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
       <section className="landing-shell landing-section landing-closing">
         <h2>Ahora te toca a ti.</h2>
         <p>Organiza tu primera consulta en Nuthrick.</p>
-        <TrackedRegistrationLink href="/register" className="landing-hero-cta landing-start-pulse" event={{ kind: 'register_link', surface: 'landing' }}>Comenzar gratis <ArrowRight size={20} aria-hidden="true" /></TrackedRegistrationLink>
+        <GoogleRegistrationButton event={{ kind: 'register_link', surface: 'landing' }} />
         <p>Sin tarjeta de crédito</p>
       </section>
     </main>
-    <footer className="landing-footer"><div className="landing-shell"><div><a href="/" aria-label="Nuthrick, inicio"><Brand /></a><p>Más presente en consulta.<br />Más tiempo para ti.</p><small>© 2026 Nuthrick</small></div><nav aria-label="Enlaces del pie"><a href="/login">Iniciar sesión</a><a href="/planes">Ver planes</a><TrackedRegistrationLink className="landing-start-pulse" href="/register" event={{ kind: 'start_free', surface: 'landing' }}>Comenzar gratis</TrackedRegistrationLink><a href="/privacy">Privacidad</a><a href="/terms">Términos</a><a href="/refunds">Reembolsos</a>{supportEmail && <a href={`mailto:${supportEmail}`}>Contacto</a>}</nav></div></footer>
+    <footer className="landing-footer"><div className="landing-shell"><div><a href="/" aria-label="Nuthrick, inicio"><Brand /></a><p>Más presente en consulta.<br />Más tiempo para ti.</p><small>© 2026 Nuthrick</small></div><nav aria-label="Enlaces del pie"><a href="/login">Iniciar sesión</a><a href="/planes">Ver planes</a><GoogleRegistrationButton event={{ kind: 'start_free', surface: 'landing' }} /><a href="/privacy">Privacidad</a><a href="/terms">Términos</a><a href="/refunds">Reembolsos</a>{supportEmail && <a href={`mailto:${supportEmail}`}>Contacto</a>}</nav></div></footer>
   </div><ProspectChat plans={plans} /></>;
 }
