@@ -24,6 +24,7 @@ if (process.env.VERCEL === "1" || process.env.NITRO_PRESET === "vercel") {
       "/",
       "/demostracion",
       "/login",
+      "/register",
       "/app/consultation-templates/initial",
       "/app/academy",
       "/admin",
@@ -55,7 +56,9 @@ if (process.env.VERCEL === "1" || process.env.NITRO_PRESET === "vercel") {
       assert.ok(html.includes("<html"), `HTML document missing for ${path}`);
       if (path === '/') {
         assert.equal((html.match(/<h1\b/g) || []).length, 1, 'Exactly one server-rendered H1');
-        assert.ok(html.includes('Tu consulta vale más que una dieta'), 'Positioning must be in initial HTML');
+        assert.ok(html.includes('Descubre lo que tu paciente necesita,'), 'Positioning must be in initial HTML');
+        assert.ok(html.includes('Continuar con Google') && /href="\/register"[^>]*>Registrarte con correo<\//.test(html), 'Landing registration options must be in initial HTML');
+        assert.ok(html.includes('Usamos seudónimos y retratos ilustrativos'), 'Testimonial identity notice must be in initial HTML');
         assert.ok(html.includes('href="#como-funciona"') && html.includes('id="como-funciona"'), 'Landing must embed the demonstration');
         assert.ok(html.includes('/videos/landing/bienvenido-a-nuthrick.mp4'), 'Welcome video must be in initial HTML');
         assert.ok(html.includes('Creado por un nutriólogo.'), 'Clinician introduction must be in initial HTML');
