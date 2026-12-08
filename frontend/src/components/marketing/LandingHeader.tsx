@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { GoogleRegistrationButton } from './GoogleRegistrationButton';
 import { Brand } from '@/src/components/ui/Brand';
-const navigation = [['Descubrir Nuthrick', '#como-funciona'], ['Quién lo creó', '#creador']] as const;
+const navigation = [['Qué incluye', '#caracteristicas'], ['Quién lo creó', '#creador']] as const;
 export function LandingHeader() {
   const [open, setOpen] = useState(false);
-  return <header className="landing-header">
+  return <header className="landing-header" aria-label="Encabezado de Nuthrick">
     <div className="landing-shell landing-header-inner">
       <a href="/" aria-label="Nuthrick, inicio"><Brand /></a>
       <nav className="landing-desktop-nav" aria-label="Navegación principal">{navigation.map(([label, href]) => <a key={href} href={href}>{label}</a>)}</nav>

@@ -32,7 +32,7 @@ export function MetaMeasurementPreference() {
   }
 
   return (
-    <aside aria-label="Medición de publicidad" className="fixed bottom-4 left-4 z-40 max-w-[min(24rem,calc(100%-2rem))] rounded-2xl border border-[#dce5df] bg-white p-4 text-sm text-[#17312c] shadow-lg">
+    <aside aria-label="Medición de publicidad" className="fixed bottom-20 left-4 z-40 max-w-[min(24rem,calc(100%-2rem))] rounded-2xl border border-[#dce5df] bg-white p-4 text-sm text-[#17312c] shadow-lg">
       {choice === true ? (
         <button type="button" className="underline" onClick={() => choose(false)}>Desactivar medición de Meta</button>
       ) : (

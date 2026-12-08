@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { LandingPage } from './LandingPage';
 
 const plans = [{
@@ -28,7 +28,7 @@ describe('LandingPage', () => {
     expect(founder).not.toHaveTextContent('José Olmedo');
     expect(within(founder).getByRole('img')).toHaveAttribute('src', '/images/jose-olmedo-nuthrick-1280.webp');
     expect(document.body.textContent).not.toMatch(/50 nutriólogos|NFC|código QR/);
-    const banner = screen.getByRole('banner');
+    const banner = screen.getByRole('banner', { name: 'Encabezado de Nuthrick' });
     expect(within(banner).getByRole('link', { name: 'Ver planes' })).toHaveAttribute('href', '/planes');
   });
 
@@ -45,7 +45,7 @@ describe('LandingPage', () => {
     expect(googleButtons).toHaveLength(3);
     expect(googleButtons.every(button => button.querySelector('.landing-google-mark'))).toBe(true);
     expect(screen.getAllByRole('link', { name: 'Ver planes' }).every(link => link.getAttribute('href') === '/planes')).toBe(true);
-    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getByRole('banner', { name: 'Encabezado de Nuthrick' })).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
 
@@ -77,26 +77,26 @@ describe('LandingPage', () => {
     expect(video?.querySelector('track[kind="captions"]')).toHaveAttribute('src', '/videos/landing/bienvenido-a-nuthrick.es.vtt');
   });
 
-  it('presents the consultation example in order and explains sharing and interview templates', () => {
-    vi.useFakeTimers();
-    try {
-      render(<LandingPage />);
-      const example = screen.getByRole('region', { name: /Descubre cómo funciona/ });
-      fireEvent.click(within(example).getByRole('button', { name: /Ver ejemplo/ }));
-      fireEvent.click(within(example).getByRole('button', { name: /Ana/ }));
-      expect(within(example).getByText('Etapa 1 de 4', { exact: false })).toBeInTheDocument();
-      for (let i = 0; i < 3; i++) fireEvent.click(within(example).getByRole('button', { name: 'Siguiente' }));
-      act(() => vi.advanceTimersByTime(3000));
-      expect(within(example).getByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument();
-      fireEvent.click(within(example).getByRole('button', { name: 'Volver a ver la demostración' }));
-      fireEvent.click(within(example).getByRole('button', { name: /Diego/ }));
-      expect(within(example).getByText('Diego · Etapa 1 de 4')).toBeInTheDocument();
-      const faq = screen.getByRole('region', { name: 'Preguntas frecuentes' });
-      expect(faq).toHaveTextContent('Puedes compartirlo por enlace o elegir qué incluir en un PDF.');
-      expect(faq).toHaveTextContent('Personaliza tus plantillas y define cuánto tiempo quieres dedicarle a la entrevista.');
-    } finally {
-      vi.useRealTimers();
-    }
+  it('shows the patient narrative, the six capabilities, FAQ and creator in order', () => {
+    render(<LandingPage />);
+    const story = screen.getByRole('region', { name: /algo más que una dieta/ });
+    const voice = within(story).getByText('«Quiero bajar de peso»');
+    const understand = within(story).getByRole('heading', { name: 'Comprende' }).closest('article');
+    expect(understand).not.toContainElement(voice);
+    const features = screen.getByRole('region', { name: 'Todo lo que puedes hacer con Nuthrick' });
+    expect(within(features).getByText('Agenda con Google Calendar')).toBeVisible();
+    expect(within(features).getByText('Compartir por WhatsApp')).toBeVisible();
+    expect(within(features).getByText('El paciente consulta lo que tú decides compartir')).toBeVisible();
+    expect(within(features).getByRole('img', { name: /Gráfica ilustrativa de evolución gestacional/ })).toBeVisible();
+    expect(screen.queryByRole('region', { name: /Descubre cómo funciona/ })).not.toBeInTheDocument();
+    const faq = screen.getByRole('region', { name: 'Preguntas frecuentes' });
+    const question = within(faq).getByText('¿Mis pacientes necesitan descargar una aplicación?');
+    fireEvent.click(question);
+    expect(question.closest('details')).toHaveAttribute('open');
+    const closing = screen.getByRole('region', { name: /Sin duda, hay que perderse/ });
+    expect(within(closing).getByText('— Capitán Barbossa')).toBeVisible();
+    expect(within(closing).getByRole('link', { name: 'Registrarte con correo' })).toHaveAttribute('href', '/register');
+    expect(closing.nextElementSibling).toHaveAttribute('id', 'creador');
   });
 
   it('keeps prices off the landing and renders the contact', () => {
