@@ -3,8 +3,12 @@ import { Download, Printer } from 'lucide-react';
 import { supabase } from '@/src/lib/supabase';
 import {
   clickMetrics, dayLabel, eventLabels, funnelMetrics, funnelNote, dailyLines, dailyTableLines, localInstant, number,
-  percentage, registrationTrialRows, reportTitle, stages, trackingNote, type RegistrationStats, type RegistrationTrialMetrics,
+  landingChartDays, percentage, registrationTrialRows, reportTitle, trackingNote,
+  type LandingEntryMetrics, type RegistrationStats, type RegistrationTrialMetrics,
 } from './registrationJourneyMetrics';
+import { LandingEntrySummary } from './LandingEntrySummary';
+import { MetaAdsMetrics } from './MetaAdsMetrics';
+import type { MetaAdsReport } from './metaAdsReport';
 import './RegistrationJourneyStats.css';
 
 const mexicoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -34,9 +38,9 @@ function TrialJourney({ trial }: { trial: RegistrationTrialMetrics }) {
   </section>;
 }
 
-function DailyChart({ daily }: { daily: RegistrationStats['daily'] }) {
-  const lines = dailyLines(daily);
-  const tableLines = dailyTableLines(daily);
+function DailyChart({ daily, current = false }: { daily: RegistrationStats['daily']; current?: boolean }) {
+  const lines = dailyLines(daily, current);
+  const tableLines = dailyTableLines(daily, current);
   const ceiling = Math.max(1, ...daily.flatMap(day => lines.map(series => day[series.key] ?? 0)));
   const top = 15, bottom = 157, left = 40, right = 626;
   const x = (index: number) => left + index * (right - left) / Math.max(1, daily.length - 1);
@@ -108,11 +112,15 @@ function JourneyTimeline({ session }: { session: RegistrationStats['recent'][num
   const events = new Set(session.events.map(event => event.kind));
   const steps = [
     { label: 'Landing', reached: events.has('landing') },
-    { label: 'Demostración', reached: events.has('preview_started') || events.has('preview_step') || events.has('preview_completed') },
-    { label: 'Registro', reached: events.has('registration_open') || events.has('account_google') || events.has('account_email') },
+    ...(events.has('preview_started') || events.has('preview_step') || events.has('preview_completed')
+      ? [{ label: 'Demostración', reached: true }] : []),
+    ...(events.has('plans_view') ? [{ label: 'Vio planes', reached: true }]
+      : events.has('landing_plans_click') ? [{ label: 'Pulsó Ver planes', reached: true }] : []),
+    { label: 'Inició el registro', reached: events.has('landing_google_click') || events.has('landing_email_click')
+      || events.has('registration_open') || events.has('account_google') || events.has('account_email') },
     { label: 'Cuenta confirmada', reached: session.reached >= 3 },
     { label: 'Perfil completado', reached: session.reached >= 4 },
-    ...(session.registeredAt ? [{ label: 'Registro completado', reached: true }] : []),
+    ...(session.registeredAt ? [{ label: 'Prueba activada', reached: true }] : []),
     ...(session.reached >= 5 ? [{ label: 'Stripe', reached: true }, { label: 'Suscripción activada', reached: session.reached >= 7 }] : []),
   ];
   const lastReached = steps.reduce((last, step, index) => step.reached ? index : last, -1);
@@ -172,19 +180,25 @@ export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (n
   const [retry, setRetry] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [metaReport, setMetaReport] = useState<MetaAdsReport | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
       try {
-        const [{ data, error: failure }, trialResult] = await Promise.all([
+        const [{ data, error: failure }, trialResult, landingResult] = await Promise.all([
           supabase.rpc('admin_registration_journey', { p_days: days, p_session_page: sessionPage }).abortSignal(controller.signal),
           supabase.rpc('admin_registration_trial_metrics', { p_days: days }).abortSignal(controller.signal),
+          supabase.rpc('admin_landing_entry_metrics', { p_days: days }).abortSignal(controller.signal),
         ]);
         if (controller.signal.aborted) return;
         if (failure || !data) setError(true);
         else {
-          setStats({ ...(data as RegistrationStats), trial: trialResult.data as RegistrationTrialMetrics | undefined });
+          setStats({
+            ...(data as RegistrationStats),
+            trial: trialResult.error ? undefined : (trialResult.data as RegistrationTrialMetrics | null) ?? undefined,
+            landing: landingResult.error ? undefined : (landingResult.data as LandingEntryMetrics | null) ?? undefined,
+          });
           setError(false);
         }
       } catch {
@@ -197,7 +211,7 @@ export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (n
 
   const selected = stats?.days === days ? stats : null;
   const todayKey = mexicoDay.format(new Date());
-  const today = selected?.daily.find(day => day.day.slice(0, 10) === todayKey);
+  const today = selected?.landing?.daily.find(day => day.day === todayKey);
   const trial = selected?.trial;
   const starts = selected?.clicks.find(item => item.kind === 'start_free');
 
@@ -216,7 +230,7 @@ export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (n
         preview.opener = null;
       }
       const { exportRegistrationJourney } = await import('./exportRegistrationJourney');
-      await exportRegistrationJourney(selected, format, preview);
+      await exportRegistrationJourney(selected, format, preview, metaReport);
     } catch {
       preview?.close();
       setExportError('No pudimos preparar el informe. Intenta de nuevo.');
@@ -254,30 +268,34 @@ export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (n
     {error ? <p role="alert" className="admin-note">No pudimos cargar el recorrido. <button type="button" className="admin-link" onClick={() => {
       setError(false); setRetry(current => current + 1);
     }}>Reintentar</button></p> : !selected ? <p role="status" className="admin-note">Cargando recorrido…</p> : <>
-      <section className="admin-card journey-category" aria-labelledby="admin-prospect-today">
-        <h3 id="admin-prospect-today" className="admin-metric-period">Flujo de prospectos de hoy</h3>
-        <dl className="admin-home-summary admin-home-summary-today admin-home-summary-prospects">
-          <div><dt>{today?.landingSessions == null ? "Visitas al landing" : "Sesiones en el landing"}</dt><dd>{number(today?.landingSessions ?? today?.landing ?? 0)}</dd></div>
-          <div><dt>Sesiones que pulsaron Comenzar gratis</dt><dd>{number(today?.starts ?? 0)}</dd>{today?.startClicks != null && <small>{number(today.startClicks)} clics</small>}</div>
-          <div><dt>Sesiones que completaron el registro</dt><dd>{today?.registered == null ? "—" : number(today.registered)}</dd></div>
-        </dl>
-      <DailyChart daily={selected.daily} />
-      {today?.registered != null && <p className="admin-note">Los registros completados cuentan sesiones vinculadas a una prueba activada.</p>}
+      <section className="admin-card journey-category journey-current" aria-labelledby="admin-current-landing">
+        <header className="journey-card-heading">
+          <div><h3 id="admin-current-landing">Del landing a la primera consulta</h3>
+            <p className="admin-note">Nuthrick · Últimos {days} días</p></div>
+          {today && <p className="journey-today">Hoy <span>{number(today.landing)} sesiones</span><span>{number(today.starts)} iniciaron</span><span>{number(today.activated)} activaron</span></p>}
+        </header>
+        <LandingEntrySummary landing={selected.landing} />
+        {!!selected.landing?.daily.length && <DailyChart daily={landingChartDays(selected.landing)} current />}
       </section>
+      <MetaAdsMetrics report={metaReport} onReport={setMetaReport} />
       <RecentJourneys stats={selected} loading={selected.sessionPage !== sessionPage} changePage={setSessionPage} />
+      <details className="admin-card journey-category journey-details">
+        <summary>Historial y otras vías de registro</summary>
+        <div className="journey-history">
       <section className="admin-card journey-category" aria-labelledby="journey-period-totals">
-      <h3 id="journey-period-totals" className="admin-metric-period">Totales del periodo seleccionado</h3>
+      <h3 id="journey-period-totals" className="admin-metric-period">Resumen general del periodo</h3>
       <dl className="admin-home-summary admin-home-summary-visits">
         <div><dt>Visitas al landing</dt><dd>{number(selected.landingVisits)}</dd></div>
-        <div><dt>Sesiones que pulsaron Comenzar gratis</dt><dd>{number(starts?.sessions ?? 0)}</dd>
+        <div><dt>Sesiones con inicio de registro (histórico)</dt><dd>{number(starts?.sessions ?? 0)}</dd>
           <small>{number(starts?.clicks ?? 0)} clics</small></div>
         <div><dt>Sesiones con activación confirmada</dt><dd>{number(selected.confirmed)}</dd>
           <small>{number(selected.trials)} iniciaron la prueba gratis</small></div>
       </dl>
       </section>
+      <DailyChart daily={selected.daily} />
       {trial?.demo_started_sessions != null && trial.demo_completed_sessions != null && (
         <section className="admin-card journey-category" aria-labelledby="admin-demo-progress">
-          <h3 id="admin-demo-progress" className="admin-metric-period">Demostración del landing</h3>
+          <h3 id="admin-demo-progress" className="admin-metric-period">Demostración anterior</h3>
           <dl className="admin-home-summary admin-home-summary-visits">
             <div><dt>Sesiones que empezaron</dt><dd>{number(trial.demo_started_sessions)}</dd></div>
             <div><dt>Sesiones que terminaron</dt><dd>{number(trial.demo_completed_sessions)}</dd></div>
@@ -287,7 +305,7 @@ export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (n
       )}
       <p className="admin-note">{trackingNote(selected.since)}</p>
       <details className="admin-card journey-category journey-details">
-        <summary>Registro y activación</summary>
+        <summary>Pruebas, consultas y contratación</summary>
       {selected.trial && <TrialJourney trial={selected.trial} />}
       <Funnel rows={selected.funnel} historical={Boolean(selected.trial)} />
       </details>
@@ -303,6 +321,8 @@ export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (n
             <th scope="row">{row.label}</th><td>{number(row.sessions)}</td><td>{number(row.clicks)}</td>
           </tr>)}</tbody>
         </table></div>
+      </details>
+        </div>
       </details>
     </>}
   </section>;

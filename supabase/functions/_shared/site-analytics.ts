@@ -20,7 +20,11 @@ export function publicProfileSlug(value: unknown): string | null {
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(value) ? value.toLowerCase() : null;
 }
 
+export const landingActionKinds = ['landing_google_click', 'landing_email_click', 'landing_plans_click'] as const;
+export type LandingActionKind = typeof landingActionKinds[number];
+
 export const registrationKinds = [
+  ...landingActionKinds,
   'landing', 'start_free', 'register_link', 'plans_view', 'plan_click', 'registration_open',
   'preview_started', 'preview_step', 'preview_completed',
   'account_google', 'account_email', 'account_ready', 'profile_submit', 'profile_ready', 'checkout_submit', 'checkout_ready',
@@ -58,6 +62,8 @@ export function registrationEvent(value: unknown): RegistrationEvent | null {
     || (interval !== undefined && interval !== 'monthly' && interval !== 'annual')
     || (surface !== undefined && surface !== 'landing' && surface !== 'plans' && surface !== 'chat' && surface !== 'demo')
     || ((kind === 'preview_started' || kind === 'preview_completed') && (surface !== 'demo' || planId !== undefined || interval !== undefined))
+    || (landingActionKinds.includes(kind as LandingActionKind)
+      && (surface !== 'landing' || planId !== undefined || interval !== undefined || hasDemo))
     || (kind === 'plan_click' && (!planId || !interval))
     || (kind === 'checkout_ready' ? !checkoutId : checkoutId !== undefined)) return null;
   return {

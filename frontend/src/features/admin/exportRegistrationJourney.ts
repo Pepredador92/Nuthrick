@@ -3,8 +3,9 @@ import { DocumentLayout, documentColors, documentRgb } from '../../../../supabas
 import { drawDocumentFooters } from '../../../../supabase/functions/agenda/document-letterhead';
 import {
   clickMetrics, dayLabel, funnelMetrics, funnelNote, dailyLines, dailyTableLines, localInstant, number, percentage,
-  registrationExportPeriod, registrationTrialRows, reportTitle, trackingNote, type RegistrationStats,
+  landingChannels, landingChartDays, landingConversionNote, landingFunnel, registrationExportPeriod, registrationTrialRows, reportTitle, trackingNote, type RegistrationStats,
 } from './registrationJourneyMetrics';
+import { metaReportNote, pesos, summarizeMetaAds, type MetaAdsReport } from './metaAdsReport';
 
 type Table = {
   title: string;
@@ -17,7 +18,7 @@ type Table = {
 const timezone = 'Horario de Ciudad de México';
 const confidentiality = 'Informe administrativo confidencial';
 
-function reportData(stats: RegistrationStats, generatedAt: Date) {
+function reportData(stats: RegistrationStats, generatedAt: Date, meta?: MetaAdsReport | null) {
   const period = registrationExportPeriod(stats, generatedAt);
   const clicks = clickMetrics(stats.clicks);
   const starts = clicks.find(row => row.kind === 'start_free');
@@ -25,8 +26,8 @@ function reportData(stats: RegistrationStats, generatedAt: Date) {
   const sections = [
     ...(stats.newProfessionalsToday == null ? [] : [{ label: 'Profesionales registrados hoy', value: number(stats.newProfessionalsToday) }]),
     { label: 'Visitas al landing', value: number(stats.landingVisits) },
-    { label: 'Clics en Comenzar gratis', value: number(starts?.clicks ?? 0) },
-    { label: 'Sesiones que pulsaron Comenzar gratis', value: number(starts?.sessions ?? 0) },
+    { label: 'Clics de inicio de registro (histórico)', value: number(starts?.clicks ?? 0) },
+    { label: 'Sesiones con inicio de registro (histórico)', value: number(starts?.sessions ?? 0) },
     { label: 'Sesiones con activación confirmada', value: number(stats.confirmed) },
     { label: 'Sesiones que iniciaron la prueba gratis', value: number(stats.trials) },
     { label: 'Sesiones con recorrido registrado', value: number(stats.totalJourneys) },
@@ -74,20 +75,66 @@ function reportData(stats: RegistrationStats, generatedAt: Date) {
       ['Cuentas verificadas que completaron una consulta', trial.verified ? percentage(trial.consultations_completed / trial.verified) : '-'],
     ],
   } : null;
-  return { period, sections, tables, trialTable, since: trackingNote(stats.since) };
+  const landing = stats.landing;
+  const landingDaily = landing ? landingChartDays(landing) : [];
+  const landingTables: Table[] = landing?.since ? [
+    {
+      title: 'Del landing a la primera consulta',
+      headings: ['Etapa', 'Sesiones', '% de las llegadas medidas'],
+      widths: [.59, .16, .25],
+      rows: landingFunnel(landing).map(row => [
+        row.label, number(row.count), landing.measuredSessions ? percentage(row.count / landing.measuredSessions) : '—',
+      ]),
+    },
+    {
+      title: 'Acciones en el landing',
+      headings: ['Acción', 'Sesiones', 'Clics'],
+      widths: [.66, .17, .17],
+      rows: landingChannels(landing).map(row => [row.label, number(row.sessions), number(row.clicks)]),
+    },
+    {
+      title: 'Datos por día del landing actual',
+      headings: ['Fecha', ...dailyLines(landingDaily, true).map(series => series.label)],
+      widths: [.22, .26, .26, .26],
+      rows: landingDaily.map(day => [day.day, ...dailyLines(landingDaily, true).map(series => number(day[series.key] ?? 0))]),
+    },
+  ] : [];
+  const totals = meta ? summarizeMetaAds(meta) : null;
+  const metaTable: Table | null = meta && totals ? {
+    title: `Meta Ads · Periodo del CSV ${meta.start} a ${meta.end}`,
+    headings: ['Anuncio', 'Impresiones', 'Alcance', 'Clics de enlace', 'Gasto', 'Costo por clic'],
+    widths: [.32, .14, .12, .15, .13, .14],
+    rows: [
+      ['Total', number(totals.impressions), '—', number(totals.linkClicks), pesos(totals.spent),
+        totals.costPerClick == null ? '—' : pesos(totals.costPerClick)],
+      ...meta.ads.map(ad => [ad.name, number(ad.impressions), ad.reach == null ? '—' : number(ad.reach),
+        number(ad.linkClicks), pesos(ad.spent), ad.linkClicks ? pesos(ad.spent / ad.linkClicks) : '—']),
+    ],
+  } : null;
+  const metaNotes = meta && totals ? [
+    `Atribución de Meta: ${meta.attribution || 'sin especificar'}.`,
+    `CTR de enlace: ${totals.clickRate == null ? '—' : percentage(totals.clickRate)}.`,
+    metaReportNote,
+  ] : [];
+  return { period, sections, tables, trialTable, landingTables, landingDaily, metaTable, metaNotes, since: trackingNote(stats.since) };
 }
 
-export function registrationJourneyText(stats: RegistrationStats, generatedAt: Date) {
-  const report = reportData(stats, generatedAt);
+export function registrationJourneyText(stats: RegistrationStats, generatedAt: Date, meta?: MetaAdsReport | null) {
+  const report = reportData(stats, generatedAt, meta);
+  const allTables = [
+    ...report.landingTables, ...report.tables,
+    ...(report.trialTable ? [report.trialTable] : []), ...(report.metaTable ? [report.metaTable] : []),
+  ];
   return [
     `Nuthrick · ${reportTitle}`, report.period.label, timezone, `Generado el ${localInstant.format(generatedAt)}`,
     '', 'Resumen del periodo', ...report.sections.map(({ label, value }) => `${label}\t${value}`),
     '', report.since, funnelNote,
-    ...[...report.tables, ...(report.trialTable ? [report.trialTable] : [])].flatMap(table => [
+    ...(report.landingTables.length ? [landingConversionNote] : []),
+    ...allTables.flatMap(table => [
       '', table.title, table.headings.join('\t'),
       ...table.rows.map(row => row.map(cell => cell.replace(/\s+/g, ' ')).join('\t')),
     ]),
-    '', confidentiality, '',
+    ...report.metaNotes, '', confidentiality, '',
   ].join('\n');
 }
 
@@ -145,15 +192,15 @@ function drawTable(layout: DocumentLayout, table: Table) {
   layout.y += 5;
 }
 
-function drawDailyChart(layout: DocumentLayout, daily: RegistrationStats['daily']) {
+function drawDailyChart(layout: DocumentLayout, daily: RegistrationStats['daily'], current = false) {
   if (!daily.length) return;
   const { pdf, x, width } = layout;
   const chartHeight = 47;
-  layout.section('Actividad por día');
+  layout.section(current ? 'Actividad del landing actual por día' : 'Actividad por día');
   layout.flushSection(chartHeight + 13);
   const left = x + 13, right = x + width - 2;
   const top = layout.y + 2, bottom = top + chartHeight - 10;
-  const lines = dailyLines(daily);
+  const lines = dailyLines(daily, current);
   const ceiling = Math.max(1, ...daily.flatMap(day => lines.map(series => day[series.key] ?? 0)));
   const plotX = (index: number) => daily.length === 1 ? (left + right) / 2 : left + index * (right - left) / (daily.length - 1);
   const plotY = (value: number) => bottom - value * (bottom - top) / ceiling;
@@ -191,11 +238,11 @@ function drawDailyChart(layout: DocumentLayout, daily: RegistrationStats['daily'
   layout.y = bottom + 20;
 }
 
-export async function buildRegistrationJourneyPdf(stats: RegistrationStats, generatedAt: Date) {
+export async function buildRegistrationJourneyPdf(stats: RegistrationStats, generatedAt: Date, meta?: MetaAdsReport | null) {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   pdf.setProperties({ title: `Nuthrick · ${reportTitle}`, author: 'Nuthrick' });
-  const report = reportData(stats, generatedAt);
+  const report = reportData(stats, generatedAt, meta);
   const layout = new DocumentLayout(pdf, { fullName: 'Panel administrativo' }, null, {
     title: reportTitle, generatedAt: generatedAt.toISOString(),
   }, true);
@@ -218,19 +265,40 @@ export async function buildRegistrationJourneyPdf(stats: RegistrationStats, gene
     layout.newPage();
     drawTable(layout, report.trialTable);
   }
+  if (report.landingTables.length) {
+    layout.newPage();
+    const [funnel, channels, daily] = report.landingTables;
+    drawTable(layout, funnel);
+    drawTable(layout, channels);
+    const note = layout.lines(landingConversionNote, layout.width, 8);
+    layout.text(note, layout.x, layout.y + 2, 8, false, documentColors.muted);
+    layout.y += note.length * 4 + 4;
+    drawDailyChart(layout, report.landingDaily, true);
+    drawTable(layout, daily);
+  }
+  if (report.metaTable) {
+    layout.newPage();
+    drawTable(layout, report.metaTable);
+    for (const note of report.metaNotes) {
+      const lines = layout.lines(note, layout.width, 8);
+      if (layout.y + lines.length * 4 + 4 > layout.bottom) layout.newPage();
+      layout.text(lines, layout.x, layout.y + 2, 8, false, documentColors.muted);
+      layout.y += lines.length * 4 + 4;
+    }
+  }
   drawDocumentFooters(pdf, confidentiality, true);
   return pdf;
 }
 
-export async function exportRegistrationJourney(stats: RegistrationStats, format: 'pdf' | 'txt' | 'print', preview: Window | null) {
+export async function exportRegistrationJourney(stats: RegistrationStats, format: 'pdf' | 'txt' | 'print', preview: Window | null, meta?: MetaAdsReport | null) {
   const generatedAt = new Date();
   const { filename } = registrationExportPeriod(stats, generatedAt);
   if (format === 'txt') {
-    downloadBlob(`${filename}.txt`, new Blob([registrationJourneyText(stats, generatedAt)], { type: 'text/plain;charset=utf-8' }));
+    downloadBlob(`${filename}.txt`, new Blob([registrationJourneyText(stats, generatedAt, meta)], { type: 'text/plain;charset=utf-8' }));
     return;
   }
 
-  const pdf = await buildRegistrationJourneyPdf(stats, generatedAt);
+  const pdf = await buildRegistrationJourneyPdf(stats, generatedAt, meta);
   if (format === 'pdf') {
     downloadBlob(`${filename}.pdf`, pdf.output('blob'));
     return;

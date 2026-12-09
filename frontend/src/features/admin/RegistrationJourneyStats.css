@@ -119,3 +119,46 @@ html[data-nuthrick-theme='night'] .registration-journey {
   border-color: var(--session-progress);
 }
 .journey-session-timeline li[aria-current='step'] .journey-session-dot { outline-color: var(--session-progress); }
+
+.journey-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+  align-items: flex-start;
+}
+.journey-card-heading h3 { margin: 0; font-size: 1.15rem; font-weight: 750; }
+.journey-current { border-top: 3px solid var(--journey-landing); }
+.journey-meta { border-top: 3px solid var(--journey-start); }
+.journey-current > .admin-note, .journey-meta > .admin-note { margin-top: .85rem; }
+.journey-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .6rem;
+  margin: .9rem 0;
+}
+.journey-kpis > div, .journey-current-breakdown > section {
+  min-width: 0;
+  padding: .8rem;
+  border: 1px solid var(--nuth-line);
+  border-radius: 12px;
+}
+.journey-kpis dt { color: var(--nuth-muted); font-size: .76rem; }
+.journey-kpis dd { margin: .25rem 0 0; font-size: 1.45rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.journey-kpis > div:first-child dd { color: var(--journey-landing); }
+.journey-meta .journey-kpis > div:first-child dd { color: var(--journey-start); }
+.journey-current-breakdown { display: grid; grid-template-columns: 1.1fr 1fr; gap: .65rem; }
+.journey-current h4, .journey-meta h4 { font-size: .875rem; font-weight: 700; }
+.journey-today { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .45rem; font-size: .75rem; color: var(--nuth-muted); }
+.journey-today span { padding: .28rem .5rem; border: 1px solid var(--nuth-line); border-radius: 8px; }
+.journey-meta .journey-track i { background: var(--journey-start); }
+.journey-meta .journey-details { margin-top: .9rem; }
+.journey-meta .journey-table-wrap small { display: block; color: var(--nuth-muted); }
+.journey-meta-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.journey-csv { position: relative; cursor: pointer; }
+.journey-csv input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.journey-csv:focus-within { outline: 2px solid var(--journey-start); outline-offset: 2px; }
+.journey-history { display: grid; min-width: 0; gap: .7rem; padding-top: .65rem; }
+@media (max-width: 650px) {
+  .journey-current-breakdown { grid-template-columns: minmax(0, 1fr); }
+}

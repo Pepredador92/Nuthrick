@@ -28,7 +28,7 @@ export function GoogleRegistrationButton({
   const continueWithGoogle = async () => {
     if (busy) return;
     setError('');
-    trackRegistration(event);
+    trackRegistration(event.surface === 'landing' ? { kind: 'landing_google_click', surface: 'landing' } : event);
 
     if (isSimulation()) {
       setBusy(true);
@@ -66,7 +66,8 @@ export function GoogleRegistrationButton({
       <span>Continuar con Google</span>
       {busy && <LoaderCircle className="landing-google-spinner" size={16} aria-label="Conectando con Google" />}
     </button>
-    <TrackedRegistrationLink className="landing-email-signup-link" href="/register" event={event}>Registrarte con correo</TrackedRegistrationLink>
+    <TrackedRegistrationLink className="landing-email-signup-link" href="/register"
+      event={event.surface === 'landing' ? { kind: 'landing_email_click', surface: 'landing' } : event}>Registrarte con correo</TrackedRegistrationLink>
     {error && <p className="landing-google-error" role="alert">{error}</p>}
   </div>;
 }

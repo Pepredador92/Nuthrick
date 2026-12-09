@@ -14,6 +14,10 @@ import { CodesPage } from "../../src/features/admin/CodesPage";
 import "../../app/globals.css";
 const view = new URLSearchParams(location.search).get("view") ?? "";
 createRoot(document.getElementById("root")!).render(
+  <>
+  <p role="note" style={{ margin: 0, padding: '8px 16px', background: 'var(--nuth-surface)', color: 'var(--nuth-ink)', fontSize: 13 }}>
+    Vista local · Datos de Nuthrick de ejemplo. El CSV conserva las cifras del archivo cargado.
+  </p>
   <MemoryRouter initialEntries={["/admin" + view]}>
     <Routes>
       <Route path="/admin/commercial-plans" element={<CommercialPlansPage />} />
@@ -31,5 +35,6 @@ createRoot(document.getElementById("root")!).render(
         <Route path="credits" element={<CreditsPage />} />
       </Route>
     </Routes>
-  </MemoryRouter>,
+  </MemoryRouter>
+  </>,
 );

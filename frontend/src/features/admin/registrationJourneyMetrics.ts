@@ -1,8 +1,19 @@
-import type { RegistrationKind } from '../../../../supabase/functions/_shared/site-analytics';
+import { landingActionKinds, type RegistrationKind } from '../../../../supabase/functions/_shared/site-analytics';
 
 type Activity = { kind: RegistrationKind; clicks: number; sessions: number };
 type PlanActivity = { id: string; name: string; clicks: number; sessions: number; monthly: number; annual: number; confirmed: number };
 type Day = { day: string; landing: number; starts: number; plans: number; registered?: number; landingSessions?: number; startClicks?: number };
+export type LandingEntryMetrics = {
+  since: string | null;
+  landingSessions: number;
+  measuredSessions: number;
+  registrationSessions: number;
+  activatedSessions: number;
+  firstConsultationSessions: number;
+  channels: Activity[];
+  daily: { day: string; landing: number; starts: number; activated: number }[];
+};
+
 type SessionEvent = {
   kind: RegistrationKind; at: string; plan: string | null; confirmed: boolean;
   surface: 'landing' | 'plans' | 'chat' | 'demo' | null; interval: 'monthly' | 'annual' | null;
@@ -21,6 +32,7 @@ export type RegistrationStats = {
   sessionPage: number; totalJourneys: number; newProfessionalsToday?: number;
   funnel: { step: number; sessions: number }[]; clicks: Activity[]; plans: PlanActivity[]; daily: Day[]; recent: Journey[];
   trial?: RegistrationTrialMetrics;
+  landing?: LandingEntryMetrics;
 };
 
 export const stages = [
@@ -28,10 +40,11 @@ export const stages = [
   'Completó su perfil', 'Pulsó Continuar a Stripe', 'Preparó el checkout de Stripe', 'Activó su suscripción',
 ];
 export const eventLabels: Record<RegistrationKind, string> = {
-  landing: 'Entró al landing', start_free: 'Comenzar gratis', register_link: 'Enlace al registro',
+  landing: 'Entró al landing', start_free: 'Inicio de registro (evento histórico)', register_link: 'Enlace al registro (histórico)',
+  landing_google_click: 'Continuar con Google', landing_email_click: 'Registrarte con correo', landing_plans_click: 'Ver planes',
   preview_started: 'Comenzó la demostración', preview_step: 'Avanzó en la demostración', preview_completed: 'Terminó la demostración',
-  plans_view: 'Abrió la página de planes', plan_click: 'Elegir un plan', registration_open: 'Abrió el registro',
-  account_google: 'Continuar con Google', account_email: 'Continuar con correo', account_ready: 'Acceso confirmado',
+  plans_view: 'Abrió la página de planes', plan_click: 'Elegir un plan', registration_open: 'Comenzó el flujo de cuenta',
+  account_google: 'Autenticación con Google', account_email: 'Crear cuenta con correo', account_ready: 'Acceso confirmado',
   profile_submit: 'Continuar con el perfil', profile_ready: 'Perfil completado', checkout_submit: 'Continuar a Stripe',
   checkout_ready: 'Checkout de Stripe preparado',
 };
@@ -40,17 +53,24 @@ const clickKinds: RegistrationKind[] = [
 ];
 export const lines = [
   { key: 'landingSessions', label: 'Sesiones en el landing', color: 'var(--journey-landing)', printColor: '#13766c' },
-  { key: 'starts', label: 'Sesiones que pulsaron Comenzar gratis', color: 'var(--journey-start)', printColor: '#7954a3' },
+  { key: 'starts', label: 'Sesiones con inicio de registro (histórico)', color: 'var(--journey-start)', printColor: '#7954a3' },
   { key: 'registered', label: 'Sesiones que completaron el registro', color: 'var(--journey-plan)', printColor: '#9f5020' },
 ] as const;
-export const dailyLines = (daily: Day[]) =>
-  lines.filter(series => series.key !== 'registered' || daily.some(day => day.registered != null)).map(series =>
+const landingLineLabels = ['Sesiones en el landing', 'Iniciaron por Google o correo', 'Activaron la prueba'];
+
+export const landingChartDays = (landing: LandingEntryMetrics): Day[] => landing.daily.map(day => ({
+  day: day.day, landing: day.landing, landingSessions: day.landing,
+  starts: day.starts, registered: day.activated, plans: 0,
+}));
+
+export const dailyLines = (daily: Day[], current = false) =>
+  lines.map((series, index) => current ? { ...series, label: landingLineLabels[index] } : series).filter(series => series.key !== 'registered' || daily.some(day => day.registered != null)).map(series =>
     series.key === 'landingSessions' && !daily.some(day => day.landingSessions != null)
       ? { ...series, key: 'landing' as const, label: 'Visitas al landing' } : series);
 
-export const dailyTableLines = (daily: Day[]) => [
-  ...dailyLines(daily),
-  { key: 'plans' as const, label: 'Sesiones que eligieron un plan' },
+export const dailyTableLines = (daily: Day[], current = false) => [
+  ...dailyLines(daily, current),
+  ...(current ? [] : [{ key: 'plans' as const, label: 'Sesiones que eligieron un plan' }]),
 ];
 
 export const number = (value: number) => value.toLocaleString('es-MX');
@@ -62,7 +82,24 @@ export const dayLabel = (day: string) => localDate.format(new Date(`${day}T12:00
 const reportDate = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Mexico_City' });
 const fileDate = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'America/Mexico_City' });
 
-export const reportTitle = 'Recorrido de registro';
+export const reportTitle = 'Adquisición y registro';
+export const landingConversionNote = 'El recorrido vincula acciones y pruebas por sesión. Una sesión que usa Google y correo cuenta una vez al iniciar el registro.';
+
+export function landingChannels(landing: LandingEntryMetrics) {
+  return landingActionKinds.map(kind => {
+    const channel = landing.channels.find(row => row.kind === kind);
+    return { kind, label: eventLabels[kind], clicks: channel?.clicks ?? 0, sessions: channel?.sessions ?? 0 };
+  });
+}
+
+export function landingFunnel(landing: LandingEntryMetrics) {
+  return [
+    { label: 'Llegaron al landing', count: landing.measuredSessions },
+    { label: 'Iniciaron por Google o correo', count: landing.registrationSessions },
+    { label: 'Activaron la prueba', count: landing.activatedSessions },
+    { label: 'Completaron su primera consulta', count: landing.firstConsultationSessions },
+  ];
+}
 export const funnelNote = 'Cada sesión cuenta una vez por etapa. Los porcentajes de salida comparan un paso con el anterior.';
 
 export function trackingNote(since: string | null) {
@@ -101,8 +138,8 @@ export function registrationExportPeriod(stats: RegistrationStats, generatedAt: 
 export function registrationTrialRows(trial: RegistrationTrialMetrics) {
   return [
     ['Sesiones en el landing', number(trial.landing_sessions)],
-    ['Clics en Comenzar gratis', number(trial.start_clicks)],
-    ['Sesiones que pulsaron Comenzar gratis', number(trial.start_sessions)],
+    ['Clics de inicio de registro (histórico)', number(trial.start_clicks)],
+    ['Sesiones con inicio de registro (histórico)', number(trial.start_sessions)],
     ...(trial.demo_started_sessions === undefined ? [] : [
       ['Sesiones que comenzaron la demostración', number(trial.demo_started_sessions)] as const,
       ['Sesiones que terminaron la demostración', number(trial.demo_completed_sessions ?? 0)] as const,

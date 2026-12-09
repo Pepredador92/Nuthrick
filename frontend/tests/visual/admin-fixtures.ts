@@ -149,6 +149,30 @@ const p: ProfessionalDetail = {
   ],
 };
 const fixtureDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+function landingMetricsFixture(days: number) {
+  const activity = [
+    [8, 2, 0], [13, 3, 1], [11, 2, 1], [20, 6, 2], [17, 4, 1], [23, 7, 3], [14, 5, 2],
+  ];
+  const today = new Date(fixtureDay + 'T12:00:00Z');
+  const daily = activity.slice(-days).map(([landing, starts, activated], index, entries) => {
+    const date = new Date(today);
+    date.setUTCDate(date.getUTCDate() + index - entries.length + 1);
+    return { day: date.toISOString().slice(0, 10), landing, starts, activated };
+  });
+  const measuredSessions = daily.reduce((sum, day) => sum + day.landing, 0);
+  const registrationSessions = daily.reduce((sum, day) => sum + day.starts, 0);
+  const activatedSessions = daily.reduce((sum, day) => sum + day.activated, 0);
+  return {
+    since: daily[0].day + 'T16:00:00Z', daily, measuredSessions, registrationSessions, activatedSessions,
+    landingSessions: measuredSessions + (days > 7 ? 28 : 0), firstConsultationSessions: 5,
+    channels: [
+      { kind: 'landing_google_click', clicks: 24, sessions: 20 },
+      { kind: 'landing_email_click', clicks: 12, sessions: 11 },
+      { kind: 'landing_plans_click', clicks: 17, sessions: 14 },
+    ],
+  };
+}
+
 export const supabase = {
   rpc(name: string, args?: { p_action?: string; p_days?: number; p_session_page?: number }) {
     const days = args?.p_days ?? 30;
@@ -160,15 +184,17 @@ export const supabase = {
         ? { days, since: null, landingVisits: 82, confirmed: 4, trials: 3, sessionPage: args?.p_session_page ?? 1, totalJourneys: 24, newProfessionalsToday: 2, funnel: [], clicks: [{ kind: "start_free", clicks: 18, sessions: 15 }], plans: [], daily: [{ day: fixtureDay, landing: 16, landingSessions: 14, starts: 5, startClicks: 7, plans: 2, registered: 2 }], recent: [
           { id: "demo-01", latest: fixtureDay + "T16:00:00Z", reached: 3, registeredAt: fixtureDay + "T16:01:00Z", events: [
             { kind: "landing", at: fixtureDay + "T15:55:00Z" },
-            { kind: "preview_completed", at: fixtureDay + "T15:58:00Z" },
+            { kind: "landing_google_click", at: fixtureDay + "T15:58:00Z", surface: "landing" },
             { kind: "registration_open", at: fixtureDay + "T15:59:00Z" },
             { kind: "account_ready", at: fixtureDay + "T16:00:00Z" },
           ] },
           { id: "demo-02", latest: fixtureDay + "T15:00:00Z", reached: 1, events: [
             { kind: "landing", at: fixtureDay + "T14:58:00Z" },
-            { kind: "preview_started", at: fixtureDay + "T15:00:00Z" },
+            { kind: "landing_plans_click", at: fixtureDay + "T15:00:00Z", surface: "landing" },
           ] },
         ] }
+      : name === "admin_landing_entry_metrics"
+        ? landingMetricsFixture(days)
       : name === "admin_registration_trial_metrics"
         ? { launched_at: '2026-12-01T12:00:00Z', landing_sessions: 75, start_clicks: 18, start_sessions: 15, registration_sessions: 8, verified: 4, trials: 3, consultations_started: 2, consultations_completed: 1, active: 3, plan_clicks: 2, paid: 0, demo_started_sessions: 12, demo_completed_sessions: 7, demo_registration_sessions: 3, campaigns: [] }
       : name === "admin_site_analytics"

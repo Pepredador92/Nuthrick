@@ -26,7 +26,7 @@ describe('Google landing registration', () => {
     fireEvent.click(button);
     expect(mocks.signInWithGoogle).toHaveBeenCalledOnce();
     expect(sessionStorage.getItem('nuthrick:private-login-return')).toBe('/app/bienvenida');
-    expect(mocks.trackRegistration.mock.calls.map(([event]) => event.kind)).toEqual(['start_free', 'registration_open', 'account_google']);
+    expect(mocks.trackRegistration.mock.calls.map(([event]) => event.kind)).toEqual(['landing_google_click', 'registration_open', 'account_google']);
     expect(screen.getByRole('link', { name: 'Registrarte con correo' })).toHaveAttribute('href', '/register');
     expect(button).toBeDisabled();
   });
@@ -42,6 +42,6 @@ describe('Google landing registration', () => {
     expect(email).toBeVisible();
     email.addEventListener('click', event => event.preventDefault());
     fireEvent.click(email);
-    expect(mocks.trackRegistration).toHaveBeenLastCalledWith({ kind: 'start_free', surface: 'landing' });
+    expect(mocks.trackRegistration).toHaveBeenLastCalledWith({ kind: 'landing_email_click', surface: 'landing' });
   });
 });

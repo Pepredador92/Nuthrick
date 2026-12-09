@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Public links cross the SSR marketing / React Router product boundary. */
 import { GoogleRegistrationButton } from '@/src/components/marketing/GoogleRegistrationButton';
+import { TrackedRegistrationLink } from '@/src/components/marketing/TrackedRegistrationLink';
 import { LandingHeader } from '@/src/components/marketing/LandingHeader';
 import { ProspectChat } from '@/src/features/prospects/ProspectChat';
 import { LandingCapabilities } from '@/src/components/marketing/LandingCapabilities';
@@ -224,7 +225,7 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
         </div>
         <nav className="landing-footer-primary-nav" aria-label="Navegación del pie">
           <a href="/login">Iniciar sesión</a>
-          <a href="/planes">Ver planes</a>
+          <TrackedRegistrationLink href="/planes" event={{ kind: 'landing_plans_click', surface: 'landing' }}>Ver planes</TrackedRegistrationLink>
           <GoogleRegistrationButton event={{ kind: 'start_free', surface: 'landing' }} />
         </nav>
         <div className="landing-footer-meta">
