@@ -1223,6 +1223,7 @@ export function PatientDetailPage() {
             </Field>
             <Field label="Teléfono" name="edit-phone">
               <Input
+                id="edit-phone"
                 name="phone"
                 type="tel"
                 inputMode="numeric"
@@ -1233,6 +1234,9 @@ export function PatientDetailPage() {
                 }
               />
             </Field>
+            {!validWhatsAppPhone && <p className="col-span-full text-sm text-[var(--nuth-muted)]">
+              Guarda un teléfono válido y confírmalo para poder contactar al paciente por WhatsApp.
+            </p>}
             {validWhatsAppPhone && <div className="col-span-full grid justify-items-start gap-2 text-sm">
               <p className="text-[var(--nuth-muted)]">
                 {confirmedWhatsAppPhone
@@ -1395,10 +1399,18 @@ export function PatientDetailPage() {
                     className="patient-action-primary"
                   />
                 )}
-                {confirmedWhatsAppPhone && <button type="button" className="patient-action-primary"
-                  onClick={() => setWhatsAppPatientId(patient.id)}>
+                <button type="button" className="patient-action-primary"
+                  onClick={() => {
+                    if (confirmedWhatsAppPhone) {
+                      setWhatsAppPatientId(patient.id);
+                      return;
+                    }
+                    setError("");
+                    setEditing(true);
+                    requestAnimationFrame(() => document.getElementById("edit-phone")?.focus());
+                  }}>
                   <MessageCircle size={18} aria-hidden="true" /> Contactar por WhatsApp
-                </button>}
+                </button>
               </div>
               <details className="patient-actions-admin">
                 <summary className="cursor-pointer text-xs font-normal">

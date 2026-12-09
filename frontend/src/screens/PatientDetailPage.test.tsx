@@ -268,3 +268,23 @@ describe('consultation status and history navigation',()=>{
   expect(screen.queryByText('Editor de consulta')).not.toBeInTheDocument();
  });
 });
+
+describe('WhatsApp in the patient chart', () => {
+ it.each([
+  [null, /Guarda un teléfono válido y confírmalo/],
+  ['+12025550100', /Confirma que .* pertenece al paciente/],
+ ])('shows the action and guides setup with phone %s', async (phone, instruction) => {
+  vi.mocked(getPatient).mockResolvedValue({...heightTestPatient,phone});
+  render(<MemoryRouter initialEntries={['/patients/patient']}><Routes><Route path="/patients/:patientId" element={<PatientDetailPage/>}/></Routes></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button',{name:'Contactar por WhatsApp'}));
+  expect(screen.getByRole('textbox',{name:'Teléfono'})).toBeVisible();
+  expect(screen.getByText(instruction)).toBeVisible();
+  expect(screen.queryByRole('dialog',{name:'Contactar por WhatsApp'})).not.toBeInTheDocument();
+ });
+ it('opens the contact dialog for a confirmed phone', async () => {
+  vi.mocked(getPatient).mockResolvedValue({...heightTestPatient,phone:'+12025550100',whatsapp_phone_confirmed_at:'2026-12-09T12:00:00Z'});
+  render(<MemoryRouter initialEntries={['/patients/patient']}><Routes><Route path="/patients/:patientId" element={<PatientDetailPage/>}/></Routes></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button',{name:'Contactar por WhatsApp'}));
+  expect(await screen.findByRole('dialog',{name:'Contactar por WhatsApp'})).toBeVisible();
+ });
+});
