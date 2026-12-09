@@ -803,15 +803,17 @@ describe("consultation save and review workflow", () => {
     });
     mocks.getSnapshot.mockResolvedValue(null);
     mount("/app/patients/patient/consultations/new");
-    await screen.findByRole("heading", {
+    const selectionHeading = await screen.findByRole("heading", {
       name: "¿Qué tipo de consulta vas a iniciar?",
     });
+    expect(within(selectionHeading.closest("header")!).getByText("Paciente de prueba")).toBeVisible();
     expect(screen.getByText("Tienes un borrador abierto")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Consulta inicial/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /Consulta de seguimiento/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Eliminar borrador" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Consulta de seguimiento/ }));
-    expect(await screen.findByRole("dialog", { name: "Elige un diseño de seguimiento" })).toBeInTheDocument();
+    const designs = await screen.findByRole("dialog", { name: "Elige un diseño de seguimiento" });
+    expect(within(designs).getByText("Paciente de prueba")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Iniciar consulta" })).not.toBeInTheDocument();
     expect(mocks.begin).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Eliminar borrador para empezar otra" }));

@@ -111,8 +111,7 @@ describe("patient evolution gallery", () => {
     const entries = Array.from({ length: 6 }, (_, index) => ({ ...series, id: String(index), label: `Medición ${index + 1}`, visualization: "line", category: index === 5 ? "bioimpedance" : "measurements", points: series.points.map((point) => ({ ...point, raw_value: 70, display_value: "70", unit: "kg" })) }));
     api.load.mockResolvedValue({ consultations: [], series: entries });
     render(<PatientEvolutionCharts patientId="patient" onOpenEvolution={vi.fn()} />);
-    expect(await screen.findByText(/6 gráficas disponibles/)).toBeInTheDocument();
-    expect(screen.getAllByRole("img")).toHaveLength(6);
+    expect(await screen.findAllByRole("img")).toHaveLength(6);
     fireEvent.change(screen.getByLabelText("Tipo de registro"), { target: { value: "bioimpedance" } });
     expect(screen.getAllByRole("img")).toHaveLength(1);
     expect(screen.getByRole("img")).toHaveAccessibleName("Gráfica de evolución de Medición 6");

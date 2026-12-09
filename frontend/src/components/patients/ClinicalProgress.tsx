@@ -20,7 +20,7 @@ const sourceLabel = (source: ProgressSource) => `${consultationLabel(source)} ·
 const headline = (text: string, fallback: string) => text.trim().split("\n")[0] || fallback;
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "Intenta nuevamente.";
 
-function ProgressPdfDialog({ patient, source, review, saved, onClose }: {
+export function ProgressPdfDialog({ patient, source, review, saved, onClose }: {
   patient: Patient;
   source: ProgressSource;
   review: ProgressReview | null;
@@ -178,7 +178,7 @@ export function ClinicalProgress({ patient, consultation, historySource, onHisto
   }
   return <section className="patient-detail-card progress-summary rounded-2xl border p-5 sm:p-6" data-agreement-kind="goals" aria-labelledby="patient-progress-title">
     <header className="progress-row">
-      <h2 id="patient-progress-title" className="progress-section-heading text-xl font-semibold">
+      <h2 id="patient-progress-title" className="progress-section-heading text-xl font-medium">
         <Target size={18} aria-hidden="true" /> Progreso del paciente
       </h2>
       <button type="button" className="nuth-button-secondary" onClick={() => { data.retry(); setRequestedSource(""); }}>Ver progreso</button>
@@ -201,7 +201,7 @@ export function ClinicalProgress({ patient, consultation, historySource, onHisto
             </button>
           </li>)}
         {goals.length > 3 && <li className="progress-summary-more">{goals.length - 3} más en el seguimiento</li>}
-      </ul> : <p>{sources.length ? "No hay objetivos activos. Puedes abrir el progreso para consultar los acuerdos y las revisiones anteriores." : "Aquí aparecerán los objetivos acordados al cerrar una consulta."}</p>}
+      </ul> : <p>{sources.length ? "Sin objetivos activos." : "Aún no hay objetivos registrados."}</p>}
     {dialog}
   </section>;
 }

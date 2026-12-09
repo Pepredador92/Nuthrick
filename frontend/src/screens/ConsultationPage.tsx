@@ -1148,6 +1148,7 @@ function ConsultationEditor() {
         </Link>
         <header className="consultation-selection-hero mt-5">
           <p className="nuth-eyebrow">Nueva consulta · Paso 1</p>
+          <p className="mt-2 break-words text-sm font-semibold">{patient.full_name}</p>
           <h1>¿Qué tipo de consulta vas a iniciar?</h1>
           <p>Elige una opción para ver los diseños disponibles y su duración aproximada.</p>
         </header>
@@ -1229,6 +1230,7 @@ function ConsultationEditor() {
           <div className="consultation-design-dialog-heading">
             <div>
               <p className="nuth-eyebrow">Nueva consulta · Paso 2</p>
+              <p className="mt-2 break-words text-sm font-semibold">{patient.full_name}</p>
               <h2 id="consultation-design-dialog-title" tabIndex={-1}>
                 Elige un diseño de {selectedConsultationType === "initial" ? "consulta inicial" : "seguimiento"}
               </h2>

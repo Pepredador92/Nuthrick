@@ -86,7 +86,7 @@ describe('patient height editing',()=>{
 function CurrentLocation() { const location=useLocation(); return <output aria-label="Ruta actual">{location.pathname}{location.search}</output>; }
 async function openDelete() {
  render(<MemoryRouter initialEntries={['/patients/patient']}><Routes><Route path="/patients/:patientId" element={<PatientDetailPage/>}/></Routes></MemoryRouter>);
- fireEvent.click(await screen.findByRole('button',{name:'Historial'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Historial de consultas'}));
  fireEvent.click(within(screen.getByRole('dialog',{name:'Historial del paciente'})).getByRole('button',{name:'Eliminar'}));
  fireEvent.click(screen.getByRole('button',{name:'Eliminar consulta'}));
 }
@@ -101,7 +101,7 @@ describe('consultation removal feedback',()=>{
   expect(await screen.findByRole('button',{name:'Cambiar nombre de Primera valoración'})).toBeVisible();
   expect(renameConsultation).toHaveBeenCalledWith(expect.objectContaining({id:'completed',status:'completed'}),'Primera valoración');
   expect(screen.getByLabelText('Ruta actual')).toHaveTextContent('/patients/patient');
-  fireEvent.click(screen.getByRole('button',{name:'Historial'}));
+  fireEvent.click(screen.getByRole('button',{name:'Historial de consultas'}));
   const history=within(screen.getByRole('dialog',{name:'Historial del paciente'}));
   expect(history.getByRole('button',{name:'Cambiar nombre de Primera valoración'})).toBeVisible();
   expect(history.getAllByText('Consulta cerrada').length).toBeGreaterThan(0);
@@ -164,7 +164,7 @@ describe('consultation status and history navigation',()=>{
   vi.mocked(getPatient).mockResolvedValue(patient);
   vi.mocked(listPatientSupplementation).mockResolvedValue([linked, independent]);
   render(<MemoryRouter initialEntries={['/app/patients/patient']}><Routes><Route path="/app/patients/:patientId" element={<PatientDetailPage/>}/></Routes></MemoryRouter>);
-  fireEvent.click(await screen.findByRole('button',{name:'Historial'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Historial de consultas'}));
   const history = within(screen.getByRole('dialog',{name:'Historial del paciente'}));
   fireEvent.click(history.getByRole('button',{name:'Suplementación e indicaciones'}));
   const linkedCard = within((await history.findByText(supplementItem.product.name)).closest('article')!);
@@ -229,7 +229,7 @@ describe('consultation status and history navigation',()=>{
   fireEvent.click(history.getByRole('button',{name:'Cerrar historial'}));
   expect(screen.queryByRole('dialog',{name:'Historial del paciente'})).not.toBeInTheDocument();
   expect(screen.getByLabelText('Ruta actual')).toHaveTextContent('/app/patients/patient?from=portal');
-  fireEvent.click(screen.getByRole('button',{name:'Historial'}));
+  fireEvent.click(screen.getByRole('button',{name:'Historial de consultas'}));
   expect(screen.getByRole('dialog',{name:'Historial del paciente'})).toBeVisible();
  });
  it('distinguishes pending, closed and cancelled consultations in desktop and mobile history',async()=>{

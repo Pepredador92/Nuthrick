@@ -18,7 +18,7 @@ export function PlanExport({ access, versionId }: PlanExportProps) {
   </>;
 }
 
-function PlanExportDialog({ access, versionId, onClose }: PlanExportProps & { onClose: () => void }) {
+export function PlanExportDialog({ access, versionId, onClose, pdfOnly = false }: PlanExportProps & { onClose: () => void; pdfOnly?: boolean }) {
   const patientId = "patientId" in access ? access.patientId : undefined;
   const customizable = Boolean(patientId && versionId);
   const [order, setOrder] = useState<PlanExportSection[] | null>(null);
@@ -62,7 +62,7 @@ function PlanExportDialog({ access, versionId, onClose }: PlanExportProps & { on
       : "Descarga el plan y sus indicaciones en PDF o como archivo de texto."}
     onClose={onClose}
     onDownload={design => download("pdf", design)}
-    onDownloadText={() => download("txt")}
+    onDownloadText={pdfOnly ? undefined : () => download("txt")}
     downloadDisabled={customizable && order === null}
   >
     {customizable && <section aria-label="Contenido y orden del documento" className="plan-export-content">

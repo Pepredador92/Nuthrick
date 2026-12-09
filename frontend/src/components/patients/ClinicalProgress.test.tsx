@@ -166,7 +166,7 @@ it("adds agreements after a new patient's first consultation closes, even when i
   const blank = { ...initial, objective: null, strategies: [], instructions: [] };
   vi.mocked(listProgressSources).mockResolvedValue([]);
   const { rerender } = render(<ClinicalProgress patient={patient} consultationsRevision="none" />);
-  expect(await screen.findByText(/Aquí aparecerán los objetivos/)).toBeVisible();
+  expect(await screen.findByText(/Aún no hay objetivos registrados/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Ver progreso" }));
   const modal = within(screen.getByRole("dialog", { name: "Progreso del paciente" }));
   expect(await modal.findByText(/Aún no hay acuerdos/)).toBeVisible();

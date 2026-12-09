@@ -8,7 +8,6 @@ import type {
   Patient,
   PatientMeasurement,
   PatientNote,
-  PatientProgressPhoto,
   PatientTag,
   QuestionnaireResponse,
   QuestionnaireSubmission,
@@ -244,6 +243,24 @@ export async function updatePatient(
   return unwrap(data as Patient, error);
 }
 
+export async function confirmPatientWhatsAppPhone(
+  patientId: string,
+  phone: string,
+  confirmed: boolean,
+): Promise<Patient> {
+  const { data, error } = await supabase
+    .from("patients")
+    .update({ whatsapp_phone_confirmed_at: confirmed ? new Date().toISOString() : null })
+    .eq("id", patientId)
+    .eq("phone", phone)
+    .is("deleted_at", null)
+    .select("*")
+    .maybeSingle();
+  if (error) throw friendlyError(error, "No pudimos guardar la confirmación del teléfono.");
+  if (!data) throw new Error("El teléfono cambió. Vuelve a abrir la ficha para revisar el número.");
+  return data as Patient;
+}
+
 export async function deactivatePatient(
   patientId: string,
   inactive: boolean,
@@ -477,34 +494,4 @@ export async function upsertNote(
     .select("*")
     .single();
   return unwrap(data as ConsultationNote, error);
-}
-
-export async function listProgressPhotos(
-  patientId: string,
-): Promise<PatientProgressPhoto[]> {
-  const { data, error } = await supabase
-    .from("patient_progress_photos")
-    .select("*")
-    .eq("patient_id", patientId)
-    .order("captured_at", { ascending: false });
-  return unwrap((data ?? []) as PatientProgressPhoto[], error);
-}
-
-export async function registerProgressPhoto(
-  patientId: string,
-  storagePath: string,
-  capturedAt?: string,
-  caption?: string,
-): Promise<PatientProgressPhoto> {
-  const { data, error } = await supabase
-    .from("patient_progress_photos")
-    .insert({
-      patient_id: patientId,
-      storage_path: storagePath,
-      captured_at: capturedAt,
-      caption,
-    })
-    .select("*")
-    .single();
-  return unwrap(data as PatientProgressPhoto, error);
 }

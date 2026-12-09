@@ -57,12 +57,14 @@ export function EvolutionExportDialog({
   getProfessionalInfo,
   references,
   onReferencesChange,
+  pdfOnly = false,
 }: {
   patient: Patient;
   onClose: () => void;
   getProfessionalInfo: () => Promise<ProfessionalDocumentInfo>;
   references?: ProgressReferenceOptions;
   onReferencesChange?: (value: ProgressReferenceOptions) => void;
+  pdfOnly?: boolean;
 }) {
   const [design,setDesign] = useState<PdfDesign>("current");
   const [localReferences, setLocalReferences] = useState(emptyProgressReferences);
@@ -160,7 +162,7 @@ export function EvolutionExportDialog({
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:overflow-hidden">
             <aside className="border-b border-[#e3eae4] bg-[#fbfcfa] p-5 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-6">
-              <p className="text-sm leading-6 text-[#74817d]">El PDF incluye las gráficas seleccionadas y sus referencias. El TXT incluye los valores de cada registro.</p>
+              <p className="text-sm leading-6 text-[#74817d]">El PDF incluye las gráficas seleccionadas y sus referencias.{!pdfOnly && " El TXT incluye los valores de cada registro."}</p>
               {profile && profileSeries.length > 0 && <div className="mt-4 rounded-xl border border-[#cbd8d1] p-3">
                 <p className="text-sm font-semibold">Seguimiento · {measurementProfiles[profile.profile].label}</p>
                 <button type="button" className="nuth-button-secondary mt-2" onClick={() => setSelected([
@@ -215,10 +217,10 @@ export function EvolutionExportDialog({
                   {busy === "pdf" ? <LoaderCircle size={16} className="animate-spin" /> : <FileDown size={16} />}
                   Exportar PDF
                 </button>
-                <button type="button" disabled={!selectedCount || busy !== null} className="nuth-button-secondary w-full justify-center" onClick={() => void exportDocument("txt")}>
+                {!pdfOnly && <button type="button" disabled={!selectedCount || busy !== null} className="nuth-button-secondary w-full justify-center" onClick={() => void exportDocument("txt")}>
                   {busy === "txt" ? <LoaderCircle size={16} className="animate-spin" /> : <FileText size={16} />}
                   Exportar TXT
-                </button>
+                </button>}
               </div>
             </aside>
             <main className="min-w-0 bg-white p-5 sm:p-7 lg:overflow-y-auto">

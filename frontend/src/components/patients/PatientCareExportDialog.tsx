@@ -12,10 +12,11 @@ type Props = {
   consultations: ConsultationOption[];
   finalized: ConsultationOption[];
   initialRecord?: PatientSupplementation;
+  pdfOnly?: boolean;
   onClose: () => void;
 };
 
-export function PatientCareExportDialog({ patient, records, consultations, finalized, initialRecord, onClose }: Props) {
+export function PatientCareExportDialog({ patient, records, consultations, finalized, initialRecord, pdfOnly, onClose }: Props) {
   const first = initialRecord ?? records[0];
   const [includeSupplements, setIncludeSupplements] = useState(Boolean(first));
   const [includeInstructions, setIncludeInstructions] = useState(!first && finalized.length > 0);
@@ -50,7 +51,7 @@ export function PatientCareExportDialog({ patient, records, consultations, final
       const { downloadSupplementationPdf } = await import("@/src/features/supplements/exportSupplementation");
       await downloadSupplementationPdf(patient, record, design, recordConsultation, instructions);
     }}
-    onDownloadText={async () => {
+    onDownloadText={pdfOnly ? undefined : async () => {
       const { downloadSupplementationText } = await import("@/src/features/supplements/exportSupplementation");
       downloadSupplementationText(patient, record, recordConsultation, instructions);
     }}>

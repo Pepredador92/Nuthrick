@@ -9,7 +9,7 @@ export default defineConfig({
   define: { "process.env.NEXT_PUBLIC_SITE_URL": JSON.stringify("https://nuthrick.com") },
   resolve: { alias: [
     ...["features/admin/api", "features/admin/AccessProvider", "features/auth/AuthProvider", "lib/supabase"].map(name => ({ find: `@/src/${name}`, replacement: path("./patient-adjustments-fixtures.ts") })),
-    ...["patients", "appointments", "consultationMeasurements", "consultationCalculations", "interpretations", "bioimpedance", "longitudinalHistory"].map(name => ({ find: `@/src/services/${name}`, replacement: path("./patient-adjustments-fixtures.ts") })),
+    ...["patients", "appointments", "consultations", "consultationMeasurements", "consultationCalculations", "interpretations", "bioimpedance", "longitudinalHistory"].map(name => ({ find: `@/src/services/${name}`, replacement: path("./patient-adjustments-fixtures.ts") })),
     { find: "@", replacement: path("../../") },
   ] },
   server: { host: "127.0.0.1", port: 4196, strictPort: true },

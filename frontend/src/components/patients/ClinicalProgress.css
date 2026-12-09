@@ -83,9 +83,6 @@ html[data-nuthrick-theme="night"] .progress-section[data-agreement-kind="instruc
   background: var(--nuth-surface, #fff);
   border-color: var(--nuth-line, #dfe5e1);
 }
-.patient-detail-workspace .patient-detail-card.progress-summary {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--progress-tint) 32%, var(--nuth-surface)), var(--nuth-surface));
-}
 .progress-summary > p { margin-top: .8rem; }
 .progress-summary > p, .progress-summary small, .progress-summary-more,
 .progress-dialog-header p, .progress-body small, .progress-revisions p {

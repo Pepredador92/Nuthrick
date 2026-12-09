@@ -5,11 +5,12 @@ import { ScheduleAppointmentButton } from "@/src/components/agenda/ScheduleAppoi
 import "./PatientsPage.css";
 import { UpcomingAppointments } from "@/src/components/agenda/UpcomingAppointments";
 import { useEffect, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import type { FormEvent } from "react";
 import {
   Archive,
   ArrowLeft,
-  CalendarPlus,
+  ChartNoAxesCombined,
+  ClipboardPlus,
   Check,
   Clock3,
   Edit3,
@@ -17,6 +18,7 @@ import {
   FileText,
   LoaderCircle,
   Link2,
+  MessageCircle,
   Plus,
   RotateCcw,
   Salad,
@@ -35,6 +37,7 @@ import {
 import {PublishedPlanHistory} from "@/src/components/patients/PublishedPlanHistory";
 import { PatientEvolutionTable } from "@/src/components/patients/PatientEvolutionTable";
 import { PatientSupplementationActions } from "@/src/components/patients/PatientSupplementationActions";
+import { PatientWhatsAppDialog } from "@/src/components/patients/PatientWhatsAppDialog";
 import { ClinicalProgress } from "@/src/components/patients/ClinicalProgress";
 import { PatientEvolutionCharts } from "@/src/components/patients/EvolutionCharts";
 import { emptyProgressReferences, type ProgressReferenceOptions } from "@/src/features/evolution/progressReferences";
@@ -50,19 +53,14 @@ import {
   withConsultationDisplayNumbers,
 } from "@/src/features/patients/patientUtils";
 import {
-  getSignedPatientPhotoUrl,
-  uploadPatientProgressPhoto,
-} from "@/src/services/media";
-import {
   archivePatient,
+  confirmPatientWhatsAppPhone,
   createPatientNote,
   deletePatientNote,
   deletePatient,
   getPatient,
   listPatientNotes,
-  listProgressPhotos,
   listConsultations,
-  registerProgressPhoto,
   restorePatient,
   updatePatient,
   updatePatientNote,
@@ -86,7 +84,6 @@ import type {
   Patient,
   PatientMeasurement,
   PatientNote,
-  PatientProgressPhoto,
   QuestionnaireResponse,
   QuestionnaireSubmission,
 } from "@/src/types/domain";
@@ -799,10 +796,7 @@ function RecentConsultations({
 }) {
   if (!consultations.length) {
     return (
-      <EmptyState
-        title="Aún no hay consultas registradas."
-        description="Registra una nueva consulta para comenzar."
-      />
+      <p className="patient-detail-empty">Aún no hay consultas registradas.</p>
     );
   }
   return (
@@ -829,12 +823,12 @@ export function PatientDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const [pdfConsultation,setPdfConsultation] = useState<Consultation | null>(null);
+  const [whatsAppPatientId, setWhatsAppPatientId] = useState<string | null>(null);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [progressFromHistory, setProgressFromHistory] = useState<{ patientId: string; consultationId: string } | null>(null);
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [renamingConsultation, setRenamingConsultation] = useState<Consultation | null>(null);
   const [notes, setNotes] = useState<PatientNote[]>([]);
-  const [photos, setPhotos] = useState<PatientProgressPhoto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -864,17 +858,15 @@ export function PatientDetailPage() {
     consultation?: Consultation;
   } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [photoBusy, setPhotoBusy] = useState(false);
   const load = async () => {
     if (!patientId) return;
     setLoading(true);
     setError("");
     try {
-      const [p, c, n, ph] = await Promise.all([
+      const [p, c, n] = await Promise.all([
         getPatient(patientId),
         listConsultations(patientId),
         listPatientNotes(patientId),
-        listProgressPhotos(patientId),
       ]);
       if (!p) {
         setPatient(null);
@@ -887,15 +879,6 @@ export function PatientDetailPage() {
       setConsultations(c);
       setNotes(n);
       setSelectedConsultationId((current) => current ?? c[0]?.id ?? null);
-      setPhotos(
-        await Promise.all(
-          ph.map(async (item) => ({
-            ...item,
-            signedUrl:
-              (await getSignedPatientPhotoUrl(item.storage_path)) ?? undefined,
-          })),
-        ),
-      );
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "No se pudo cargar la ficha.",
@@ -930,6 +913,8 @@ export function PatientDetailPage() {
       </div>
     );
   const age = calculateAge(patient.birth_date);
+  const validWhatsAppPhone = patient.phone && /^\+[1-9]\d{7,14}$/.test(patient.phone) ? patient.phone : null;
+  const confirmedWhatsAppPhone = patient.whatsapp_phone_confirmed_at ? validWhatsAppPhone : null;
   const openHistory = (tab: HistoryTab = "consultations") => {
     setHistoryTab(tab);
     setInitialViewingConsultationId(null);
@@ -1089,33 +1074,6 @@ export function PatientDetailPage() {
       setNotes((current) => current.filter((item) => item.id !== id));
     }, "Nota eliminada.");
   };
-  const uploadPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file || !user) return;
-    setPhotoBusy(true);
-    try {
-      const path = await uploadPatientProgressPhoto(file, patient.id, user.id);
-      await registerProgressPhoto(patient.id, path);
-      const refreshed = await listProgressPhotos(patient.id);
-      setPhotos(
-        await Promise.all(
-          refreshed.map(async (item) => ({
-            ...item,
-            signedUrl:
-              (await getSignedPatientPhotoUrl(item.storage_path)) ?? undefined,
-          })),
-        ),
-      );
-      setNotice("Foto privada guardada.");
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "No se pudo subir la foto.",
-      );
-    } finally {
-      setPhotoBusy(false);
-      event.target.value = "";
-    }
-  };
   const confirmAction = async () => {
     if (!confirm) return;
     if (confirm.action === "note-delete") return deleteNote();
@@ -1168,53 +1126,68 @@ export function PatientDetailPage() {
         </div>
       )}
       <header className="mt-6 rounded-[28px] bg-[#173d36] p-6 text-white sm:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-center gap-4">
-            <span className="grid h-16 w-16 place-items-center rounded-3xl bg-[#e4b374] text-lg font-bold text-[#173d36]">
+        <div className="patient-header-grid">
+          <div className="patient-header-identity flex items-center gap-4">
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-3xl bg-[#e4b374] text-lg font-bold text-[#173d36]">
               {patientInitials(patient)}
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="text-sm text-white/60">Ficha de paciente</p>
-              <h1 className="mt-1 text-3xl font-semibold">
+              <h1 className="mt-1 break-words text-3xl font-semibold">
                 {patient.full_name}
               </h1>
-              <p className="mt-2 text-sm text-white/65">
-                {age === null ? "Edad no indicada" : age + " años"}
-                {patient.email ? " · " + patient.email : ""}
-              </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {patient.status === "active" && <ScheduleAppointmentButton patient={patient} onSaved={() => setAgendaRevision(v=>v+1)} className="nuth-button-secondary"/>}
-            <button
-              type="button"
-              className="rounded-xl border border-white/20 px-3 py-2 text-sm font-semibold"
-              onClick={() => { setError(""); setEditing(true); }}
-            >
-              <Edit3 size={16} />
-              Editar datos
-            </button>
-          </div>
+          <button
+            type="button"
+            aria-label="Editar datos"
+            title="Editar datos"
+            className="patient-header-edit grid h-11 w-11 place-items-center rounded-xl border border-white/20 transition-colors hover:bg-white/10"
+            onClick={() => { setError(""); setEditing(true); }}
+          >
+            <Edit3 size={18} aria-hidden="true" />
+          </button>
+          <dl className="patient-header-clinical" aria-label="Datos de consulta">
+            <div>
+              <dt>Talla</dt>
+              <dd>{patient.height_cm != null ? `${patient.height_cm} cm` : "Sin registrar"}</dd>
+            </div>
+            <div>
+              <dt>Edad</dt>
+              <dd>{age === null ? "No indicada" : `${age} años`}</dd>
+            </div>
+            <div>
+              <dt>Género</dt>
+              <dd>{genderLabel}</dd>
+            </div>
+            <div>
+              <dt>Fecha de nacimiento</dt>
+              <dd>{patient.birth_date ? formatPatientDate(patient.birth_date) : "Sin registrar"}</dd>
+            </div>
+          </dl>
+          <dl className="patient-header-contact" aria-label="Datos de contacto">
+            <div>
+              <dt>Correo</dt>
+              <dd>{patient.email || "Sin correo"}</dd>
+            </div>
+            <div>
+              <dt>Teléfono</dt>
+              <dd>{patient.phone || "Sin teléfono"}</dd>
+            </div>
+          </dl>
         </div>
-        <div className="mt-6 flex flex-wrap gap-2">
-          <span className="rounded-full bg-white/10 px-3 py-1.5 text-xs">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">
             Paciente {patientStatusLabel(patient.status).toLowerCase()}
           </span>
           {patient.portal_access_enabled && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs">
               <ShieldCheck size={14} />
               Portal habilitado
             </span>
           )}
         </div>
       </header>
-      <nav className="patient-detail-navigation" aria-label="Recorrido del expediente">
-        <a href="#patient-actions">01 · Acciones</a>
-        <a href="#patient-consultations">02 · Consultas</a>
-        <a href="#patient-photos">03 · Fotos</a>
-        <a href="#patient-evolution">04 · Evolución</a>
-      </nav>
-      <div className="mt-5"><UpcomingAppointments key={patient.id} patientId={patient.id} refreshKey={agendaRevision}/></div>
       {editing && (
         <form
           onSubmit={save}
@@ -1260,6 +1233,20 @@ export function PatientDetailPage() {
                 }
               />
             </Field>
+            {validWhatsAppPhone && <div className="col-span-full grid justify-items-start gap-2 text-sm">
+              <p className="text-[var(--nuth-muted)]">
+                {confirmedWhatsAppPhone
+                  ? `WhatsApp confirmado para ${validWhatsAppPhone}.`
+                  : `Confirma que ${validWhatsAppPhone} pertenece al paciente y que puedes contactarlo por WhatsApp. Guarda antes cualquier cambio de teléfono.`}
+              </p>
+              <button type="button" className="nuth-button-secondary" disabled={busy}
+                onClick={() => void run(async () => {
+                  const updated = await confirmPatientWhatsAppPhone(patient.id, validWhatsAppPhone, !confirmedWhatsAppPhone);
+                  setPatient(updated);
+                }, confirmedWhatsAppPhone ? "Confirmación retirada." : "Teléfono confirmado para WhatsApp.")}>
+                {confirmedWhatsAppPhone ? "Retirar confirmación" : "Confirmar número guardado"}
+              </button>
+            </div>}
             <Field label="Zona horaria" name="edit-timezone">
               <select
                 name="timezone"
@@ -1357,96 +1344,67 @@ export function PatientDetailPage() {
           </div>
         </form>
       )}
-      <div className="mt-6 grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <aside className="space-y-5">
-          <section className="patient-detail-card rounded-2xl border border-[#dfe5e1] p-5">
-            <h2 className="text-lg font-semibold">Información del paciente</h2>
-            <dl className="mt-4 space-y-3 text-sm">
-              <div>
-                <dt className="text-xs text-[#82908a]">Correo</dt>
-                <dd className="mt-1 break-words font-semibold">
-                  {patient.email || "No indicado"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[#82908a]">Teléfono</dt>
-                <dd className="mt-1 font-semibold">
-                  {patient.phone || "No indicado"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[#82908a]">Nacimiento</dt>
-                <dd className="mt-1 font-semibold">
-                  {patient.birth_date
-                    ? formatPatientDate(patient.birth_date)
-                    : "No indicada"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[#82908a]">Estatura</dt>
-                <dd className="mt-1 font-semibold">
-                  {patient.height_cm != null ? `${patient.height_cm} cm` : "Sin registrar"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-[#82908a]">Género</dt>
-                <dd className="mt-1 font-semibold">{genderLabel}</dd>
-              </div>
-            </dl>
-          </section>
-          <section id="patient-actions" className="patient-detail-card patient-detail-card-actions rounded-2xl border border-[#dfe5e1] p-5">
-            <span className="patient-detail-step">01 · Continúa la atención</span>
-            <h2 className="text-lg font-semibold">Acciones</h2>
-            <p className="mt-1 text-sm text-[#74817d]">
-              Lo esencial para continuar el seguimiento.
-            </p>
-            <div className="mt-4 grid gap-3">
-              <button
-                type="button"
-                className="nuth-button w-full justify-center"
-                onClick={() =>
-                  navigate(`/app/patients/${patient.id}/consultations/new`)
-                }
-              >
-                <CalendarPlus size={16} />
-                Nueva consulta
-              </button>
-              <PatientSupplementationActions key={patient.id} patient={patient} consultations={consultations} onOpenHistory={() => openHistory("supplementation")} />
-              <div className="rounded-2xl border border-[#d9c49a] bg-[#fff9eb] p-4">
-                <div className="flex items-start gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#173d36] text-[#efbd6b]"><Salad size={19} /></span>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-[#27493d]">Taller de dietas</p>
-                    <p className="mt-1 text-xs leading-5 text-[#75684e]">Calcula requerimientos y construye el plan nutricional del paciente.</p>
-                  </div>
-                </div>
-                <button type="button" className="mt-3 flex w-full items-center justify-center rounded-xl bg-[#173d36] px-3 py-2.5 text-sm font-semibold text-white" onClick={() => navigate(`/app/diet-workshop?patientId=${patient.id}`)}>
-                  Abrir taller
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
+      <div className="patient-detail-layout mt-6">
+        <aside className="patient-detail-sidebar" aria-label="Acciones del paciente">
+          <section id="patient-actions" className="patient-detail-card patient-detail-card-actions border" aria-labelledby="patient-actions-title">
+            <div className="patient-actions-body">
+              <h2 id="patient-actions-title" className="patient-actions-title">Acciones del paciente</h2>
+              <div className="patient-action-row patient-action-plans" role="group" aria-label="Planes e indicaciones">
                 <button
                   type="button"
-                  className="nuth-button-secondary !justify-center !px-3 !py-2.5 !text-xs"
-                  onClick={() => openHistory("consultations")}
+                  className="nuth-button-secondary"
+                  onClick={() => navigate(`/app/diet-workshop?patientId=${patient.id}`)}
                 >
-                  <FileText size={15} />
-                  Historial
+                  <Salad size={18} aria-hidden="true" />
+                  Taller de dietas
                 </button>
-                <button
-                  type="button"
-                  className="nuth-button-secondary !justify-center !px-3 !py-2.5 !text-xs"
-                  onClick={() => setEvolutionOpen(true)}
-                >
+                <PatientSupplementationActions
+                  key={patient.id}
+                  patient={patient}
+                  consultations={consultations}
+                  onOpenHistory={() => openHistory("supplementation")}
+                />
+              </div>
+              <div className="patient-action-row patient-action-followup" role="group" aria-label="Seguimiento y portal">
+                <button type="button" className="nuth-button-secondary" onClick={() => openHistory("consultations")}>
+                  <FileText size={18} aria-hidden="true" />
+                  Historial de consultas
+                </button>
+                <button type="button" className="nuth-button-secondary" onClick={() => setEvolutionOpen(true)}>
+                  <ChartNoAxesCombined size={18} aria-hidden="true" />
                   Evolución
                 </button>
+                <Link className="nuth-button-secondary" to={`/app/patients/${patient.id}/portal`}>
+                  <Link2 size={18} aria-hidden="true" />
+                  Superlink y chat
+                </Link>
               </div>
-              <Link className="nuth-button-secondary justify-center" to={`/app/patients/${patient.id}/portal`}><Link2 size={16} />Superlink y chat</Link>
-              <details className="border-t border-[#edf1ed] pt-3">
-                <summary className="cursor-pointer text-xs font-semibold text-[#74817d] marker:text-[#82908a]">
-                  Administrar paciente
+              <div className="patient-actions-primary">
+                <button
+                  type="button"
+                  className="patient-action-primary patient-action-new"
+                  onClick={() => navigate(`/app/patients/${patient.id}/consultations/new`)}
+                >
+                  <ClipboardPlus size={18} aria-hidden="true" />
+                  Nueva consulta
+                </button>
+                {patient.status === "active" && (
+                  <ScheduleAppointmentButton
+                    patient={patient}
+                    onSaved={() => setAgendaRevision(v => v + 1)}
+                    className="patient-action-primary"
+                  />
+                )}
+                {confirmedWhatsAppPhone && <button type="button" className="patient-action-primary"
+                  onClick={() => setWhatsAppPatientId(patient.id)}>
+                  <MessageCircle size={18} aria-hidden="true" /> Contactar por WhatsApp
+                </button>}
+              </div>
+              <details className="patient-actions-admin">
+                <summary className="cursor-pointer text-xs font-normal">
+                  Administración del paciente
                 </summary>
-                <div className="mt-3 grid gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
                   {patient.status === "archived" ? (
                     <button
                       type="button"
@@ -1468,7 +1426,7 @@ export function PatientDetailPage() {
                   )}
                   <button
                     type="button"
-                    className="justify-start rounded-xl px-3 py-2 text-left text-sm font-semibold text-[#9b493a] hover:bg-[#fbe9e5]"
+                    className="patient-action-delete inline-flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm"
                     onClick={() => setConfirm({ action: "delete" })}
                   >
                     <Trash2 size={16} />
@@ -1479,14 +1437,13 @@ export function PatientDetailPage() {
             </div>
           </section>
         </aside>
-        <main className="min-w-0 space-y-5">
-          <section id="patient-consultations" className="patient-detail-card patient-detail-card-consultations rounded-2xl border border-[#dfe5e1] p-5 sm:p-6">
+        <main className="patient-detail-content space-y-5">
+          <section className="patient-detail-card patient-detail-card-appointments p-5 sm:p-6">
+            <UpcomingAppointments key={patient.id} patientId={patient.id} refreshKey={agendaRevision}/>
+          </section>
+          <section id="patient-consultations" className="patient-detail-card patient-detail-card-consultations p-5 sm:p-6">
             <div>
-              <span className="patient-detail-step">02 · Revisa y retoma</span>
-              <h2 className="text-xl font-semibold">Consultas recientes</h2>
-              <p className="mt-1 text-sm text-[#74817d]">
-                Continúa donde te quedaste.
-              </p>
+              <h2 className="text-xl font-medium">Consultas recientes</h2>
             </div>
             <RecentConsultations
               consultations={consultations}
@@ -1504,49 +1461,10 @@ export function PatientDetailPage() {
             onHistoryClose={() => setProgressFromHistory(null)}
             consultationsRevision={consultations.map(({ id, updated_at }) => `${id}:${updated_at}`).join(",")}
           />
-          <section id="patient-photos" className="patient-detail-card patient-detail-card-photos rounded-2xl border border-[#dfe5e1] p-5 sm:p-6">
+          <section id="patient-evolution" className="patient-detail-card patient-detail-card-evolution p-3 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <span className="patient-detail-step">03 · Documenta</span>
-                <h2 className="text-xl font-semibold">Fotos de progreso</h2>
-                <p className="mt-1 text-sm text-[#74817d]">
-                  Privadas y accesibles sólo desde tu espacio.
-                </p>
-              </div>
-              <label className="nuth-button cursor-pointer">
-                {photoBusy ? "Subiendo…" : "Subir foto"}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="sr-only"
-                  onChange={(event) => void uploadPhoto(event)}
-                />
-              </label>
-            </div>
-            {photos.length ? (
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {photos.map(
-                  (photo) =>
-                    photo.signedUrl && (
-                      <img
-                        key={photo.id}
-                        src={photo.signedUrl}
-                        alt={photo.caption || "Foto de progreso"}
-                        className="aspect-square rounded-2xl object-cover"
-                      />
-                    ),
-                )}
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-[#74817d]">Aún no hay fotos.</p>
-            )}
-          </section>
-          <section id="patient-evolution" className="patient-detail-card patient-detail-card-evolution rounded-2xl border border-[#dfe5e1] p-3 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="patient-detail-step">04 · Visualiza</span>
-                <h2 className="text-xl font-semibold">Evolución reciente</h2>
-                <p className="mt-1 text-sm text-[#74817d]">Una vista rápida de los indicadores con seguimiento.</p>
+                <h2 className="text-xl font-medium">Evolución reciente</h2>
               </div>
               <button type="button" className="nuth-button-secondary" onClick={() => setEvolutionOpen(true)}>
                 Ver evolución
@@ -1556,6 +1474,10 @@ export function PatientDetailPage() {
           </section>
         </main>
       </div>
+      {confirmedWhatsAppPhone && whatsAppPatientId === patient.id &&
+        <PatientWhatsAppDialog key={confirmedWhatsAppPhone} patient={patient}
+          phone={confirmedWhatsAppPhone} consultations={consultations} onClose={() => setWhatsAppPatientId(null)}
+          exportConsultation={exportConsultationPdf} getProfessionalInfo={() => professionalDocumentInfo(true)} />}
       {historyOpen && (
         <HistoryModal
           error={error}

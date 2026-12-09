@@ -356,7 +356,6 @@ export function PatientEvolutionCharts({
       <div className="rounded-2xl border border-dashed border-[#d4e0d8] bg-[#fbfdfb] px-5 py-7 text-center">
         <BarChart3 className="mx-auto text-[#779287]" size={22} />
         <p className="mt-3 text-sm font-semibold text-[#426356]">Aún no hay datos numéricos o coordenadas para graficar.</p>
-        <p className="mt-1 text-xs text-[#74817d]">Las gráficas aparecerán al guardar mediciones o coordenadas de somatocarta en una consulta.</p>
       </div>
     );
   }
@@ -381,7 +380,6 @@ export function PatientEvolutionCharts({
           </select>
         </label>
       </div>
-      <p className="text-xs text-[#60766a]">{series.length + prenatalIds.length} gráficas disponibles con registros guardados. Cada método y equipo conserva su propia serie.</p>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         {series.filter((item) => (filter === "all" || item.category === filter) && item.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).map((series) => <EvolutionChartCard key={series.id} series={series} compact />)}
       </div></>}

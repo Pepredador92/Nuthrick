@@ -148,6 +148,7 @@ export interface Patient {
   country_code: string | null;
   timezone: string;
   phone: string | null;
+  whatsapp_phone_confirmed_at?: string | null;
   weight_kg: number | null;
   height_cm: number | null;
   gender: PatientGender | null;
@@ -314,16 +315,6 @@ export interface ConsultationNote {
   note: string;
   created_at: string;
   updated_at: string;
-}
-export interface PatientProgressPhoto {
-  id: string;
-  professional_id: string;
-  patient_id: string;
-  storage_path: string;
-  captured_at: string;
-  caption: string | null;
-  created_at: string;
-  signedUrl?: string;
 }
 export interface PatientNote {
   id: string;

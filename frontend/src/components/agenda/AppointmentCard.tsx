@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { agendaApi, agendaDate, agendaConfirmationLabel, agendaConfirmationState } from '@/src/services/agenda';
-import { acceptReservation, appointmentIcs, canConfirmAttendance, confirmationOpensAt, confirmAppointment, googleCalendarUrl, whatsappAppointmentUrl, type Appointment } from '@/src/services/appointments';
+import { agendaDate, agendaConfirmationLabel, agendaConfirmationState } from '@/src/services/agenda';
+import { acceptReservation, appointmentIcs, appointmentInvitation, canConfirmAttendance, confirmationOpensAt, confirmAppointment, googleCalendarUrl, whatsappAppointmentUrl, type Appointment } from '@/src/services/appointments';
 import { useAppointmentClock } from './useAppointmentClock';
 export function AppointmentStatus({appointment}:{appointment:Parameters<typeof agendaConfirmationState>[0]}) {
  const state=agendaConfirmationState(appointment);
@@ -33,7 +33,7 @@ export function AppointmentActions({appointment,onChanged,confirmPatient}:{appoi
   if(popup)popup.opener=null;
   void run(async()=>{
    try {
-    const link=await agendaApi<{url:string;phone:string|null}>('appointment_link',{id:appointment.id},true);
+    const link=await appointmentInvitation(appointment.id);
     const whatsapp=link.phone?whatsappAppointmentUrl(link.phone,link.url,requestConfirmation):null;
     if(popup&&whatsapp){popup.location.replace(whatsapp);setFallback(null);}
     else {popup?.close();setFallback({url:link.url,whatsapp});}
