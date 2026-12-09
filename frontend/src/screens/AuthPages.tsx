@@ -1,3 +1,4 @@
+import { signInWithGoogle } from '@/src/lib/googleOAuth';
 import { authRedirectUrl } from '@/src/lib/site';
 import { billingReturn, registrationPlanReturn } from '@/src/features/billing/returnToPlan';
 import { ArrowLeft, Eye, EyeOff, LoaderCircle, MailCheck } from 'lucide-react';
@@ -56,8 +57,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     if (!configurationReady) return setError('Conecta el nuevo proyecto de Supabase para habilitar el acceso.');
     if (!isLogin) trackRegistration({ kind: 'account_google' });
     rememberPrivateReturn(isLogin ? from : registrationTrialPath);
-    const { error: authError } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: authRedirectUrl('/auth/callback') } });
-    if (authError) setError(authError.message);
+    setBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos iniciar con Google.');
+      setBusy(false);
+    }
   };
 
   const submit = async (event: FormEvent) => {

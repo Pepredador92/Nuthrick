@@ -2,6 +2,7 @@
 
 import type { Session, User } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { finishGoogleOAuth } from '@/src/lib/googleOAuth';
 import { hasSupabaseConfig, supabase } from '@/src/lib/supabase';
 import { ensureOwnProfile, fetchOwnProfile } from '@/src/services/profile';
 import type { ProfessionalProfile } from '@/src/types/domain';
@@ -43,8 +44,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     let active = true;
+    const googleReturn = finishGoogleOAuth();
+    let exchangingGoogleCode = Boolean(googleReturn);
     const bootstrap = async () => {
       try {
+        if (googleReturn) {
+          await googleReturn.catch(() => undefined);
+          exchangingGoogleCode = false;
+        }
+        if (!active) return;
         const { data } = await supabase.auth.getSession();
         const simulation=simulationLaunch();
         if(data.session&&simulation&&(data.session.user.id!==simulation.run.professional_id||data.session.user.app_metadata.nuthrick_simulation!==true)){
@@ -70,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('pageshow', recoverAfterConnection);
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (exchangingGoogleCode) return;
       const simulation=simulationLaunch();
       if(nextSession&&simulation&&(nextSession.user.id!==simulation.run.professional_id||nextSession.user.app_metadata.nuthrick_simulation!==true)){
         queueMicrotask(()=>{void supabase.auth.signOut({scope:'local'});});return;

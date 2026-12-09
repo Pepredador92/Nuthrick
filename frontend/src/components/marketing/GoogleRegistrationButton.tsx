@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { authRedirectUrl } from '@/src/lib/site';
-import { hasSupabaseConfig, supabase } from '@/src/lib/supabase';
+import { hasSupabaseConfig } from '@/src/lib/supabase';
+import { signInWithGoogle } from '@/src/lib/googleOAuth';
 import { isSimulation } from '@/src/features/simulator/state';
 import { signIntoSimulation } from '@/src/features/simulator/api';
 import { registrationTrialPath } from '@/src/features/billing/registrationTrial';
@@ -52,11 +52,7 @@ export function GoogleRegistrationButton({
     trackRegistration({ kind: 'account_google' });
     rememberPrivateReturn(registrationTrialPath);
     try {
-      const { error: authError } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: authRedirectUrl('/auth/callback') },
-      });
-      if (authError) throw authError;
+      await signInWithGoogle();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'No pudimos iniciar con Google. Intenta nuevamente.');
       setBusy(false);

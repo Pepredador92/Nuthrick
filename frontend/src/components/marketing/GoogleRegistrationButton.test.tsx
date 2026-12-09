@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GoogleRegistrationButton } from './GoogleRegistrationButton';
 
 const mocks = vi.hoisted(() => ({
-  signInWithOAuth: vi.fn(),
+  signInWithGoogle: vi.fn(),
   trackRegistration: vi.fn(),
 }));
 vi.mock('@/src/lib/supabase', () => ({
   hasSupabaseConfig: true,
-  supabase: { auth: { signInWithOAuth: mocks.signInWithOAuth } },
 }));
+vi.mock('@/src/lib/googleOAuth', () => ({ signInWithGoogle: mocks.signInWithGoogle }));
 vi.mock('@/src/features/simulator/state', () => ({ isSimulation: () => false }));
 vi.mock('@/src/services/siteAnalytics', () => ({ trackRegistration: mocks.trackRegistration }));
 
@@ -20,14 +20,11 @@ describe('Google landing registration', () => {
   });
 
   it('opens OAuth directly and keeps the standard trial callback, attribution and email route', () => {
-    mocks.signInWithOAuth.mockResolvedValue({ error: null });
+    mocks.signInWithGoogle.mockResolvedValue(undefined);
     render(<GoogleRegistrationButton event={{ kind: 'start_free', surface: 'landing' }} />);
     const button = screen.getByRole('button', { name: 'Continuar con Google' });
     fireEvent.click(button);
-    expect(mocks.signInWithOAuth).toHaveBeenCalledWith({
-      provider: 'google',
-      options: { redirectTo: expect.stringMatching(/\/auth\/callback$/) },
-    });
+    expect(mocks.signInWithGoogle).toHaveBeenCalledOnce();
     expect(sessionStorage.getItem('nuthrick:private-login-return')).toBe('/app/bienvenida');
     expect(mocks.trackRegistration.mock.calls.map(([event]) => event.kind)).toEqual(['start_free', 'registration_open', 'account_google']);
     expect(screen.getByRole('link', { name: 'Registrarte con correo' })).toHaveAttribute('href', '/register');
@@ -35,7 +32,7 @@ describe('Google landing registration', () => {
   });
 
   it('shows a failure and allows retry without losing the email route', async () => {
-    mocks.signInWithOAuth.mockResolvedValue({ error: new Error('No se pudo conectar con Google.') });
+    mocks.signInWithGoogle.mockRejectedValue(new Error('No se pudo conectar con Google.'));
     render(<GoogleRegistrationButton event={{ kind: 'start_free', surface: 'landing' }} />);
     const button = screen.getByRole('button', { name: 'Continuar con Google' });
     fireEvent.click(button);

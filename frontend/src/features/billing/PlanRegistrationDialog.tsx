@@ -11,6 +11,7 @@ import {
 import { trackRegistration } from "@/src/services/siteAnalytics";
 import { useAuth } from "@/src/features/auth/AuthProvider";
 import { supabase } from "@/src/lib/supabase";
+import { signInWithGoogle } from '@/src/lib/googleOAuth';
 import { authRedirectUrl } from "@/src/lib/site";
 import { Field, Input } from "@/src/components/ui/FormField";
 import { OnboardingPage } from "@/src/screens/OnboardingPage";
@@ -155,13 +156,7 @@ export function PlanRegistrationDialog({
     rememberPlan(plan.id, interval);
     try {
       if (isSimulation()) await signIntoSimulation();
-      else {
-        const result = await supabase.auth.signInWithOAuth({
-          provider: "google",
-          options: { redirectTo: authRedirectUrl("/auth/callback") },
-        });
-        if (result.error) throw result.error;
-      }
+      else await signInWithGoogle();
     } catch (cause) {
       setError(authMessage(cause));
     } finally {

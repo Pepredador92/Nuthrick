@@ -25,6 +25,7 @@ if (process.env.VERCEL === "1" || process.env.NITRO_PRESET === "vercel") {
       "/demostracion",
       "/login",
       "/register",
+      "/auth/callback",
       "/app/consultation-templates/initial",
       "/app/academy",
       "/admin",
