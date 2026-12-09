@@ -1,3 +1,4 @@
+import { summarizeMetaAds, type MetaAdsReport } from '../../src/features/admin/metaAdsReport';
 import { aiOperationsFixture } from './ai-operations-fixture';
 import type { Catalog, ProfessionalDetail } from "../../src/features/admin/api";
 export const useAuth = () => ({
@@ -179,13 +180,44 @@ function landingMetricsFixture(days: number) {
   };
 }
 
+type MetaRequest = { p_action?: string; p_page?: number; p_report_id?: string; p_report?: MetaAdsReport };
+
+function metaHistoryFixture(args?: MetaRequest) {
+  const key = 'nuthrick:visual-fixture:meta-history';
+  type FixtureReport = { id: string; importedAt: string; report: MetaAdsReport };
+  const db: { reports: FixtureReport[]; activeId: string | null } = JSON.parse(
+    localStorage.getItem(key) ?? '{"reports":[],"activeId":null}',
+  );
+  if (args?.p_action === 'get') return db.reports.find(row => row.id === args.p_report_id)?.report ?? null;
+  if (args?.p_action === 'save' && args.p_report) {
+    const report = args.p_report;
+    let row = db.reports.find(item => JSON.stringify(item.report) === JSON.stringify(report));
+    if (!row) {
+      row = { id: crypto.randomUUID(), importedAt: new Date().toISOString(), report };
+      db.reports.unshift(row);
+    }
+    db.activeId = row.id;
+    localStorage.setItem(key, JSON.stringify(db));
+  } else if (args?.p_action === 'clear') {
+    db.activeId = null;
+    localStorage.setItem(key, JSON.stringify(db));
+  }
+  const offset = ((args?.p_page ?? 1) - 1) * 10;
+  return { activeId: db.activeId, active: db.reports.find(row => row.id === db.activeId)?.report ?? null, total: db.reports.length,
+    history: db.reports.slice(offset, offset + 10).map(({ id, importedAt, report }) => {
+      const totals = summarizeMetaAds(report);
+      return { id, importedAt, start: report.start, end: report.end, impressions: totals.impressions, clicks: totals.linkClicks, spent: totals.spent };
+    }) };
+}
+
 export const supabase = {
-  rpc(name: string, args?: { p_action?: string; p_days?: number; p_session_page?: number }) {
+  rpc(name: string, args?: MetaRequest & { p_days?: number; p_session_page?: number }) {
     const days = args?.p_days ?? 30;
     const request = Promise.resolve({
     error: null,
     data:
-      name === "admin_ai_operations" ? (args?.p_action === "alerts" ? {unread:aiOperationsFixture.alerts.unread} : args?.p_action === "mark_read" ? (aiOperationsFixture.alerts.unread=0,aiOperationsFixture.alerts.items.forEach(a=>a.is_read=true),{saved:true}) : aiOperationsFixture)
+      name === "admin_meta_ads_history" ? metaHistoryFixture(args)
+      : name === "admin_ai_operations" ? (args?.p_action === "alerts" ? {unread:aiOperationsFixture.alerts.unread} : args?.p_action === "mark_read" ? (aiOperationsFixture.alerts.unread=0,aiOperationsFixture.alerts.items.forEach(a=>a.is_read=true),{saved:true}) : aiOperationsFixture)
             : name === "admin_registration_journey"
         ? { days, since: null, landingVisits: 82, confirmed: 4, trials: 3, sessionPage: args?.p_session_page ?? 1, totalJourneys: 24, newProfessionalsToday: 2, funnel: [], clicks: [{ kind: "start_free", clicks: 18, sessions: 15 }], plans: [], daily: [{ day: fixtureDay, landing: 16, landingSessions: 14, starts: 5, startClicks: 7, plans: 2, registered: 2 }], recent: [
           { id: "demo-01", latest: fixtureDay + "T16:00:00Z", reached: 3, registeredAt: fixtureDay + "T16:01:00Z", events: [

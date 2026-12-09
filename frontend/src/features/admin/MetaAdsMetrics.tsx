@@ -1,9 +1,12 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import { FileUp } from 'lucide-react';
-import { metaReportNote, parseMetaAdsCsv, pesos, summarizeMetaAds, type MetaAdsReport } from './metaAdsReport';
-import { dayLabel, number, percentage } from './registrationJourneyMetrics';
+import { metaReportNote, parseMetaAdsCsv, pesos, summarizeMetaAds } from './metaAdsReport';
+import { dayLabel, localInstant, number, percentage } from './registrationJourneyMetrics';
 
-export function MetaAdsMetrics({ report, onReport }: { report: MetaAdsReport | null; onReport: (report: MetaAdsReport | null) => void }) {
+import type { useMetaAdsHistory } from './useMetaAdsHistory';
+
+export function MetaAdsMetrics({ meta }: { meta: ReturnType<typeof useMetaAdsHistory> }) {
+  const { report, history } = meta;
   const latestImport = useRef(0);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -18,7 +21,7 @@ export function MetaAdsMetrics({ report, onReport }: { report: MetaAdsReport | n
     try {
       if (file.size > 2_000_000) throw new Error('Elige un CSV de hasta 2 MB.');
       const parsed = parseMetaAdsCsv(await file.text());
-      if (attempt === latestImport.current) onReport(parsed);
+      if (attempt === latestImport.current) await meta.save(parsed);
     } catch (caught) {
       if (attempt === latestImport.current) setError(caught instanceof Error ? caught.message : 'No pudimos leer el archivo.');
     } finally {
@@ -28,7 +31,9 @@ export function MetaAdsMetrics({ report, onReport }: { report: MetaAdsReport | n
 
   const totals = report ? summarizeMetaAds(report) : null;
   const ads = report?.ads.toSorted((a, b) => b.linkClicks - a.linkClicks);
-  const maxClicks = Math.max(1, ...(ads?.map(ad => ad.linkClicks) ?? []));
+  const maxClicks = ads?.reduce((max, ad) => Math.max(max, ad.linkClicks), 1) ?? 1;
+  const disabled = loading || meta.busy;
+  const highestPeriodClicks = Math.max(1, ...history.map(row => row.clicks));
 
   return <section className="admin-card journey-category journey-meta" aria-labelledby="meta-ads-title">
     <header className="journey-card-heading">
@@ -41,22 +46,23 @@ export function MetaAdsMetrics({ report, onReport }: { report: MetaAdsReport | n
       <div className="journey-meta-actions">
         <label className="admin-button secondary journey-csv">
           <FileUp size={16} aria-hidden="true" /> {report ? 'Cambiar CSV' : 'Cargar CSV'}
-          <input type="file" accept=".csv,text/csv" aria-label="CSV de anuncios de Meta" onChange={importReport} />
+          <input type="file" accept=".csv,text/csv" aria-label="CSV de anuncios de Meta" disabled={disabled} onChange={importReport} />
         </label>
-        {report && <button className="admin-link" type="button" onClick={() => {
-          latestImport.current++;
-          setLoading(false);
-          setError('');
-          try {
-            onReport(null);
-          } catch (caught) {
-            setError(caught instanceof Error ? caught.message : 'No pudimos limpiar el informe.');
-          }
-        }}>Limpiar informe</button>}
+        {meta.hasActive && !meta.viewingHistory && <button className="admin-link" type="button" disabled={disabled}
+          onClick={() => { setError(''); void meta.clear(); }}>Limpiar informe</button>}
+        {meta.viewingHistory && <button className="admin-link" type="button" disabled={disabled}
+          onClick={meta.showActive}>Volver al informe principal</button>}
       </div>
     </header>
     {loading && <p role="status" className="admin-note">Leyendo el CSV…</p>}
-    {error && <p role="alert" className="admin-note">{error}</p>}
+    {(error || meta.error) && <p role="alert" className="admin-note">{error || meta.error}{meta.error &&
+      <button type="button" className="admin-link" disabled={disabled} onClick={() => void meta.changePage(meta.page)}>Reintentar carga</button>}</p>}
+    {meta.busy && !loading && <p role="status" className="admin-note">Actualizando informes…</p>}
+    {meta.localBackup && <p className="admin-note">Hay un informe guardado en este navegador.{' '}
+      <button type="button" className="admin-link" disabled={disabled} onClick={() => {
+        if (meta.localBackup) void meta.save(meta.localBackup);
+      }}>Guardarlo en el sistema</button></p>}
+    {meta.viewingHistory && <p className="admin-note">Viendo un informe del historial. Las exportaciones incluyen este informe.</p>}
     {report && totals && ads && <>
       <dl className="journey-kpis">
         <div><dt>Clics en el enlace</dt><dd>{number(totals.linkClicks)}</dd></div>
@@ -86,6 +92,30 @@ export function MetaAdsMetrics({ report, onReport }: { report: MetaAdsReport | n
       </details>
       <p className="admin-note">Atribución de Meta: {report.attribution || 'sin especificar'}. {metaReportNote}</p>
     </>}
-    {!report && <p className="admin-note">{metaReportNote} Las cifras se guardan en este navegador para tu cuenta. El archivo CSV se usa solo para leerlas.</p>}
+    {!report && <p className="admin-note">{metaReportNote} Las cifras se guardan en Nuthrick. El archivo CSV se usa solo para leerlas.</p>}
+    <details className="journey-details" open>
+      <summary>Historial y comparación de campañas</summary>
+      {history.length > 0 ? <>
+        <p className="admin-note">Cada fila corresponde a un CSV. Si los periodos se traslapan, compara sus cifras por separado. El alcance se consulta en el detalle de cada anuncio.</p>
+        <div className="journey-table-wrap"><table>
+          <thead><tr><th scope="col">Periodo del CSV</th><th scope="col">Clics de enlace</th><th scope="col">Impresiones</th>
+            <th scope="col">Gasto</th><th scope="col">CTR</th><th scope="col">Costo por clic</th><th scope="col">Informe</th></tr></thead>
+          <tbody>{history.map(row => <tr key={row.id}>
+            <th scope="row">{row.start} a {row.end}<small>Importado el {localInstant.format(new Date(row.importedAt))}</small></th>
+            <td>{number(row.clicks)}<div className="journey-track" aria-hidden="true"><i style={{ width: `${100 * row.clicks / highestPeriodClicks}%` }} /></div></td>
+            <td>{number(row.impressions)}</td><td>{pesos(row.spent)}</td>
+            <td>{row.impressions ? percentage(row.clicks / row.impressions) : '—'}</td>
+            <td>{row.clicks ? pesos(row.spent / row.clicks) : '—'}</td>
+            <td>{meta.selectedId === row.id ? 'Visible' : <button className="admin-link" type="button" disabled={disabled}
+              onClick={() => void meta.openReport(row.id)}>Ver informe</button>}</td>
+          </tr>)}</tbody>
+        </table></div>
+        {meta.total > 10 && <div className="journey-pages">
+          <button type="button" className="admin-link" disabled={disabled || meta.page === 1} onClick={() => void meta.changePage(meta.page - 1)}>Anterior</button>
+          <span>Página {meta.page} de {Math.ceil(meta.total / 10)}</span>
+          <button type="button" className="admin-link" disabled={disabled || meta.page * 10 >= meta.total} onClick={() => void meta.changePage(meta.page + 1)}>Siguiente</button>
+        </div>}
+      </> : !meta.busy && !meta.error && <p className="admin-note">Todavía no hay informes guardados.</p>}
+    </details>
   </section>;
 }

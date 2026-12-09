@@ -9,7 +9,7 @@ import {
 } from './registrationJourneyMetrics';
 import { LandingEntrySummary } from './LandingEntrySummary';
 import { MetaAdsMetrics } from './MetaAdsMetrics';
-import { readSavedMetaAdsReport, saveMetaAdsReport } from './metaAdsReport';
+import { useMetaAdsHistory } from './useMetaAdsHistory';
 import './RegistrationJourneyStats.css';
 
 const mexicoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -188,7 +188,7 @@ function RegistrationJourney({ accessSummary, accountId }: JourneyProps & { acco
   const [retry, setRetry] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
-  const [metaReport, setMetaReport] = useState(() => readSavedMetaAdsReport(accountId));
+  const meta = useMetaAdsHistory(accountId);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -239,7 +239,7 @@ function RegistrationJourney({ accessSummary, accountId }: JourneyProps & { acco
         preview.opener = null;
       }
       const { exportRegistrationJourney } = await import('./exportRegistrationJourney');
-      await exportRegistrationJourney(selected, format, preview, metaReport);
+      await exportRegistrationJourney(selected, format, preview, meta.report);
     } catch {
       preview?.close();
       setExportError('No pudimos preparar el informe. Intenta de nuevo.');
@@ -286,10 +286,7 @@ function RegistrationJourney({ accessSummary, accountId }: JourneyProps & { acco
         <LandingEntrySummary landing={selected.landing} />
         {currentDaily.length > 0 && <DailyChart daily={currentDaily} current />}
       </section>
-      <MetaAdsMetrics report={metaReport} onReport={report => {
-        saveMetaAdsReport(accountId, report);
-        setMetaReport(report);
-      }} />
+      <MetaAdsMetrics meta={meta} />
       <RecentJourneys stats={selected} loading={selected.sessionPage !== sessionPage} changePage={setSessionPage} />
       <details className="admin-card journey-category journey-details">
         <summary>Historial y otras vías de registro</summary>
