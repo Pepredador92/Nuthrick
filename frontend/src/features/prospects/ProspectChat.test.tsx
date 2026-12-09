@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 async function openChat() {
-  fireEvent.click(screen.getByRole('button', { name: '¿Tienes dudas?' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Atención' }));
   return within(await screen.findByRole('dialog', { name: 'Ayuda con Nuthrick' }));
 }
 

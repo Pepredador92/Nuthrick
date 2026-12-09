@@ -52,20 +52,18 @@ function InterviewIllustration() {
   return <div className="lc-interview-diagram" aria-label="Diagrama de plantillas de entrevista por tipo de paciente">
     <div className="lc-interview-path">
       <div className="lc-interview-hub"><span><ClipboardList size={21} aria-hidden="true" /></span><div><small>PLANTILLAS DE ENTREVISTA</small><strong>Elige una base y adáptala a tu consulta</strong></div></div>
-      <div className="lc-interview-versions" aria-label="Versiones de cada plantilla"><span>Inicial</span><span>Seguimiento</span><span className="is-editable">Copia editable</span></div>
     </div>
     <div className="lc-interview-connector" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
     <div className="lc-profile-grid-heading"><strong>Plantillas para distintos perfiles</strong><span>Perfiles de ejemplo</span></div>
     <ul className="lc-profile-grid" aria-label="Perfiles de pacientes">{profiles.map(profile => <ProfileCard key={profile.name} {...profile} />)}</ul>
-    <p className="lc-illustration-caption">Cada plantilla tiene una versión inicial y otra de seguimiento.</p>
   </div>;
 }
 
 const proposals = [
-  { title: 'Diagnóstico PES', text: 'Problema, etiología y signos o síntomas.', Icon: ClipboardCheck, tone: 'gold', action: 'Revisar propuesta' },
-  { title: 'Objetivos', text: 'Qué quieren trabajar juntos.', Icon: Target, tone: 'sage', action: 'Acordar objetivo' },
-  { title: 'Estrategias', text: 'Opciones para abordar el problema.', Icon: Leaf, tone: 'moss', action: 'Revisar estrategia' },
-  { title: 'Indicaciones', text: 'Acciones para llevar a su día a día.', Icon: ClipboardList, tone: 'blue', action: 'Preparar indicaciones' },
+  { title: 'Diagnóstico PES', text: 'Problema, etiología y signos o síntomas.', Icon: ClipboardCheck, tone: 'gold' },
+  { title: 'Objetivos', text: 'Qué quieren trabajar juntos.', Icon: Target, tone: 'sage' },
+  { title: 'Estrategias', text: 'Opciones para abordar el problema.', Icon: Leaf, tone: 'moss' },
+  { title: 'Indicaciones', text: 'Acciones para llevar a su día a día.', Icon: ClipboardList, tone: 'blue' },
 ];
 
 function ClinicalDiagram() {
@@ -77,14 +75,20 @@ function ClinicalDiagram() {
       <path d="M150 444 C150 501 480 490 600 535" /><path d="M450 444 C450 492 520 492 600 535" />
       <path d="M750 444 C750 492 680 492 600 535" /><path d="M1050 444 C1050 501 720 490 600 535" />
     </svg>
+    <svg className="lc-clinical-lines lc-clinical-lines--mobile" viewBox="0 0 400 678" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path d="M100 136 V149 H200 V162" /><path d="M300 136 V149 H200 V162" />
+      <path d="M200 266 V279 H100 V292" /><path d="M200 279 H300 V292" />
+      <path d="M100 416 V426" /><path d="M300 416 V426" />
+      <path d="M100 546 V559 H200 V572" /><path d="M300 546 V559 H200 V572" />
+    </svg>
     <div className="lc-clinical-sources">
       <article className="lc-clinical-source"><span className="lc-source-icon"><MessageCircle size={19} /></span><div><strong>Entrevista nutricional</strong><p>Hábitos alimentarios · dificultades · estilo de vida</p></div><span className="lc-source-detail">Lo que cuenta tu paciente</span></article>
       <article className="lc-clinical-source"><span className="lc-source-icon"><Activity size={19} /></span><div><strong>Evaluación nutricional</strong><p>Mediciones · resultados · hallazgos clínicos</p></div><span className="lc-source-detail">Lo que observas y mides</span></article>
     </div>
-    <div className="lc-ai-analysis"><span className="lc-ai-icon"><Sparkles size={21} aria-hidden="true" /></span><div><small>APOYO PARA TU REVISIÓN</small><strong>Análisis clínico con apoyo de IA</strong><p>Nuthrick organiza los hallazgos y te ayuda a explorar qué podrías trabajar.</p></div><span className="lc-analysis-status"><i /> Para revisar</span></div>
-    <div className="lc-proposals" aria-label="Propuestas que puedes revisar por separado">
-      {proposals.map(({ title, text, Icon, tone, action }) => <article className="lc-proposal" data-tone={tone} key={title}>
-        <span className="lc-proposal-icon"><Icon size={17} aria-hidden="true" /></span><strong>{title}</strong><p>{text}</p><span className="lc-proposal-action">{action} <span aria-hidden="true">→</span></span>
+    <div className="lc-ai-analysis"><span className="lc-ai-icon"><Sparkles size={21} aria-hidden="true" /></span><div><small>APOYO PARA TU REVISIÓN</small><strong>Apoyo de IA para tu análisis</strong></div></div>
+    <div className="lc-proposals" aria-label="Elementos de la revisión clínica">
+      {proposals.map(({ title, text, Icon, tone }) => <article className="lc-proposal" data-tone={tone} key={title}>
+        <span className="lc-proposal-icon"><Icon size={17} aria-hidden="true" /></span><strong>{title}</strong><p>{text}</p>
       </article>)}
     </div>
     <div className="lc-professional-review"><span><Check size={16} aria-hidden="true" /></span><strong>Tu criterio profesional</strong><p>Tú revisas cada propuesta y decides qué conversar con tu paciente.</p></div>
@@ -122,8 +126,8 @@ function SharedLinkDiagram() {
     <svg className="lc-share-connectors" viewBox="0 0 900 92" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M450 0 V40 M150 40 H750 M150 40 V92 M450 40 V92 M750 40 V92" /></svg>
     <div className="lc-share-cards">
       <article className="lc-share-card lc-share-card--guide"><header><span><ClipboardCheck size={15} /></span><strong>Indicaciones</strong></header><p>Acuerdos para llevar a casa</p><div className="lc-share-check"><i><Check size={10} /></i><span>Organizar una cena práctica</span></div><div className="lc-share-check"><i><Check size={10} /></i><span>Observar horarios y barreras</span></div></article>
-      <article className="lc-share-card lc-share-card--plan"><header><span><Utensils size={15} /></span><strong>Plan de alimentación</strong></header><p>Ejemplo de tiempos de comida</p><div className="lc-share-meals"><span>Desayuno</span><span>Comida</span><span>Cena</span></div><small>Porciones · preparación · alternativas</small></article>
-      <article className="lc-share-card lc-share-card--results"><header><span><Activity size={15} /></span><strong>Resultados</strong></header><p>Información para revisar juntos</p><div className="lc-share-result-pills"><span>Mediciones</span><span>Acuerdos</span><span>Evolución</span></div><div className="lc-share-history"><i /><span>Consulta actual</span><i /><span>Seguimiento</span></div></article>
+      <article className="lc-share-card lc-share-card--plan"><header><span><Utensils size={15} aria-hidden="true" /></span><strong>Plan de alimentación</strong></header><div className="lc-share-check"><i><Check size={10} aria-hidden="true" /></i><span>Desayuno</span></div><div className="lc-share-check"><i><Check size={10} aria-hidden="true" /></i><span>Comida</span></div><div className="lc-share-check"><i><Check size={10} aria-hidden="true" /></i><span>Cena</span></div></article>
+      <article className="lc-share-card lc-share-card--results"><header><span><Activity size={15} aria-hidden="true" /></span><strong>Resultados</strong></header><div className="lc-share-check"><i><Check size={10} aria-hidden="true" /></i><span>Mediciones</span></div><div className="lc-share-check"><i><Check size={10} aria-hidden="true" /></i><span>Acuerdos</span></div><div className="lc-share-check"><i><Check size={10} aria-hidden="true" /></i><span>Evolución</span></div></article>
     </div>
     <p className="lc-no-app"><span><Check size={13} /></span> El paciente consulta lo que tú decides compartir</p>
   </div>;
@@ -158,7 +162,7 @@ export function LandingCapabilities() {
         </article>
 
         <article className="lc-feature lc-feature--clinical">
-          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>02</span> REVISIÓN CLÍNICA</p><h3>Una segunda mirada a lo que descubriste en consulta.</h3><p>Apóyate en la inteligencia artificial para identificar aspectos que pudieron pasar desapercibidos y proponer un diagnóstico PES, objetivos, estrategias e indicaciones.</p></div><span className="lc-feature-icon"><Sparkles size={22} /></span></div>
+          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>02</span> REVISIÓN CLÍNICA</p><h3>Así es como Nuthrick te ayuda con lo que descubriste en consulta.</h3></div><span className="lc-feature-icon"><Sparkles size={22} /></span></div>
           <ClinicalDiagram />
         </article>
 

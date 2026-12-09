@@ -6,6 +6,7 @@ import { LandingCapabilities } from '@/src/components/marketing/LandingCapabilit
 import { LandingTestimonials } from '@/src/components/marketing/LandingTestimonials';
 import { Brand, BrandMark } from '@/src/components/ui/Brand';
 import { type PublicPlan } from '@/src/lib/publicCommercial';
+import { CalendarDays, Route, Utensils } from 'lucide-react';
 
 const questions = [
   ['¿Necesito una tarjeta bancaria para comenzar a utilizar Nuthrick?', [
@@ -68,20 +69,92 @@ const questions = [
   ]],
 ] as const;
 
+function ConsultationScene() {
+  return (
+    <figure className="landing-consultation-scene" aria-label="Ejemplo de consulta con el nutriólogo y el paciente frente a frente">
+      <div className="landing-consultation-stage">
+        <div className="landing-consultation-questions">
+          <p>Lo que deberías explorar</p>
+          <ul>
+            <li><CalendarDays aria-hidden="true" /><span>¿Cómo es su rutina?</span></li>
+            <li><Utensils aria-hidden="true" /><span>¿Qué suele comer?</span></li>
+            <li><Route aria-hidden="true" /><span>¿Qué le cuesta cambiar?</span></li>
+          </ul>
+        </div>
+        <blockquote className="landing-consultation-speech">«Quiero bajar de peso»</blockquote>
+        <svg className="landing-consultation-pictogram" viewBox="0 0 640 249" aria-hidden="true">
+          {/* Floor and chairs */}
+          <ellipse cx="320" cy="205" rx="246" ry="13" fill="var(--consultation-ground)" />
+          <path
+            d="M84 204h472 M98 109v41a10 10 0 0 0 10 10h64 m-56 0-12 44 m54-44 12 44
+               M542 109v41a10 10 0 0 1-10 10h-64 m56 0 12 44 m-54-44-12 44"
+            className="landing-consultation-furniture"
+          />
+          {/* Nutritionist facing right */}
+          <g className="landing-consultation-professional">
+            <path d="M153 136h47a13 13 0 0 1 13 10l13 58h17" opacity=".72" />
+            <path className="landing-consultation-drawing-fill" d="M135 77h24a25 25 0 0 1 25 25v34h-62v-39c0-11 5-20 13-20Z" />
+            <path d="M125 135v10a15 15 0 0 0 15 15h51l9 44h19" />
+            <path d="M159 96l15 28h41" />
+            <circle className="landing-consultation-head" cx="153" cy="53" r="24" />
+          </g>
+          {/* Patient facing left */}
+          <g className="landing-consultation-patient">
+            <path d="M487 136h-47a13 13 0 0 0-13 10l-13 58h-17" opacity=".72" />
+            <path className="landing-consultation-drawing-fill" d="M505 79h-24a25 25 0 0 0-25 25v32h62V99c0-11-5-20-13-20Z" />
+            <path d="M515 135v10a15 15 0 0 1-15 15h-51l-9 44h-19" />
+            <path d="m479 103-24 17-32-19-12 1" />
+            <circle className="landing-consultation-head" cx="487" cy="53" r="24" />
+          </g>
+          {/* Desk and laptop share the same drawing scale as the seated figures */}
+          <g className="landing-consultation-desk">
+            <path d="m268 142 104 62m0-62-104 62" />
+            <rect x="216" y="129" width="208" height="12" rx="6" className="landing-consultation-desk-surface" />
+            <path d="M221 128h77m-64 0 7-29a3 3 0 0 1 3-2h40a3 3 0 0 1 3 4l-6 27Z" className="landing-consultation-laptop" />
+          </g>
+          <path className="landing-consultation-scene-link" d="M153 204v14a10 10 0 0 0 10 10h147a10 10 0 0 1 10 10v11" />
+          <circle className="landing-consultation-scene-node" cx="153" cy="204" r="4" />
+        </svg>
+      </div>
+    </figure>
+  );
+}
+
 function ConsultationStory() {
-  return <section className="landing-section landing-consultation-story" aria-labelledby="consultation-story-title">
+  return <section id="consulta" className="landing-section landing-consultation-story" aria-labelledby="consultation-story-title">
     <div className="landing-shell">
       <header className="landing-consultation-story-intro">
-        <h2 id="consultation-story-title">Dale a tu paciente algo más que una dieta.</h2>
-        <p>El motivo de consulta es el punto de partida. Escuchar y evaluar te ayuda a <strong>comprender qué necesita trabajar cada paciente</strong> y a decidir cómo acompañarlo.</p>
+        <h2 id="consultation-story-title">Así es como Nuthrick te ayuda <em>a mejorar tus consultas</em></h2>
       </header>
+      <ConsultationScene />
+      <div className="landing-consultation-story-bridge">
+        <p>
+          Nuthrick reúne lo que tu paciente te cuenta y lo que observas en la evaluación. Así puedes
+          <strong> acordar un primer paso</strong> con tu paciente y <strong>retomarlo en la siguiente consulta.</strong>
+        </p>
+      </div>
       <ol className="landing-consultation-steps">
         <li>
-          <blockquote className="landing-patient-voice"><span>Motivo de consulta del paciente</span>«Quiero bajar de peso»</blockquote>
-          <article><h3>Comprende</h3><p>Explora qué hay detrás de esa meta. La entrevista y la evaluación te ayudan a <strong>identificar qué necesita trabajar primero</strong>.</p></article>
+          <article>
+            <p className="landing-consultation-step-label">Paso uno</p>
+            <h3>Comprende</h3>
+            <p>Descubres que tu paciente <strong>suele saltarse la comida</strong> cuando tiene mucho trabajo.</p>
+          </article>
         </li>
-        <li><article><h3>Define</h3><p>Acuerden <strong>un objetivo y acciones que pueda llevar a su día a día</strong>. Decide qué indicaciones y qué plan apoyarán ese objetivo.</p></article></li>
-        <li><article><h3>Acompaña</h3><p>En la siguiente consulta, <strong>retomen lo que acordaron</strong>, revisen qué funcionó y ajusten lo que siga siendo difícil.</p></article></li>
+        <li>
+          <article>
+            <p className="landing-consultation-step-label">Paso dos</p>
+            <h3>Define</h3>
+            <p>Acuerdan <strong>llevar una comida fácil de preparar</strong> en los días más ocupados.</p>
+          </article>
+        </li>
+        <li>
+          <article>
+            <p className="landing-consultation-step-label">Paso tres</p>
+            <h3>Acompaña</h3>
+            <p><strong>Reconoces los días en que pudo llevarla</strong> y ajustan el plan para los días que se le complicaron.</p>
+          </article>
+        </li>
       </ol>
     </div>
   </section>;

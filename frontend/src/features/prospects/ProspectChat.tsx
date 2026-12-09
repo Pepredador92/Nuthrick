@@ -138,7 +138,7 @@ export function ProspectChat({ plans = noPlans }: { plans?: readonly PublicPlan[
   const close = () => setOpen(false);
 
   return <>
-    <SupportLauncher label="¿Tienes dudas?" onClick={() => {
+    <SupportLauncher label="Atención" onClick={() => {
       if (!token) setToken(prospectSession());
       setOpen(true);
     }} />

@@ -79,8 +79,9 @@ describe('LandingPage', () => {
 
   it('shows the patient narrative, the six capabilities, FAQ and creator in order', () => {
     render(<LandingPage />);
-    const story = screen.getByRole('region', { name: /algo más que una dieta/ });
-    const voice = within(story).getByText('«Quiero bajar de peso»');
+    const story = screen.getByRole('region', { name: 'Así es como Nuthrick te ayuda a mejorar tus consultas' });
+    const scene = within(story).getByRole('figure', { name: /Ejemplo de consulta/ });
+    const voice = within(scene).getByText('«Quiero bajar de peso»');
     const understand = within(story).getByRole('heading', { name: 'Comprende' }).closest('article');
     expect(understand).not.toContainElement(voice);
     const features = screen.getByRole('region', { name: 'Todo lo que puedes hacer con Nuthrick' });
