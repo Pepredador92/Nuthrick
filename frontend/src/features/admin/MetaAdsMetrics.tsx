@@ -47,8 +47,12 @@ export function MetaAdsMetrics({ report, onReport }: { report: MetaAdsReport | n
           latestImport.current++;
           setLoading(false);
           setError('');
-          onReport(null);
-        }}>Quitar informe</button>}
+          try {
+            onReport(null);
+          } catch (caught) {
+            setError(caught instanceof Error ? caught.message : 'No pudimos limpiar el informe.');
+          }
+        }}>Limpiar informe</button>}
       </div>
     </header>
     {loading && <p role="status" className="admin-note">Leyendo el CSV…</p>}
@@ -82,6 +86,6 @@ export function MetaAdsMetrics({ report, onReport }: { report: MetaAdsReport | n
       </details>
       <p className="admin-note">Atribución de Meta: {report.attribution || 'sin especificar'}. {metaReportNote}</p>
     </>}
-    {!report && <p className="admin-note">{metaReportNote} El archivo se lee en esta pestaña.</p>}
+    {!report && <p className="admin-note">{metaReportNote} Las cifras se guardan en este navegador para tu cuenta. El archivo CSV se usa solo para leerlas.</p>}
   </section>;
 }

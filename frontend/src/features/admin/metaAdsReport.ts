@@ -106,3 +106,35 @@ export function summarizeMetaAds(report: MetaAdsReport) {
     costPerClick: totals.linkClicks ? totals.spent / totals.linkClicks : null,
   };
 }
+
+function savedReportKey(accountId: string) {
+  return `nuthrick:admin:meta-ads-report:v1:${accountId}`;
+}
+
+export function readSavedMetaAdsReport(accountId?: string): MetaAdsReport | null {
+  if (!accountId) return null;
+  try {
+    const report: MetaAdsReport | null = JSON.parse(localStorage.getItem(savedReportKey(accountId)) ?? 'null');
+    const isMetric = (value: number) => Number.isFinite(value) && value >= 0;
+    if (!report || !isDay(report.start) || !isDay(report.end) || report.start > report.end
+      || typeof report.attribution !== 'string' || !Array.isArray(report.ads) || !report.ads.length
+      || !report.ads.every(ad => ad && typeof ad.name === 'string' && typeof ad.adSet === 'string'
+        && isMetric(ad.impressions) && (ad.reach === null || isMetric(ad.reach))
+        && isMetric(ad.linkClicks) && isMetric(ad.spent))) return null;
+    return report;
+  } catch {
+    return null;
+  }
+}
+
+export function saveMetaAdsReport(accountId: string | undefined, report: MetaAdsReport | null) {
+  if (!accountId) throw new Error('Inicia sesión para guardar el informe.');
+  try {
+    const key = savedReportKey(accountId);
+    if (report) localStorage.setItem(key, JSON.stringify(report));
+    else localStorage.removeItem(key);
+  } catch {
+    throw new Error(report ? 'El navegador no pudo guardar el informe. Revisa los permisos de almacenamiento.'
+      : 'El navegador no pudo limpiar el informe guardado.');
+  }
+}

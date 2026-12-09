@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Download, Printer } from 'lucide-react';
+import { useAuth } from '@/src/features/auth/AuthProvider';
 import { supabase } from '@/src/lib/supabase';
 import {
   clickMetrics, dayLabel, eventLabels, funnelMetrics, funnelNote, dailyLines, dailyTableLines, localInstant, number,
@@ -8,7 +9,7 @@ import {
 } from './registrationJourneyMetrics';
 import { LandingEntrySummary } from './LandingEntrySummary';
 import { MetaAdsMetrics } from './MetaAdsMetrics';
-import type { MetaAdsReport } from './metaAdsReport';
+import { readSavedMetaAdsReport, saveMetaAdsReport } from './metaAdsReport';
 import './RegistrationJourneyStats.css';
 
 const mexicoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -172,7 +173,14 @@ function RecentJourneys({ stats, loading, changePage }: {
   </details>;
 }
 
-export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (newProfessionalsToday?: number) => ReactNode }) {
+type JourneyProps = { accessSummary?: (newProfessionalsToday?: number) => ReactNode };
+
+export function RegistrationJourneyStats(props: JourneyProps) {
+  const { user } = useAuth();
+  return <RegistrationJourney key={user?.id} accountId={user?.id} {...props} />;
+}
+
+function RegistrationJourney({ accessSummary, accountId }: JourneyProps & { accountId?: string }) {
   const [days, setDays] = useState(30);
   const [sessionPage, setSessionPage] = useState(1);
   const [stats, setStats] = useState<RegistrationStats | null>(null);
@@ -180,7 +188,7 @@ export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (n
   const [retry, setRetry] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
-  const [metaReport, setMetaReport] = useState<MetaAdsReport | null>(null);
+  const [metaReport, setMetaReport] = useState(() => readSavedMetaAdsReport(accountId));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -278,7 +286,10 @@ export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (n
         <LandingEntrySummary landing={selected.landing} />
         {currentDaily.length > 0 && <DailyChart daily={currentDaily} current />}
       </section>
-      <MetaAdsMetrics report={metaReport} onReport={setMetaReport} />
+      <MetaAdsMetrics report={metaReport} onReport={report => {
+        saveMetaAdsReport(accountId, report);
+        setMetaReport(report);
+      }} />
       <RecentJourneys stats={selected} loading={selected.sessionPage !== sessionPage} changePage={setSessionPage} />
       <details className="admin-card journey-category journey-details">
         <summary>Historial y otras vías de registro</summary>

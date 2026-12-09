@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMetaAdsCsv, summarizeMetaAds } from './metaAdsReport';
+import { parseMetaAdsCsv, readSavedMetaAdsReport, saveMetaAdsReport, summarizeMetaAds } from './metaAdsReport';
 import { registrationJourneyText } from './exportRegistrationJourney';
 import { landingChartDays, type RegistrationStats } from './registrationJourneyMetrics';
 
@@ -58,4 +58,16 @@ it('muestra tráfico existente sin rellenar etapas que todavía no tienen medici
   expect(text).toContain('Llegaron al landing\t30\t—');
   expect(text).toContain('Continuar con Google\t0\t0');
   expect(text).toContain('2026-12-08\t20\t—\t—');
+});
+
+it('recupera el último informe de la cuenta y lo elimina al limpiar', () => {
+  const oldReport = parseMetaAdsCsv([headers, row].join('\n'));
+  const latestReport = parseMetaAdsCsv([headers, second].join('\n'));
+  saveMetaAdsReport('qa-admin', oldReport);
+  expect(readSavedMetaAdsReport('qa-admin')).toEqual(oldReport);
+  expect(readSavedMetaAdsReport('another-admin')).toBeNull();
+  saveMetaAdsReport('qa-admin', latestReport);
+  expect(readSavedMetaAdsReport('qa-admin')).toEqual(latestReport);
+  saveMetaAdsReport('qa-admin', null);
+  expect(readSavedMetaAdsReport('qa-admin')).toBeNull();
 });
