@@ -2,7 +2,7 @@ import { landingActionKinds, type RegistrationKind } from '../../../../supabase/
 
 type Activity = { kind: RegistrationKind; clicks: number; sessions: number };
 type PlanActivity = { id: string; name: string; clicks: number; sessions: number; monthly: number; annual: number; confirmed: number };
-type Day = { day: string; landing: number; starts: number; plans: number; registered?: number; landingSessions?: number; startClicks?: number };
+type Day = { day: string; landing: number; starts?: number; plans: number; registered?: number; landingSessions?: number; startClicks?: number };
 export type LandingEntryMetrics = {
   since: string | null;
   landingSessions: number;
@@ -58,13 +58,24 @@ export const lines = [
 ] as const;
 const landingLineLabels = ['Sesiones en el landing', 'Iniciaron por Google o correo', 'Activaron la prueba'];
 
-export const landingChartDays = (landing: LandingEntryMetrics): Day[] => landing.daily.map(day => ({
-  day: day.day, landing: day.landing, landingSessions: day.landing,
-  starts: day.starts, registered: day.activated, plans: 0,
-}));
+export function landingChartDays(landing: LandingEntryMetrics, traffic: Day[]): Day[] {
+  const days = new Map<string, Day>();
+  for (const day of traffic) {
+    if (day.landingSessions != null) days.set(day.day, {
+      day: day.day, landing: day.landing, landingSessions: day.landingSessions, plans: 0,
+    });
+  }
+  for (const day of landing.daily) {
+    days.set(day.day, {
+      day: day.day, landing: day.landing, landingSessions: days.get(day.day)?.landingSessions ?? day.landing,
+      starts: day.starts, registered: day.activated, plans: 0,
+    });
+  }
+  return [...days.values()].sort((left, right) => left.day.localeCompare(right.day));
+}
 
 export const dailyLines = (daily: Day[], current = false) =>
-  lines.map((series, index) => current ? { ...series, label: landingLineLabels[index] } : series).filter(series => series.key !== 'registered' || daily.some(day => day.registered != null)).map(series =>
+  lines.map((series, index) => current ? { ...series, label: landingLineLabels[index] } : series).filter(series => current || series.key !== 'registered' || daily.some(day => day.registered != null)).map(series =>
     series.key === 'landingSessions' && !daily.some(day => day.landingSessions != null)
       ? { ...series, key: 'landing' as const, label: 'Visitas al landing' } : series);
 
@@ -83,6 +94,7 @@ const reportDate = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'sh
 const fileDate = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'America/Mexico_City' });
 
 export const reportTitle = 'Adquisición y registro';
+export const landingUnmeasuredNote = 'Aún no hay clics de registro medidos para el landing actual. La gráfica muestra las sesiones disponibles.';
 export const landingConversionNote = 'El recorrido vincula acciones y pruebas por sesión. Una sesión que usa Google y correo cuenta una vez al iniciar el registro.';
 
 export function landingChannels(landing: LandingEntryMetrics) {
@@ -94,7 +106,7 @@ export function landingChannels(landing: LandingEntryMetrics) {
 
 export function landingFunnel(landing: LandingEntryMetrics) {
   return [
-    { label: 'Llegaron al landing', count: landing.measuredSessions },
+    { label: 'Llegaron al landing', count: landing.since ? landing.measuredSessions : landing.landingSessions },
     { label: 'Iniciaron por Google o correo', count: landing.registrationSessions },
     { label: 'Activaron la prueba', count: landing.activatedSessions },
     { label: 'Completaron su primera consulta', count: landing.firstConsultationSessions },

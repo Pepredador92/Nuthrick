@@ -3,7 +3,7 @@ import { DocumentLayout, documentColors, documentRgb } from '../../../../supabas
 import { drawDocumentFooters } from '../../../../supabase/functions/agenda/document-letterhead';
 import {
   clickMetrics, dayLabel, funnelMetrics, funnelNote, dailyLines, dailyTableLines, localInstant, number, percentage,
-  landingChannels, landingChartDays, landingConversionNote, landingFunnel, registrationExportPeriod, registrationTrialRows, reportTitle, trackingNote, type RegistrationStats,
+  landingChannels, landingChartDays, landingConversionNote, landingFunnel, landingUnmeasuredNote, registrationExportPeriod, registrationTrialRows, reportTitle, trackingNote, type RegistrationStats,
 } from './registrationJourneyMetrics';
 import { metaReportNote, pesos, summarizeMetaAds, type MetaAdsReport } from './metaAdsReport';
 
@@ -76,14 +76,14 @@ function reportData(stats: RegistrationStats, generatedAt: Date, meta?: MetaAdsR
     ],
   } : null;
   const landing = stats.landing;
-  const landingDaily = landing ? landingChartDays(landing) : [];
-  const landingTables: Table[] = landing?.since ? [
+  const landingDaily = landing ? landingChartDays(landing, stats.daily) : [];
+  const landingTables: Table[] = landing ? [
     {
       title: 'Del landing a la primera consulta',
       headings: ['Etapa', 'Sesiones', '% de las llegadas medidas'],
       widths: [.59, .16, .25],
-      rows: landingFunnel(landing).map(row => [
-        row.label, number(row.count), landing.measuredSessions ? percentage(row.count / landing.measuredSessions) : '—',
+      rows: landingFunnel(landing).map((row, index) => [
+        row.label, index === 0 || landing.since ? number(row.count) : '—', landing.measuredSessions ? percentage(row.count / landing.measuredSessions) : '—',
       ]),
     },
     {
@@ -96,7 +96,7 @@ function reportData(stats: RegistrationStats, generatedAt: Date, meta?: MetaAdsR
       title: 'Datos por día del landing actual',
       headings: ['Fecha', ...dailyLines(landingDaily, true).map(series => series.label)],
       widths: [.22, .26, .26, .26],
-      rows: landingDaily.map(day => [day.day, ...dailyLines(landingDaily, true).map(series => number(day[series.key] ?? 0))]),
+      rows: landingDaily.map(day => [day.day, ...dailyLines(landingDaily, true).map(series => day[series.key] == null ? '—' : number(day[series.key]!))]),
     },
   ] : [];
   const totals = meta ? summarizeMetaAds(meta) : null;
@@ -129,7 +129,7 @@ export function registrationJourneyText(stats: RegistrationStats, generatedAt: D
     `Nuthrick · ${reportTitle}`, report.period.label, timezone, `Generado el ${localInstant.format(generatedAt)}`,
     '', 'Resumen del periodo', ...report.sections.map(({ label, value }) => `${label}\t${value}`),
     '', report.since, funnelNote,
-    ...(report.landingTables.length ? [landingConversionNote] : []),
+    ...(report.landingTables.length ? [stats.landing?.since ? landingConversionNote : landingUnmeasuredNote] : []),
     ...allTables.flatMap(table => [
       '', table.title, table.headings.join('\t'),
       ...table.rows.map(row => row.map(cell => cell.replace(/\s+/g, ' ')).join('\t')),
@@ -217,10 +217,16 @@ function drawDailyChart(layout: DocumentLayout, daily: RegistrationStats['daily'
     pdf.setDrawColor(...color);
     pdf.setFillColor(...color);
     pdf.setLineWidth(.55);
-    if (daily.length === 1) pdf.circle(plotX(0), plotY(daily[0][series.key] ?? 0), .7, 'F');
-    for (let index = 1; index < daily.length; index++) {
-      pdf.line(plotX(index - 1), plotY(daily[index - 1][series.key] ?? 0), plotX(index), plotY(daily[index][series.key] ?? 0));
-    }
+    daily.forEach((day, index) => {
+      const value = day[series.key];
+      const previous = daily[index - 1]?.[series.key];
+      if (current && value == null) return;
+      if (index > 0 && (!current || previous != null)) {
+        pdf.line(plotX(index - 1), plotY(previous ?? 0), plotX(index), plotY(value ?? 0));
+      } else if (daily.length === 1 || current) {
+        pdf.circle(plotX(index), plotY(value ?? 0), .7, 'F');
+      }
+    });
   }
   for (const index of new Set([0, Math.floor((daily.length - 1) / 2), daily.length - 1])) {
     const date = dayLabel(daily[index].day);
@@ -270,7 +276,7 @@ export async function buildRegistrationJourneyPdf(stats: RegistrationStats, gene
     const [funnel, channels, daily] = report.landingTables;
     drawTable(layout, funnel);
     drawTable(layout, channels);
-    const note = layout.lines(landingConversionNote, layout.width, 8);
+    const note = layout.lines(stats.landing?.since ? landingConversionNote : landingUnmeasuredNote, layout.width, 8);
     layout.text(note, layout.x, layout.y + 2, 8, false, documentColors.muted);
     layout.y += note.length * 4 + 4;
     drawDailyChart(layout, report.landingDaily, true);

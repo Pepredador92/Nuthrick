@@ -58,9 +58,9 @@ function DailyChart({ daily, current = false }: { daily: RegistrationStats['dail
       {labels.map(index => <text key={index} x={x(index)} y={bottom + 21}
         textAnchor={index === 0 ? 'start' : index === daily.length - 1 ? 'end' : 'middle'}>{dayLabel(daily[index].day)}</text>)}
       {lines.map(series => <g key={series.key}>
-        <polyline points={daily.map((day, index) => `${x(index)},${y(day[series.key] ?? 0)}`).join(' ')}
+        <polyline points={daily.flatMap((day, index) => current && day[series.key] == null ? [] : [`${x(index)},${y(day[series.key] ?? 0)}`]).join(' ')}
           fill="none" stroke={series.color} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
-        {daily.filter((_, index) => daily.length <= 7 || labels.includes(index)).map(day => <circle key={day.day}
+        {daily.filter((day, index) => (!current || day[series.key] != null) && (daily.length <= 7 || labels.includes(index) || (index > 0 && daily[index - 1][series.key] == null))).map(day => <circle key={day.day}
           cx={x(daily.indexOf(day))} cy={y(day[series.key] ?? 0)} r={3} fill={series.color} />)}
       </g>)}
     </svg>
@@ -70,7 +70,7 @@ function DailyChart({ daily, current = false }: { daily: RegistrationStats['dail
       <div className="journey-table-wrap"><table>
         <thead><tr><th scope="col">Día</th>{tableLines.map(series => <th key={series.key} scope="col">{series.label}</th>)}</tr></thead>
         <tbody>{[...daily].reverse().map(day => <tr key={day.day}><th scope="row">{dayLabel(day.day)}</th>
-          {tableLines.map(series => <td key={series.key}>{number(day[series.key] ?? 0)}</td>)}</tr>)}</tbody>
+          {tableLines.map(series => <td key={series.key}>{current && day[series.key] == null ? '—' : number(day[series.key] ?? 0)}</td>)}</tr>)}</tbody>
       </table></div>
     </details>
   </section>;
@@ -211,7 +211,8 @@ export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (n
 
   const selected = stats?.days === days ? stats : null;
   const todayKey = mexicoDay.format(new Date());
-  const today = selected?.landing?.daily.find(day => day.day === todayKey);
+  const currentDaily = selected?.landing ? landingChartDays(selected.landing, selected.daily) : [];
+  const today = currentDaily.find(day => day.day === todayKey);
   const trial = selected?.trial;
   const starts = selected?.clicks.find(item => item.kind === 'start_free');
 
@@ -272,10 +273,10 @@ export function RegistrationJourneyStats({ accessSummary }: { accessSummary?: (n
         <header className="journey-card-heading">
           <div><h3 id="admin-current-landing">Del landing a la primera consulta</h3>
             <p className="admin-note">Nuthrick · Últimos {days} días</p></div>
-          {today && <p className="journey-today">Hoy <span>{number(today.landing)} sesiones</span><span>{number(today.starts)} iniciaron</span><span>{number(today.activated)} activaron</span></p>}
+          {today && <p className="journey-today">Hoy <span>{number(today.landingSessions ?? today.landing)} sesiones</span><span>{today.starts == null ? '—' : number(today.starts)} iniciaron</span><span>{today.registered == null ? '—' : number(today.registered)} activaron</span></p>}
         </header>
         <LandingEntrySummary landing={selected.landing} />
-        {!!selected.landing?.daily.length && <DailyChart daily={landingChartDays(selected.landing)} current />}
+        {currentDaily.length > 0 && <DailyChart daily={currentDaily} current />}
       </section>
       <MetaAdsMetrics report={metaReport} onReport={setMetaReport} />
       <RecentJourneys stats={selected} loading={selected.sessionPage !== sessionPage} changePage={setSessionPage} />

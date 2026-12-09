@@ -1,5 +1,5 @@
 import {
-  landingChannels, landingConversionNote, landingFunnel, localInstant, number, percentage, type LandingEntryMetrics,
+  landingChannels, landingConversionNote, landingFunnel, landingUnmeasuredNote, localInstant, number, percentage, type LandingEntryMetrics,
 } from './registrationJourneyMetrics';
 
 export function LandingEntrySummary({ landing }: { landing: LandingEntryMetrics | undefined }) {
@@ -17,15 +17,15 @@ export function LandingEntrySummary({ landing }: { landing: LandingEntryMetrics 
       <div><dt>Activaron la prueba</dt><dd>{landing.since ? number(activatedSessions) : '—'}</dd></div>
       <div><dt>De inicio a prueba activa</dt><dd>{rate}</dd></div>
     </dl>
-    {!landing.since ? <p className="admin-note">Las acciones aparecerán cuando se registre el primer clic del landing actual.</p> : <>
       <div className="journey-current-breakdown">
         <section aria-label="Recorrido del landing actual">
           <h4>Recorrido hasta el primer uso</h4>
           <ol className="journey-funnel">
-            {funnel.map(({ label, count }) => {
-              const share = measuredSessions ? count / measuredSessions : 0;
+            {funnel.map(({ label, count }, index) => {
+              const known = index === 0 || Boolean(landing.since);
+              const share = measuredSessions ? count / measuredSessions : index === 0 && count > 0 ? 1 : 0;
               return <li key={label}>
-                <div className="journey-bar-heading"><strong>{label}</strong><span>{number(count)}{measuredSessions > 0 && ` · ${percentage(share)}`}</span></div>
+                <div className="journey-bar-heading"><strong>{label}</strong><span>{known ? number(count) : '—'}{known && measuredSessions > 0 && ` · ${percentage(share)}`}</span></div>
                 <div className="journey-track" aria-hidden="true"><i style={{ width: `${100 * share}%` }} /></div>
               </li>;
             })}
@@ -41,7 +41,8 @@ export function LandingEntrySummary({ landing }: { landing: LandingEntryMetrics 
           </table></div>
         </section>
       </div>
-      <p className="admin-note">Primera acción medida el {localInstant.format(new Date(landing.since))}. {landingConversionNote}</p>
-    </>}
+      <p className="admin-note">{landing.since
+        ? `Primera acción medida el ${localInstant.format(new Date(landing.since))} · ${landingConversionNote}`
+        : landingUnmeasuredNote}</p>
   </>;
 }

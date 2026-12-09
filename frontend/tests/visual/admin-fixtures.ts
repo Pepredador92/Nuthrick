@@ -150,6 +150,12 @@ const p: ProfessionalDetail = {
 };
 const fixtureDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 function landingMetricsFixture(days: number) {
+  if (new URLSearchParams(location.search).has('sinClics')) {
+    return {
+      since: null, landingSessions: 180, measuredSessions: 0, registrationSessions: 0,
+      activatedSessions: 0, firstConsultationSessions: 0, channels: [], daily: [],
+    };
+  }
   const activity = [
     [8, 2, 0], [13, 3, 1], [11, 2, 1], [20, 6, 2], [17, 4, 1], [23, 7, 3], [14, 5, 2],
   ];

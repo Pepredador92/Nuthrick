@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseMetaAdsCsv, summarizeMetaAds } from './metaAdsReport';
 import { registrationJourneyText } from './exportRegistrationJourney';
-import type { RegistrationStats } from './registrationJourneyMetrics';
+import { landingChartDays, type RegistrationStats } from './registrationJourneyMetrics';
 
 const headers = 'Nombre del anuncio,Nombre del conjunto de anuncios,Inicio del informe,Fin del informe,Configuración de atribución,Indicador de resultado,Resultados,Impresiones,Alcance,Monto gastado (MXN)';
 const row = '"Video, toma ""A""",Conjunto,2026-11-08,2026-12-07,7 días tras clic,actions:link_click,9,50,41,13.5';
@@ -38,4 +38,24 @@ describe('reporte de anuncios de Meta', () => {
     expect(text).toContain('Meta Ads · Periodo del CSV 2026-11-08 a 2026-12-07');
     expect(text).toContain('Los clics de Meta no equivalen a sesiones');
   });
+});
+
+it('muestra tráfico existente sin rellenar etapas que todavía no tienen medición', () => {
+  const landing = {
+    since: null, landingSessions: 30, measuredSessions: 0, registrationSessions: 0,
+    activatedSessions: 0, firstConsultationSessions: 0, channels: [], daily: [],
+  };
+  const daily = [
+    { day: '2026-12-07', landing: 12, landingSessions: 10, starts: 4, registered: 2, plans: 1 },
+    { day: '2026-12-08', landing: 21, landingSessions: 20, starts: 6, registered: 2, plans: 1 },
+  ];
+  expect(landingChartDays(landing, daily).map(day => [day.landingSessions, day.starts, day.registered]))
+    .toEqual([[10, undefined, undefined], [20, undefined, undefined]]);
+  const text = registrationJourneyText({
+    landing, daily, days: 7, since: null, landingVisits: 33, confirmed: 0, trials: 0,
+    sessionPage: 1, totalJourneys: 30, funnel: [], clicks: [], plans: [], recent: [],
+  }, new Date('2026-12-08T18:00:00Z'));
+  expect(text).toContain('Llegaron al landing\t30\t—');
+  expect(text).toContain('Continuar con Google\t0\t0');
+  expect(text).toContain('2026-12-08\t20\t—\t—');
 });
