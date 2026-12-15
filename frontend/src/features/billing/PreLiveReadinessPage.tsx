@@ -33,6 +33,8 @@ export function PreLiveReadinessPage() {
   const [data, setData] = useState<PreLiveReadiness | null>(null);
   const [error, setError] = useState("");
   const [inspecting, setInspecting] = useState(false);
+  const [syncingPrices, setSyncingPrices] = useState(false);
+  const [notice, setNotice] = useState("");
   const load = useCallback(() => {
     return getPreLiveReadiness().then(setData).catch((e) => setError(e.message));
   }, []);
@@ -66,6 +68,7 @@ export function PreLiveReadinessPage() {
         }}>{inspecting ? "Verificando…" : "Verificar Stripe Live"}</button>
       </header>
       {error && <p role="alert" className="admin-error">{error}</p>}
+      {notice && <p role="status" className="billing-benefits">{notice}</p>}
       {!data && !error && <p>Cargando revisión…</p>}
       {data && (
         <>
@@ -80,6 +83,24 @@ export function PreLiveReadinessPage() {
             <section className="admin-card billing-section" aria-label="Controles específicos Live">
               <h2>Controles de producción</h2>
               <p className="admin-note">Todos los controles deben estar listos para abrir un pago. El servidor renueva las verificaciones vencidas al continuar al pago o aplicar un código.</p>
+              <div className="prelive-admin-action">
+                <div>
+                  <h3>Vincular precios de planes en Stripe Live</h3>
+                  <p>Sincroniza el catálogo mensual con Stripe y guarda sus referencias en Nuthrick. No inicia Checkout ni genera cobros.</p>
+                </div>
+                <button className="admin-button secondary" disabled={syncingPrices} onClick={async () => {
+                  setSyncingPrices(true); setError(""); setNotice("");
+                  try {
+                    await billingAction("sync_prices", {
+                      environment: "live",
+                      operation_key: crypto.randomUUID(),
+                    });
+                    setNotice("Precios de planes sincronizados. Verifica Stripe Live para actualizar la evidencia.");
+                    await load();
+                  } catch (e) { setError((e as Error).message); }
+                  finally { setSyncingPrices(false); }
+                }}>{syncingPrices ? "Sincronizando…" : "Sincronizar precios de planes Live"}</button>
+              </div>
               <div className="prelive-checks">
                 {data.live.checks.map((check) => (
                   <article className={`prelive-check ${statusClass[check.status]}`} key={check.key}>

@@ -29,13 +29,32 @@ try {
       ('CREDITOS_100_TEST','100 créditos','Legacy',100,99,'MXN',true,false,false),
       ('CREDITOS_500_TEST','500 créditos','Legacy',500,349,'MXN',true,false,false),
       ('CREDITOS_1000_TEST','1000 créditos','Legacy',1000,699,'MXN',true,false,false);
+    update private.billing_live_configuration
+      set preparation_enabled=true
+      where id;
   `);
 
-  psql(database, migration("20261215120000_business_model_v2_catalog.sql"));
-  psql(database, migration("20261215123000_monthly_only_plan_support.sql"));
-  const cutover = migration("20261215193858_business_model_v2_cutover.sql");
+  psql(database, migration("20261215195208_business_model_v2_catalog.sql"));
+  psql(database, migration("20261215195213_monthly_only_plan_support.sql"));
+  const cutover = migration("20261215195230_business_model_v2_cutover.sql");
   psql(database, cutover);
   psql(database, cutover);
+  const setupGate = migration("20261215200357_admin_live_catalog_setup.sql");
+  psql(database, setupGate);
+  psql(database, setupGate);
+
+  psql(database, `
+    do $$
+    begin
+      perform private.billing_live_guard(null,false);
+      begin
+        perform private.billing_live_guard(null,true);
+        raise exception 'checkout_gate_unexpectedly_open';
+      exception when others then
+        if sqlerrm not in ('live_legal_pending','live_readiness_incomplete','live_checkout_disabled') then raise; end if;
+      end;
+    end $$;
+  `);
 
   const checks = JSON.parse(psql(database, `
     select jsonb_build_object(
@@ -46,6 +65,8 @@ try {
       'all_live_purchase_switches_closed',
         not (select checkout_enabled or public_sales_enabled from private.billing_live_configuration where id)
         and not (select credit_purchase_enabled from private.ai_live_pilot_configuration where id),
+      'admin_setup_available_but_checkout_guarded',
+        position('if p_checkout then' in pg_get_functiondef('private.billing_live_guard(uuid,boolean)'::regprocedure))>0,
       'free_plan_entitlements_preserved', exists(select 1 from private.plan_entitlements where plan_id=(select id from private.plans where code='gratis'))
     )
   `).trim());

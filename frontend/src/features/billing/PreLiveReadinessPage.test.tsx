@@ -62,3 +62,18 @@ it("refreshes Live proof through the existing admin inspection without starting 
   fireEvent.click(await screen.findByRole('button', { name: 'Verificar Stripe Live' }));
   await waitFor(() => expect(invoke).toHaveBeenCalledWith('billing', expect.objectContaining({ body: expect.objectContaining({ action: 'inspect_live', operation_key: expect.any(String) }) })));
 });
+
+it("syncs Live plan prices through the admin action without opening checkout", async () => {
+  rpc.mockResolvedValueOnce({ data: {
+    mode: "test", live_enabled: false, openai_enabled: false, live_payments: 0,
+    summary: { ready: 13, pending: 0, blocked: 2 }, checks: [],
+    live: { preparation_enabled: true, credentials_present: true, checkout_enabled: false, checks: [] },
+  }, error: null });
+  invoke.mockResolvedValue({ data: { synced: true }, error: null });
+  render(<MemoryRouter><PreLiveReadinessPage /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Sincronizar precios de planes Live' }));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith('billing', expect.objectContaining({
+    body: expect.objectContaining({ action: 'sync_prices', environment: 'live', operation_key: expect.any(String) }),
+  })));
+  expect(await screen.findByText(/Precios de planes sincronizados/)).toBeInTheDocument();
+});
