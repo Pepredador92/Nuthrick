@@ -29,7 +29,7 @@ describe('LandingPage', () => {
     expect(within(founder).getByRole('img')).toHaveAttribute('src', '/images/jose-olmedo-nuthrick-1280.webp');
     expect(document.body.textContent).not.toMatch(/50 nutriólogos|NFC|código QR/);
     const banner = screen.getByRole('banner', { name: 'Encabezado de Nuthrick' });
-    expect(within(banner).getByRole('link', { name: 'Ver planes' })).toHaveAttribute('href', '/planes');
+    expect(within(banner).getByRole('link', { name: 'Acceso y costos' })).toHaveAttribute('href', '/planes');
   });
 
   it('offers a keyboard-operable menu and real navigation destinations', () => {
@@ -44,7 +44,7 @@ describe('LandingPage', () => {
     const googleButtons = screen.getAllByRole('button', { name: 'Continuar con Google' });
     expect(googleButtons).toHaveLength(3);
     expect(googleButtons.every(button => button.querySelector('.landing-google-mark'))).toBe(true);
-    expect(screen.getAllByRole('link', { name: 'Ver planes' }).every(link => link.getAttribute('href') === '/planes')).toBe(true);
+    expect(screen.getAllByRole('link', { name: 'Acceso y costos' }).every(link => link.getAttribute('href') === '/planes')).toBe(true);
     expect(screen.getByRole('banner', { name: 'Encabezado de Nuthrick' })).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
   });
@@ -108,7 +108,7 @@ describe('LandingPage', () => {
     expect(html).toContain('mailto:support@example.test');
     expect(html).not.toMatch(/Essential|Complete|\$399|\$649|\$799|hola@nuthrick.com/);
     const unavailable = renderToString(<LandingPage />);
-    expect(unavailable).toContain('Ver planes');
+    expect(unavailable).toContain('Acceso y costos');
     expect(unavailable).not.toContain('MXN / mes');
   });
 });

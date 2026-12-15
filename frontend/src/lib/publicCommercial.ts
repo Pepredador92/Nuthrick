@@ -1,10 +1,10 @@
 export type PublicPlan = {
   id: string;
+  code?: string;
   name: string;
   monthly_price: number | null;
   annual_price: number | null;
   currency: string;
-  welcome_trial_days?: number;
   values: Record<string, unknown>;
 };
 

@@ -1,5 +1,5 @@
 import { supabase } from '@/src/lib/supabase';
-export const supportTopics = { agenda:'Agenda y citas',patients:'Pacientes y Super Link',diet:'Taller de dietas',billing:'Pagos y suscripción',account:'Acceso a mi cuenta',technical:'Problema técnico',other:'Otra duda' };
+export const supportTopics = { agenda:'Agenda y citas',patients:'Pacientes y Super Link',diet:'Taller de dietas',billing:'Pagos, expansión y créditos',account:'Acceso a mi cuenta',technical:'Problema técnico',other:'Otra duda' };
 export const supportStatuses = { new:'Nueva',in_progress:'En atención',waiting:'Esperando al nutriólogo',resolved:'Resuelta' };
 export type SupportStatus = keyof typeof supportStatuses;
 export type SupportThread = { id:string; professional_id:string; topic:keyof typeof supportTopics; source:string; status:SupportStatus; revision:number; last_seq:number; professional_unread:number; admin_unread:number; preview:string; created_at:string; updated_at:string; first_response_at:string|null; resolved_at:string|null; professional_name?:string; email?:string };

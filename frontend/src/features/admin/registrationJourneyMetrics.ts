@@ -41,9 +41,9 @@ export const stages = [
 ];
 export const eventLabels: Record<RegistrationKind, string> = {
   landing: 'Entró al landing', start_free: 'Inicio de registro (evento histórico)', register_link: 'Enlace al registro (histórico)',
-  landing_google_click: 'Continuar con Google', landing_email_click: 'Registrarte con correo', landing_plans_click: 'Ver planes',
+  landing_google_click: 'Continuar con Google', landing_email_click: 'Registrarte con correo', landing_plans_click: 'Consultó acceso y costos',
   preview_started: 'Comenzó la demostración', preview_step: 'Avanzó en la demostración', preview_completed: 'Terminó la demostración',
-  plans_view: 'Abrió la página de planes', plan_click: 'Elegir un plan', registration_open: 'Comenzó el flujo de cuenta',
+  plans_view: 'Consultó acceso y costos', plan_click: 'Clic en una oferta comercial', registration_open: 'Comenzó el flujo de cuenta anterior',
   account_google: 'Autenticación con Google', account_email: 'Crear cuenta con correo', account_ready: 'Acceso confirmado',
   profile_submit: 'Continuar con el perfil', profile_ready: 'Perfil completado', checkout_submit: 'Continuar a Stripe',
   checkout_ready: 'Checkout de Stripe preparado',
@@ -54,9 +54,9 @@ const clickKinds: RegistrationKind[] = [
 export const lines = [
   { key: 'landingSessions', label: 'Sesiones en el landing', color: 'var(--journey-landing)', printColor: '#13766c' },
   { key: 'starts', label: 'Sesiones con inicio de registro (histórico)', color: 'var(--journey-start)', printColor: '#7954a3' },
-  { key: 'registered', label: 'Sesiones que completaron el registro', color: 'var(--journey-plan)', printColor: '#9f5020' },
+  { key: 'registered', label: 'Accesos gratuitos activados', color: 'var(--journey-plan)', printColor: '#9f5020' },
 ] as const;
-const landingLineLabels = ['Sesiones en el landing', 'Iniciaron por Google o correo', 'Activaron la prueba'];
+const landingLineLabels = ['Sesiones en el landing', 'Iniciaron por Google o correo', 'Acceso gratuito activado'];
 
 export function landingChartDays(landing: LandingEntryMetrics, traffic: Day[]): Day[] {
   const days = new Map<string, Day>();
@@ -81,7 +81,7 @@ export const dailyLines = (daily: Day[], current = false) =>
 
 export const dailyTableLines = (daily: Day[], current = false) => [
   ...dailyLines(daily, current),
-  ...(current ? [] : [{ key: 'plans' as const, label: 'Sesiones que eligieron un plan' }]),
+  ...(current ? [] : [{ key: 'plans' as const, label: 'Interés en ofertas comerciales anteriores' }]),
 ];
 
 export const number = (value: number) => value.toLocaleString('es-MX');
@@ -95,7 +95,7 @@ const fileDate = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone
 
 export const reportTitle = 'Adquisición y registro';
 export const landingUnmeasuredNote = 'Aún no hay clics de registro medidos para el landing actual. La gráfica muestra las sesiones disponibles.';
-export const landingConversionNote = 'El recorrido vincula acciones y pruebas por sesión. Una sesión que usa Google y correo cuenta una vez al iniciar el registro.';
+export const landingConversionNote = 'El recorrido vincula clics, altas de acceso gratuito y primeras consultas por sesión. Una sesión que usa Google y correo cuenta una vez al iniciar el registro.';
 
 export function landingChannels(landing: LandingEntryMetrics) {
   return landingActionKinds.map(kind => {
@@ -108,7 +108,7 @@ export function landingFunnel(landing: LandingEntryMetrics) {
   return [
     { label: 'Llegaron al landing', count: landing.since ? landing.measuredSessions : landing.landingSessions },
     { label: 'Iniciaron por Google o correo', count: landing.registrationSessions },
-    { label: 'Activaron la prueba', count: landing.activatedSessions },
+    { label: 'Activaron el acceso gratuito', count: landing.activatedSessions },
     { label: 'Completaron su primera consulta', count: landing.firstConsultationSessions },
   ];
 }
@@ -166,11 +166,11 @@ export function registrationTrialRows(trial: RegistrationTrialMetrics) {
     }),
     ['Sesiones que abrieron el registro', number(trial.registration_sessions)],
     ['Cuentas verificadas', number(trial.verified)],
-    ['Pruebas activadas', number(trial.trials)],
+    ['Pruebas del modelo anterior activadas (histórico)', number(trial.trials)],
     ['Primera consulta iniciada', number(trial.consultations_started)],
     ['Primera consulta completada', number(trial.consultations_completed)],
-    ['Cuentas activas durante su prueba', number(trial.active)],
-    ['Clics de selección de plan', number(trial.plan_clicks)],
-    ['Cuentas de prueba que contrataron', number(trial.paid)],
+    ['Cuentas con acceso temporal del modelo anterior', number(trial.active)],
+    ['Clics de selección de membresía (histórico)', number(trial.plan_clicks)],
+    ['Cuentas del modelo anterior que contrataron', number(trial.paid)],
   ] as const;
 }

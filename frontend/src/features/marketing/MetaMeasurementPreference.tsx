@@ -37,7 +37,7 @@ export function MetaMeasurementPreference() {
         <button type="button" className="underline" onClick={() => choose(false)}>Desactivar medición de Meta</button>
       ) : (
         <>
-          <p>Si lo autorizas, compartiremos con Meta el identificador del clic y la activación de tu prueba para medir este anuncio.</p>
+          <p>Si lo autorizas, compartiremos con Meta el identificador del clic y la activación de tu acceso gratuito para medir este anuncio.</p>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
             <button type="button" className="font-semibold underline" onClick={() => choose(true)}>Permitir medición</button>
             <button type="button" className="underline" onClick={() => choose(false)}>Continuar sin medición</button>

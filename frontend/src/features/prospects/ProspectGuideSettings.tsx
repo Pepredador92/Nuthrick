@@ -61,7 +61,7 @@ export function ProspectGuideSettings() {
     }} />}
     <section className="admin-card">
       <h2>Mensajes de la guía automática</h2>
-      <p className="admin-note">Se muestran conforme el prospecto elige un tema. Los precios y la prueba gratis se consultan en el catálogo de planes.</p>
+      <p className="admin-note">Se muestran conforme el prospecto elige un tema. El costo de la expansión se consulta en el catálogo comercial; los créditos de IA se recargan por separado.</p>
       {error && <p role="alert" className="mt-3 text-sm text-red-700">{error} <button type="button" className="underline" onClick={() => setReload(current => current + 1)}>Reintentar</button></p>}
       {notice && <p role="status" className="mt-3 text-sm text-[#187b50]">{notice}</p>}
       {!copies && !error && <p role="status" className="admin-note">Cargando mensajes…</p>}

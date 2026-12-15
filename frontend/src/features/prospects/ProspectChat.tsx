@@ -21,24 +21,22 @@ function GuidedChoices({ guide, plans, disabled, onChoose }: {
   onChoose: (choice: GuideStep) => void;
 }) {
   if (!guide.options.length) return null;
-  const showPlans = guide.step === 'plans' || guide.step === 'register';
+  const showCosts = guide.step === 'plans' || guide.step === 'register';
+  const expansion = plans.filter(plan => plan.code === 'v2_expansion');
 
   return <section className="prospect-guide" aria-label="Opciones de la conversación">
-    {showPlans && <div className="prospect-trial">
-      <strong>Primer mes gratis · $0 hoy</strong>
-      <p>Explora una consulta de ejemplo. Después podrás crear tu cuenta y activar la prueba sin tarjeta.</p>
+    {showCosts && <div className="prospect-trial">
+      <strong>Nuthrick es de uso gratuito</strong>
+      <p>Tienes todas las funciones de consulta y hasta 10 pacientes activos. La expansión de capacidad y los créditos de IA se pagan por separado.</p>
     </div>}
-    {guide.step === 'plans' && plans.some(plan => plan.monthly_price !== null || plan.annual_price !== null) &&
+    {guide.step === 'plans' && expansion.some(plan => plan.monthly_price !== null) &&
       <ul className="prospect-costs" aria-label="Precios vigentes">
-        {plans.filter(plan => plan.monthly_price !== null || plan.annual_price !== null).map(plan => <li key={plan.id}>
+        {expansion.filter(plan => plan.monthly_price !== null).map(plan => <li key={plan.id}>
           <strong>{plan.name}</strong>
-          <span>{[
-            plan.monthly_price === null ? null : `${publicPrice(plan.monthly_price, plan.currency)} ${plan.currency}/mes`,
-            plan.annual_price === null ? null : `${publicPrice(plan.annual_price, plan.currency)} ${plan.currency}/año`,
-          ].filter(Boolean).join(' · ')}</span>
+          <span>{publicPrice(plan.monthly_price!, plan.currency)} {plan.currency}/mes, al necesitar más de 10 pacientes activos.</span>
         </li>)}
       </ul>}
-    {showPlans && <GoogleRegistrationButton className="prospect-plan-link" event={{ kind: 'start_free', surface: 'chat' }} />}
+    {showCosts && <GoogleRegistrationButton className="prospect-plan-link" event={{ kind: 'start_free', surface: 'chat' }} />}
     <div className="prospect-options">
       {guide.options.map(option => <button key={option.id} type="button" className="prospect-option" disabled={disabled}
         onClick={() => onChoose(option.id)}>{option.label}</button>)}
@@ -151,7 +149,7 @@ export function ProspectChat({ plans = noPlans }: { plans?: readonly PublicPlan[
             <h2 ref={title} tabIndex={-1} id={`${id}-title`} className="prospect-title">
               <Headphones size={21} aria-hidden="true" /> Ayuda con Nuthrick
             </h2>
-            <p className="prospect-muted mt-1 text-xs">Planes, registro y funciones de la plataforma</p>
+            <p className="prospect-muted mt-1 text-xs">Funciones, acceso y costos de Nuthrick</p>
           </div>
           <button type="button" className="prospect-close" aria-label="Cerrar chat" onClick={close}><X size={21} aria-hidden="true" /></button>
         </header>

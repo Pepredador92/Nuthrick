@@ -45,19 +45,19 @@ it('resumes the saved consultation from an OAuth callback', async () => {
   expect(screen.queryByRole('heading', { name: 'Inicio' })).not.toBeInTheDocument();
 });
 
-it.each(['oauth', 'email'])('opens the trial welcome after %s confirmation', async (method) => {
+it.each(['oauth', 'email'])('opens the free-access welcome after %s confirmation', async (method) => {
   rememberPrivateReturn(method === 'oauth' ? '/app/bienvenida' : null);
   useAuth.mockReturnValue({
-    user: { id: 'new-professional', user_metadata: method === 'email' ? { registration_flow: 'trial_without_card' } : {} },
+    user: { id: 'new-professional', user_metadata: method === 'email' ? { registration_flow: 'permanent_free_access' } : {} },
     profile: { onboarding_completed: false },
     loading: false,
   });
   render(<MemoryRouter initialEntries={['/auth/callback']}>
     <Routes>
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
-      <Route path="/app/bienvenida" element={<h1>Activación de prueba</h1>} />
+      <Route path="/app/bienvenida" element={<h1>Bienvenida al acceso gratuito</h1>} />
       <Route path="/onboarding" element={<h1>Perfil profesional</h1>} />
     </Routes>
   </MemoryRouter>);
-  expect(await screen.findByRole('heading', { name: 'Activación de prueba' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: 'Bienvenida al acceso gratuito' })).toBeVisible();
 });

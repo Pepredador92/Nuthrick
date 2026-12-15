@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
-import { ArrowUpRight, ChevronDown, Plus, Search } from "lucide-react";
+import { ChevronDown, Plus, Search } from "lucide-react";
 import {
   actionLabels,
   adminRequest,
@@ -198,8 +198,8 @@ function AuditList({ rows }: { rows: Audit[] }) {
 export function AdminHome() {
   const { data, error } = useAdminData<{
     registered: number;
-    active: number;
-    trial: number;
+    free: number;
+    expansion: number;
     suspended: number;
   }>("overview");
   const audit = useAdminData<Audit[]>("audit");
@@ -219,8 +219,8 @@ export function AdminHome() {
             <dl className="admin-home-summary">
               {[
                 ["Profesionales registrados", data?.registered],
-                ["Activos", data?.active],
-                ["En prueba", data?.trial],
+                ["Acceso gratuito", data?.free],
+                ["Expansión activa", data?.expansion],
                 ["Suspendidos", data?.suspended],
               ].map(([label, n]) => (
                 <div key={label} className={label === "Profesionales registrados" ? "admin-registered-highlight" : undefined}>

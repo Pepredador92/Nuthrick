@@ -87,7 +87,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         const { data, error: authError } = await supabase.auth.signUp({
           email, password, options: {
             emailRedirectTo: authRedirectUrl('/auth/callback'),
-            data: { registration_flow: 'trial_without_card' },
+            data: { registration_flow: 'permanent_free_access' },
           },
         });
         if (authError) throw authError;
@@ -150,7 +150,7 @@ export function AuthCallbackPage() {
     returned.current = true;
     const from = takePrivateReturn();
     const directTrial = !isSimulation() && (from === registrationTrialPath || (
-      !profile?.onboarding_completed && user.user_metadata?.registration_flow === 'trial_without_card'
+      !profile?.onboarding_completed && ['permanent_free_access', 'trial_without_card'].includes(user.user_metadata?.registration_flow)
     ));
     navigate((directTrial ? registrationTrialPath : billingReturn()) ?? (!profile?.onboarding_completed ? registrationPlanReturn(user.user_metadata) : null)
       ?? (profile?.onboarding_completed ? (from ?? '/app') : '/onboarding'), { replace: true });

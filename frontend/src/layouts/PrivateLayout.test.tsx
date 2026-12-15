@@ -74,8 +74,8 @@ describe('acceso a configuración de entrevistas', () => {
     expect(screen.getByRole('button', { name: 'Menú de cuenta' })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('link', { name: /Abrir perfil/ })).toHaveAttribute('href', '/app/profile');
     await waitFor(() => {
-      expect(screen.getByRole('link', { name: /Cambiar plan/ })).toHaveAttribute('href', '/app/my-plan#plan-actions');
-      expect(screen.getByRole('link', { name: /Cancelar suscripción/ })).toHaveAttribute('href', '/app/my-plan#plan-actions');
+      expect(screen.getByRole('link', { name: /Ver acceso y pagos/ })).toHaveAttribute('href', '/app/my-plan#plan-actions');
+      expect(screen.getByRole('link', { name: /Cancelar expansión/ })).toHaveAttribute('href', '/app/my-plan#plan-actions');
     });
     expect(screen.getAllByRole('group', { name: 'Apariencia de Nuthrick' })).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: /Administrar consentimiento/ }));
@@ -90,9 +90,9 @@ describe('acceso a configuración de entrevistas', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Menú de cuenta' }));
     fireEvent.click(screen.getByRole('link', { name: 'Configuración' }));
-    expect(await screen.findByRole('link', { name: /Ver mi plan/ })).toHaveAttribute('href', '/app/my-plan#plan-actions');
-    expect(screen.queryByRole('link', { name: /Cancelar suscripción/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Tu acceso es administrado por Nuthrick/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Ver acceso y pagos/ })).toHaveAttribute('href', '/app/my-plan#plan-actions');
+    expect(screen.queryByRole('link', { name: /Cancelar expansión/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Todas las funciones están incluidas hasta 10 pacientes activos/)).toBeInTheDocument();
   });
 
   it('keeps design links unavailable when the subscription lacks the feature', () => {

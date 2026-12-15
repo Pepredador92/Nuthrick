@@ -1,26 +1,33 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CommercialPlansPage } from "./CommercialPlansPage";
-const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock("@/src/features/auth/AuthProvider", () => ({useAuth: () => ({user: null, loading: false})}));
+const { rpc, access, auth } = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  access: { active: 0 },
+  auth: { user: null as { id: string } | null, loading: false },
+}));
+vi.mock("@/src/features/auth/AuthProvider", () => ({useAuth: () => auth}));
 vi.mock("@/src/lib/supabase", () => ({ supabase: { rpc } }));
-const plan = {
-  name: "Plan configurable",
-  description: "Descripción editable",
+vi.mock("./AccessProvider", () => ({ useAccess: () => ({
+  data: access.active ? { access: { patient_usage: { active: access.active } } } : null,
+  loading: false,
+}) }));
+const expansion = {
+  id: "expansion-id",
+  code: "v2_expansion",
+  name: "Paquete de expansión",
+  description: "Amplía tu capacidad",
   currency: "MXN",
-  monthly_price: 349,
-  annual_price: 3490,
-  credits_provisional: true,
-  values: {
-    "patients.limit": 30,
-    "ai.monthly_credits": 10,
-    consultations: true,
-    "ai.pes": true,
-    exports: true,
-  },
+  monthly_price: 39,
+  annual_price: null,
+  values: { "patients.limit": "unlimited", "ai.monthly_credits": 0 },
 };
-beforeEach(() => rpc.mockResolvedValue({ data: [plan], error: null }));
+beforeEach(() => {
+  access.active = 0;
+  auth.user = null;
+  rpc.mockResolvedValue({ data: [expansion], error: null });
+});
 function show() {
   render(
     <MemoryRouter>
@@ -28,73 +35,28 @@ function show() {
     </MemoryRouter>,
   );
 }
-it('offers direct signup from the public prices page', async () => {
-  rpc.mockResolvedValue({ data: [{...plan,welcome_trial_days:30}],error:null });
+it('explains permanent free access and links directly to signup', async () => {
   show();
-  expect(await screen.findByRole('link',{name:'Comenzar gratis'})).toHaveAttribute('href','/demostracion');
-  expect(screen.queryByRole('button',{name:/Elegir Plan configurable/})).not.toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Todas tus herramientas, sin mensualidad.' })).toBeInTheDocument();
+  expect(screen.getByText('Nuthrick Gratis')).toBeInTheDocument();
+  expect(screen.getByText('Hasta 10 pacientes activos')).toBeInTheDocument();
+  expect(screen.getAllByRole('link', { name: 'Crear cuenta gratis' }).every(link => link.getAttribute('href') === '/register')).toBe(true);
+  expect(screen.getByText('Paquete de expansión')).toBeInTheDocument();
+  expect(screen.queryByText(/30 días|prueba gratis|AI Plus|AI Esencial|AI Profesional/)).not.toBeInTheDocument();
 });
-it("reads the public projection and toggles independently configured prices", async () => {
+it('only allows capacity expansion once ten patients are active', async () => {
+  auth.user = { id: 'professional-1' };
+  access.active = 9;
   show();
-  expect(await screen.findByText("Plan configurable")).toBeInTheDocument();
+  expect(await screen.findByText("Paquete de expansión")).toBeInTheDocument();
   expect(rpc).toHaveBeenCalledWith("plan_catalog");
-  expect(screen.getByText("$349")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Anual" }));
-  expect(screen.getByText("$3,490")).toBeInTheDocument();
-  expect(screen.getByText(/10 créditos incluidos por mes/)).toBeInTheDocument();
+  const expand = screen.getByRole('button', { name: /Disponible al llegar a 10 pacientes/ });
+  expect(expand).toBeDisabled();
+  expect(screen.getByText(/inteligencia artificial se paga con créditos que recargas por separado/)).toBeInTheDocument();
 });
-it("keeps a monthly-only plan selectable and priced monthly beside legacy annual plans", async () => {
-  const monthlyOnly = {
-    ...plan,
-    id: "v2-plus",
-    name: "AI Plus",
-    monthly_price: 149,
-    annual_price: null,
-  };
-  rpc.mockResolvedValue({ data: [plan, monthlyOnly], error: null });
+it('enables the expansion package at the ten-patient threshold', async () => {
+  auth.user = { id: 'professional-1' };
+  access.active = 10;
   show();
-  const heading = await screen.findByRole("heading", { name: "AI Plus" });
-  fireEvent.click(screen.getByRole("button", { name: "Anual" }));
-  const card = heading.closest("section");
-  expect(card).not.toBeNull();
-  expect(within(card!).getByText("$149")).toBeInTheDocument();
-  expect(within(card!).getByText(/MXN \/ mes · Solo mensual/)).toBeInTheDocument();
-  expect(screen.getByText("$3,490")).toBeInTheDocument();
-});
-it.each([["ai.consultation_support", "Objetivos de consulta"], ["ai.patient_instructions", "Indicaciones del paciente"]])("advertises %s only when granted", async (feature, label) => {
-  rpc.mockResolvedValue({
-    data: [{
-      ...plan,
-      values: { ...plan.values, [feature]: true },
-    }],
-    error: null,
-  });
-  show();
-  expect(await screen.findByText(new RegExp(label))).toBeInTheDocument();
-});
-it("describes the returned capabilities without assuming a commercial plan name", async () => {
-  show();
-  await screen.findByText("Plan configurable");
-  expect(screen.getByText("Consultas")).toBeInTheDocument();
-  expect(screen.getByText("Planes en PDF y TXT")).toBeInTheDocument();
-  expect(screen.queryByText("Superlink con chat")).not.toBeInTheDocument();
-  expect(
-    screen.queryByText("LaTeX para el profesional"),
-  ).not.toBeInTheDocument();
-});
-it("does not present an unconfigured price as free", async () => {
-  rpc.mockResolvedValue({
-    data: [{ ...plan, monthly_price: null }],
-    error: null,
-  });
-  show();
-  expect(await screen.findByText("Por definir")).toBeInTheDocument();
-  expect(screen.queryByText("$0")).not.toBeInTheDocument();
-});
-it('clearly distinguishes a basic plan without promising AI', async () => {
-  rpc.mockResolvedValue({data:[{...plan, values:{'patients.limit':30,'ai.monthly_credits':0,consultations:true}}],error:null});
-  show();
-  expect(await screen.findByText('Funciones básicas · Sin IA')).toBeInTheDocument();
-  expect(screen.queryByText(/IA sin R24h/)).not.toBeInTheDocument();
-  expect(screen.queryByText(/IA aún no está habilitada/)).not.toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Activar expansión' })).toBeEnabled();
 });

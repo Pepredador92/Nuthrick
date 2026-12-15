@@ -22,8 +22,8 @@ const detail: ProspectDetail = {
   hasMore: false,
   guide: { step: 'welcome', options: [{ id: 'plans', label: 'Ver costos' }, { id: 'handoff', label: 'Hablar con el equipo' }] },
 };
-const plans = [{ id: 'essential', name: 'Esencial', monthly_price: 349, annual_price: null,
-  currency: 'MXN', values: {}, welcome_trial_days: 30 }];
+const plans = [{ id: 'expansion', code: 'v2_expansion', name: 'Paquete de expansión', monthly_price: 39, annual_price: null,
+  currency: 'MXN', values: {} }];
 
 beforeEach(() => {
   api.visitor.mockReset();
@@ -58,8 +58,8 @@ describe('guided prospect chat', () => {
     fireEvent.click(chat.getByRole('button', { name: 'Enviar' }));
     expect(await chat.findByText('Asistente de Nuthrick')).toBeVisible();
     fireEvent.click(chat.getByRole('button', { name: 'Ver costos' }));
-    expect(await chat.findByText('Primer mes gratis · $0 hoy')).toBeVisible();
-    expect(chat.getByText('$349 MXN/mes')).toBeVisible();
+    expect(await chat.findByText('Nuthrick es de uso gratuito')).toBeVisible();
+    expect(chat.getByText('$39 MXN/mes, al necesitar más de 10 pacientes activos.')).toBeVisible();
     fireEvent.click(chat.getByRole('button', { name: 'Empezar registro' }));
     expect(await chat.findByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument();
   });

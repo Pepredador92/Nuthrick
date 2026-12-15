@@ -12,7 +12,6 @@ import {
 import { creditAction, type CreditPurchase } from "./credit-handler.ts";
 type Data = Record<string, unknown>;
 type Intent = {
-  trial_days?: number;
   id: string;
   professional_id: string;
   provider_session_id: string | null;
@@ -439,7 +438,7 @@ export function createBillingHandler(deps: BillingDependencies) {
         >("prepare_checkout", {
           ...planRequest(),
           operation_key: operationKey,
-          welcome_trial_consent: input.welcome_trial_consent === true,
+          welcome_trial_consent: false,
         });
         if (Date.parse(ctx.intent.expires_at) <= Date.now() + 60_000) {
           throw new Error("checkout_expired");
@@ -477,7 +476,7 @@ export function createBillingHandler(deps: BillingDependencies) {
           customerId,
           priceId,
           intentId: ctx.intent.id,
-          trialDays: ctx.intent.trial_days,
+          trialDays: 0,
           couponId: promo?.couponId ?? undefined,
           site: deps.site,
           expiresAt: Math.floor(Date.parse(ctx.intent.expires_at) / 1000),

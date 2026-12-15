@@ -1,23 +1,30 @@
-# Nuthrick Gratis · Operación de la fase 1
+# Acceso gratuito permanente
 
-La migración 20261214181248_permanent_free_access.sql crea un plan interno fuera de venta y dos tablas privadas con RLS. El interruptor free_access_release.enabled comienza apagado. Las altas concedidas quedan en free_enrollments, con una fila por profesional. No se crean suscripciones, cuotas mensuales ni fechas de vencimiento.
+## Modelo aprobado
 
-## Registro y permisos
+No hay prueba de 30 días ni plan de pago para acceder a las funciones de consulta. Toda cuenta verificada puede usar permanentemente las entrevistas, mediciones, revisión clínica, planes, agenda, perfil, Super Link, evolución y exportaciones, con hasta 10 pacientes activos. Las consultas no tienen límite mensual. Los pacientes archivados permanecen guardados.
 
-La RPC activate_registration_trial mantiene su nombre por compatibilidad. Con el interruptor encendido y una identidad verificada elegible devuelve access=free y state=activated. Al repetir devuelve existing. El servidor conserva los controles de cuenta verificada, simulación, administración, contratos, canjes y operaciones pendientes. Una prueba anterior sigue su ciclo original. Una suspensión explícita mantiene su precedencia. El perfil nuevo queda privado.
+Las funciones de IA están disponibles si la cuenta tiene saldo; no se asignan créditos mensuales ni créditos de bienvenida. Las recargas de IA se cobran por separado. Expansión se compra al llegar a 10 pacientes activos y permite rebasar ese límite. El servidor comprueba el cupo al crear el pago y el webhook verificado es el único que puede habilitar capacidad o abonar saldo.
 
-resolve_effective_entitlements aplica el plan gratuito cuando hay inscripción y no existe otro acceso o concesión vigente. Conserva las excepciones administrativas. Incluye entrevista, mediciones, laboratorios, recordatorio, diagnóstico, estrategias, indicaciones, dietas, biblioteca, agenda, perfil, portal, evolución y exportaciones mediante los permisos existentes. La IA conserva la validación de saldo. La cuota de consultas es ilimitada.
+## Alta y compatibilidad
 
-El servidor cuenta pacientes con status active, archived_at y deleted_at nulos. Serializa altas y restauraciones por propietario. Archivar libera una plaza. Conserva la lectura y exportación histórica. Los disparadores impiden crear consultas, planes, citas vinculadas y generaciones de IA para pacientes archivados del acceso gratuito. No cambian las citas ya existentes.
+La ruta actual de bienvenida conserva la RPC histórica `activate_registration_trial` para no romper el flujo ya publicado. La migración `20261215210000_free_access_expansion_only.sql` redefine esa RPC para que, tras confirmar correo/Google, registre una sola inscripción permanente en `private.free_enrollments`. Devuelve `access=free`, no crea suscripciones, pruebas, fechas de vencimiento ni créditos de IA. El perfil permanece privado y la métrica de registro se confirma solo después de completar la inscripción.
 
-## Verificación local y reversión
+Las inscripciones existentes se completan con una fila sin atribución publicitaria, así no se cuentan como nuevas conversiones. Las tablas `registration_trials`, su asignador histórico y sus informes se conservan para auditoría; la nueva ruta no genera filas en ellas. Las cuentas simuladas, administradores y pruebas internas no se cuentan como registros públicos. Una suspensión explícita de administración conserva su precedencia y no se reactiva por este cambio.
 
-- Usar una base desechable con esquema de Nuthrick y catálogo. Aplicar la migración y ejecutar scripts/test-registration-trial.sql y scripts/test-free-access.sql con ON_ERROR_STOP. Ambos revierten sus datos. La prueba de acceso activa el interruptor dentro de su transacción.
-- Comprobar con dos conexiones que, con nueve pacientes, solo una inserción ocupa el último cupo. La otra debe devolver patients_limit_reached.
-- En frontend ejecutar npm run typecheck, npm test y NITRO_PRESET=vercel npm run build. Para revisar las vistas usar Vite con tests/visual/billing.vite.config.ts, rutas /tests/visual/trial-welcome.html?free y /tests/visual/billing.html?view=/app/my-plan&state=free. Son ejemplos visuales sin sesión de producción.
-- Para la publicación futura, desplegar primero clientes compatibles con ambas respuestas, mantener el interruptor apagado y validar Google y correo en un entorno integrado. Revisar las rutas comerciales alternativas, comunicaciones y métricas de la fase 5 antes de abrir altas al público.
-- Para detener altas gratuitas, apagar el interruptor. Continúa el flujo anterior para nuevas altas. No borrar inscripciones ni revertir a un cliente que requiera fecha de fin. Conservar la migración, los expedientes y los permisos ya concedidos.
+## Permisos y límite de pacientes
 
-## Evidencia del 14 de diciembre
+El plan interno `gratis` habilita las funciones de consulta sin incluir saldo de IA. El acceso se resuelve en el servidor; el frontend no es la autoridad para los permisos. El sistema cuenta pacientes activos con `status='active'`, `archived_at` y `deleted_at` nulos. La creación o restauración del número 11 se bloquea hasta archivar a otro paciente o activar Expansión. Los expedientes archivados se conservan y pueden consultarse/exportarse.
 
-Se probó en una copia desechable del entorno local NuthrickProgressQA, con las migraciones posteriores de noviembre y diciembre pertinentes. Pasaron las pruebas SQL del acceso anterior y del gratuito, incluidas suspensión, privacidad entre profesionales, cuota y bloqueo de actividad nueva en expedientes archivados. Una prueba adicional en dos conexiones simultáneas dejó diez activos y una respuesta patients_limit_reached. Pasaron 1,579 pruebas de frontend en 195 archivos, el control de tipos y la compilación con verificación aislada de Vercel. Las vistas de ejemplo se comprobaron en Chrome a 375 y 1366 px, día y noche. No se ejecutó un registro real con proveedores externos ni un cobro.
+Las operaciones de pago siguen aisladas: una reserva o URL de Checkout no modifica permisos. Un webhook solo puede aplicarse tras verificar firma y modo, conciliar con el objeto canónico de Stripe y confirmar importe/propietario. La idempotencia impide duplicar la expansión o el saldo de créditos.
+
+## Controles locales
+
+En una base desechable con el esquema completo de Nuthrick:
+
+- Aplicar la migración de acceso gratuito y la migración de cutover.
+- Ejecutar `scripts/test-free-access.sql` y `scripts/test-phase3.sql` dentro de una transacción que termina en `ROLLBACK`.
+- Confirmar alta verificada, reintento idempotente, cero contratos/cargos/créditos regalo, aislamiento entre propietarios, límite concurrente de 10, archivo y restauración, suspensión explícita y atribución de campaña anonimizada.
+- Ejecutar los tests del frontend, TypeScript y build Vercel antes de desplegar.
+
+La fila `free_access_release` controla nuevas altas solamente. Apagarla bloquea futuras inscripciones, pero no revoca las cuentas gratuitas existentes. No se deben borrar inscripciones, expedientes ni filas de Stripe como reversión.

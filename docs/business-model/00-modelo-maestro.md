@@ -1,34 +1,32 @@
-# Nuthrick · Modelo de negocio
+# Nuthrick · Modelo comercial vigente
 
-Versión de trabajo 1.3 · 15 de diciembre de 2026 · Responsable de aprobación comercial: José Olmedo.
-Fuente: Documento maestro comercial v1.0 del 14 de diciembre. Base técnica: main a7f4baa.
-Estado: fases 0 a 3 integradas en producción. Los siete precios Live v2 están vinculados y verificados con Stripe; Checkout público y compras Live de recargas siguen cerrados. La interfaz publica la sincronización administrativa de precios. La IA Live continúa bloqueada por discrepancias en la política del piloto. No se realizó un nuevo cargo.
+Versión 1.1 · 15 de diciembre de 2026 · Decisión aprobada por José Olmedo.
 
-## Decisión y alcance
+## Oferta
 
-El profesional puede trabajar manualmente aunque agote la IA. Se separan acceso clínico, capacidad, saldo y contrato de pago. El primer cambio permite el alta permanente de cuentas elegibles. El resto del catálogo es una hipótesis para validar.
+Nuthrick es de uso gratuito para los nutriólogos. Todas las funciones de consulta están disponibles de forma permanente, sin elegir un plan, registrar una tarjeta ni aceptar cobros automáticos.
 
-| Oferta | MXN | Créditos | Capacidad |
-|---|---:|---:|---|
-| Gratis | 0 | Sin cuota mensual. Bienvenida de 5 + 5 pendiente | 10 activos |
-| Expansión | 39 al mes | 0 | Ilimitada |
-| Mini, Smart y Plus | 49, 99 y 149 por compra | 4, 10 y 20 | Sin cambio |
-| AI Plus, AI Esencial y AI Profesional | 149, 349 y 449 al mes | 25, 65 y 100 al mes | Ilimitada |
-
-Las recargas se conservan sin vencimiento. La oferta de $99 pasaría de 100 a 10 créditos. Versionar paquetes, precios y condiciones en cada compra. Conservar derechos y saldos previos. Nunca recalcular un saldo con el nuevo catálogo. La modalidad mensual de $149 debe distinguirse explícitamente de la compra única de $149.
-
-## Orden de trabajo y criterios de salida
-
-| Fase | Resultado que se debe comprobar |
+| Componente | Regla |
 |---|---|
-| 0. Auditoría | [Inventario y decisiones](01-auditoria.md). Conciliación directa de Stripe pendiente. |
-| 1. Gratis | [Acceso y transición](02-acceso-gratuito.md). Alta verificada, cupo concurrente, archivo, aislamiento y reversión. |
-| 2. Cartera | [Reglas y pruebas locales](03-creditos-ia.md). Un registro contable. Reservar, liquidar y devolver sobrantes una vez. Priorizar el vencimiento próximo y proteger compras. |
-| 3. Cobros | [Ensayo local y catálogo](04-facturacion.md). Recargas independientes, Expansión y membresías excluyentes. Pago firmado y conciliado en TEST, piloto LIVE autorizado y cancelación sin pérdida. El catálogo v2 y sus siete mappings Live están desplegados y verificados. El control de preparación IA ya reconoce las siete funciones previstas; las ventas y recargas Live continúan cerradas hasta completar el piloto de compra con el usuario presente. |
-| 4. Bienvenida | Cinco créditos por verificación y cinco por configuración, una vez por profesional. Permitir caso ficticio. |
-| 5. Relanzamiento | Alinear landing, precios, ayuda, correos, términos, administración, medición y simulador. Validar alta por ambos canales antes de activar públicamente. |
-| 6. Growth | Piloto voluntario de 20 profesionales, 10 guiones y dos retos al mes. Revisar URL, derechos, difusión y permanencia a 30 días. |
-| 7. Referidos | Un nivel. Dos créditos al invitado y dos al referente tras activación válida. Tres más por primera compra elegible tras periodo de devolución. |
-| 8. Rewards | Validar sellos, niveles y membresías ganadas sin cargos automáticos. Medir compras desplazadas, fraude y costo de revisión. |
+| Acceso gratuito | Todas las funciones de consulta; hasta 10 pacientes activos; consultas sin límite mensual. Los expedientes archivados se conservan. |
+| Expansión | Paquete mensual de capacidad para atender a más de 10 pacientes activos. Se habilita cuando la cuenta llega a 10 activos, antes de agregar al número 11. |
+| Inteligencia artificial | Las funciones están disponibles, pero cada solicitud requiere saldo. El profesional compra recargas independientes según lo que necesita; no hay créditos mensuales incluidos ni membresía de IA. |
 
-Cada fase registra fecha, motivo, responsable, estado de aprobación, pruebas, impacto en datos y forma de reversión. Conservar documentos y evidencias anteriores con su fecha original.
+No existe una prueba gratis de 30 días. No existen planes Esencial, Profesional, AI Plus ni cobros de suscripción para acceder a funciones clínicas. Las compras de expansión y créditos son las únicas operaciones de pago del modelo actual.
+
+## Reglas de acceso y pago
+
+- Una cuenta verificada obtiene acceso gratuito permanente, con máximo de 10 pacientes activos.
+- Llegar al límite permite contratar Expansión. El backend vuelve a comprobar el límite antes de crear el Checkout.
+- Iniciar Checkout nunca otorga acceso ni créditos. La aplicación los aplica únicamente después de verificar la firma del webhook y confirmar el objeto de pago canónico en Stripe Live.
+- La IA se paga por saldo de créditos, separado de la expansión. El saldo no se inventa al registrarse y los avisos repetidos de pago no deben abonarlo dos veces.
+- Las suspensiones administrativas explícitas se respetan. Cambiar el modelo comercial no reactiva cuentas suspendidas.
+- Los contratos y registros históricos se conservan para auditoría; no se ofrecen como productos nuevos.
+
+## Implementación y verificación
+
+La fase técnica convierte el alta histórica `activate_registration_trial` en una activación de acceso gratuito permanente para mantener compatibles los clientes ya desplegados. El nombre interno de la RPC no representa el modelo comercial. No crea filas de prueba, suscripciones ni créditos de bienvenida. La atribución de campaña permanece ligada al alta para que las métricas del landing sigan funcionando.
+
+La migración `20261215210000_free_access_expansion_only.sql` oculta las membresías antiguas del catálogo de Nuthrick, deja pública solo Expansión, adapta el panel administrativo y conserva métricas de pruebas únicamente como histórico. La publicación debe verificar el alta por Google y correo, la cuota de 10 pacientes, el desbloqueo de expansión con pago confirmado, la compra de créditos con pago confirmado y que los switches Live de Checkout, ventas públicas y recargas sigan habilitados.
+
+Las fases anteriores de crecimiento, referidos y recompensas quedan como propuestas futuras. No modifican el acceso ni generan cobros hasta que se aprueben y se implementen explícitamente.

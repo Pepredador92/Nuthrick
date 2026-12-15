@@ -35,7 +35,7 @@ export function SettingsPage() {
         <div>
           <p className="nuth-eyebrow">Tu forma de trabajar</p>
           <h1>Configuración</h1>
-          <p>Administra tu cuenta, tu suscripción y las herramientas que usas en consulta.</p>
+          <p>Administra tu cuenta, el acceso a Nuthrick y las herramientas que usas en consulta.</p>
         </div>
       </header>
 
@@ -43,7 +43,7 @@ export function SettingsPage() {
         <header className="settings-section-heading">
           <p className="nuth-eyebrow">Cuenta y preferencias</p>
           <h2 id="account-settings-title">Lo que necesitas tener a la mano</h2>
-          <p>Encuentra aquí tus datos profesionales, las opciones de tu plan y tus preferencias.</p>
+          <p>Encuentra aquí tus datos profesionales, tus opciones de acceso y tus preferencias.</p>
         </header>
         <div className="settings-general-grid">
           <article className="settings-general-card">
@@ -58,19 +58,19 @@ export function SettingsPage() {
           <article className="settings-general-card settings-billing-card">
             <span className="settings-general-icon settings-billing-icon"><CreditCard size={21} /></span>
             <div className="settings-general-copy">
-              <h3>Plan y suscripción</h3>
-              <p>Consulta tu plan, cambia de nivel o inicia la cancelación cuando lo necesites.</p>
+              <h3>Acceso y pagos</h3>
+              <p>Consulta tu acceso gratuito, la expansión de capacidad y tus pagos.</p>
             </div>
             <div className="settings-card-actions">
               {billing?.subscription && billing.subscription.state !== 'cancelled' ? <>
-                <Link to="/app/my-plan#plan-actions" className="nuth-button">Cambiar plan <ArrowRight size={15} /></Link>
-                <Link to="/app/my-plan#plan-actions" className="settings-card-link settings-cancel-link">Cancelar suscripción <ArrowUpRight size={16} /></Link>
-              </> : <Link to="/app/my-plan#plan-actions" className="nuth-button">Ver mi plan <ArrowRight size={15} /></Link>}
+                <Link to="/app/my-plan#plan-actions" className="nuth-button">Ver acceso y pagos <ArrowRight size={15} /></Link>
+                <Link to="/app/my-plan#plan-actions" className="settings-card-link settings-cancel-link">Cancelar expansión <ArrowUpRight size={16} /></Link>
+              </> : <Link to="/app/my-plan#plan-actions" className="nuth-button">Ver acceso y pagos <ArrowRight size={15} /></Link>}
             </div>
             {billing?.subscription && billing.subscription.state !== 'cancelled'
-              ? <p className="settings-card-footnote">La cancelación se confirma en Mi plan antes de aplicarse.</p>
+              ? <p className="settings-card-footnote">La cancelación de Expansión se confirma en Acceso y pagos antes de aplicarse.</p>
               : billingLoaded && billing?.access.arrangement !== 'founder'
-                ? <p className="settings-card-footnote">Tu acceso es administrado por Nuthrick y no tiene una suscripción recurrente para cancelar aquí. Si necesitas modificarlo, contacta a soporte desde Ayuda.</p>
+                ? <p className="settings-card-footnote">Todas las funciones están incluidas hasta 10 pacientes activos. La expansión y los créditos de IA se pagan por separado.</p>
                 : null}
           </article>
 

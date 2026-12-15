@@ -106,7 +106,6 @@ export type Subscription = {
   provider_subscription_id: string;
 };
 export type MyBilling = {
-  welcome_trial?: { days: number; eligible: boolean };
   mode: "test" | "live";
   enabled: boolean;
   test_eligible: boolean;
@@ -232,16 +231,16 @@ export const intervalLabel = (value: Interval) =>
 export const stateLabel = (
   value: string,
 ) => ({
-  trial: "Prueba",
+  trial: "Acceso temporal heredado",
   active: "Activa",
   grace: "Pago pendiente · período de gracia",
   suspended: "Suspendida · solo lectura",
   cancelled: "Cancelada",
 }[value] ?? "Pendiente");
 const messages: Record<string, string> = {
-  trial_consent_required: "Confirma el cobro automático al terminar los 30 días gratis para continuar.",
-  registration_trial_active: "Puedes elegir un plan cuando termine tu prueba sin tarjeta.",
-  trial_offer_changed: "La oferta de bienvenida cambió. Actualiza la página para revisar las condiciones antes de continuar.",
+  trial_consent_required: "Esta cuenta ya tiene acceso. Actualiza la página para revisar las opciones disponibles.",
+  registration_trial_active: "Tu espacio ya tiene acceso gratuito.",
+  trial_offer_changed: "La opción de acceso cambió. Actualiza la página antes de continuar.",
   credit_package_unavailable: "Este paquete ya no está disponible.",
   credit_purchase_not_allowed: "Tu acceso no permite comprar créditos.",
   credit_checkout_pending: "Tienes una recarga pendiente. Continúa el pago o cancela la sesión antes de elegir otra.",

@@ -303,10 +303,9 @@ export class StripeBillingProvider implements BillingProvider {
     };
   }
   async createCheckout(i: CheckoutInput) {
-    if (i.trialDays !== undefined && i.trialDays !== 0 && i.trialDays !== 30) {
+    if (i.trialDays !== undefined && i.trialDays !== 0) {
       throw new Error("invalid_input");
     }
-    if (i.trialDays && i.couponId) throw new Error("invalid_input");
     await this.checkoutReferences(i);
     const s = await this.stripe.checkout.sessions.create({
       mode: "subscription",
@@ -321,14 +320,7 @@ export class StripeBillingProvider implements BillingProvider {
       metadata: { nuthrick_intent: i.intentId },
       subscription_data: {
         metadata: { nuthrick_intent: i.intentId, nuthrick_owner: i.owner },
-        ...(i.trialDays ? {
-          trial_period_days: i.trialDays,
-          trial_settings: { end_behavior: { missing_payment_method: "cancel" as const } },
-        } : {}),
       },
-      ...(i.trialDays ? {
-        custom_text: { submit: { message: "30 días gratis. Después se cobrará automáticamente el importe y la periodicidad indicados. Cancela antes del primer cobro desde Mi plan en Nuthrick." } },
-      } : {}),
       ...(i.couponId ? { discounts: [{ coupon: i.couponId }] } : {}),
     }, { idempotencyKey: `nuthrick:${this.mode}:checkout:${i.intentId}` });
     this.assertObject(s);

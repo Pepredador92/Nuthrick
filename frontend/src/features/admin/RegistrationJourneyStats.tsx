@@ -14,14 +14,14 @@ import './RegistrationJourneyStats.css';
 
 const mexicoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' });
 
-const surfaceLabels = { landing: 'Landing', plans: 'Página de planes', chat: 'Chat', demo: 'Demostración' };
+const surfaceLabels = { landing: 'Landing', plans: 'Acceso y costos', chat: 'Chat', demo: 'Demostración' };
 
 function TrialJourney({ trial }: { trial: RegistrationTrialMetrics }) {
   return <section className="journey-block" aria-labelledby="registration-trial-metrics">
-    <h3 id="registration-trial-metrics">Prueba gratuita sin tarjeta</h3>
-    <p className="admin-note">Nuevo registro desde {localInstant.format(new Date(trial.launched_at))}.</p>
+    <h3 id="registration-trial-metrics">Registro con prueba anterior · histórico</h3>
+    <p className="admin-note">Este flujo ya no está vigente. Datos desde {localInstant.format(new Date(trial.launched_at))}.</p>
     <p className="mt-2"><strong>{trial.verified ? percentage(trial.consultations_completed / trial.verified) : '—'}</strong>
-      {' '}de las cuentas verificadas completó su primera consulta durante la prueba.</p>
+      {' '}de las cuentas verificadas completó su primera consulta en el flujo anterior.</p>
     <div className="journey-table-wrap"><table>
       <thead><tr><th scope="col">Etapa</th><th scope="col">Total</th></tr></thead>
       <tbody>{registrationTrialRows(trial).map(([label, value]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody>
@@ -78,7 +78,7 @@ function DailyChart({ daily, current = false }: { daily: RegistrationStats['dail
 }
 
 function Funnel({ rows, historical }: { rows: RegistrationStats['funnel']; historical: boolean }) {
-  const title = historical ? 'Embudo del registro anterior' : 'Embudo desde el landing';
+  const title = historical ? 'Embudo del registro con membresías · histórico' : 'Embudo desde el landing';
   return <section className="journey-block" aria-label={title}>
     <h3>{title}</h3>
     <p className="admin-note">{funnelNote}</p>
@@ -95,8 +95,8 @@ function Funnel({ rows, historical }: { rows: RegistrationStats['funnel']; histo
 function PlanChart({ plans }: { plans: RegistrationStats['plans'] }) {
   const largest = Math.max(1, ...plans.map(plan => plan.clicks));
   return <section className="journey-block" aria-label="Interés por plan">
-    <h3>Interés por plan</h3>
-    {!plans.length ? <p className="admin-note">Aún no hay interacciones con planes en este periodo.</p> : <ul className="journey-funnel">
+    <h3>Interés en membresías anteriores</h3>
+    {!plans.length ? <p className="admin-note">No hay interacciones con ofertas comerciales en este periodo.</p> : <ul className="journey-funnel">
       {plans.map(plan => <li key={plan.id}>
         <div className="journey-bar-heading"><strong>{plan.name}</strong><span>{number(plan.clicks)} clics · {number(plan.sessions)} sesiones</span></div>
         <div className="journey-track journey-plan-track" aria-hidden="true">
@@ -115,14 +115,14 @@ function JourneyTimeline({ session }: { session: RegistrationStats['recent'][num
     { label: 'Landing', reached: events.has('landing') },
     ...(events.has('preview_started') || events.has('preview_step') || events.has('preview_completed')
       ? [{ label: 'Demostración', reached: true }] : []),
-    ...(events.has('plans_view') ? [{ label: 'Vio planes', reached: true }]
-      : events.has('landing_plans_click') ? [{ label: 'Pulsó Ver planes', reached: true }] : []),
+    ...(events.has('plans_view') ? [{ label: 'Consultó acceso y costos', reached: true }]
+      : events.has('landing_plans_click') ? [{ label: 'Consultó acceso y costos', reached: true }] : []),
     { label: 'Inició el registro', reached: events.has('landing_google_click') || events.has('landing_email_click')
       || events.has('registration_open') || events.has('account_google') || events.has('account_email') },
     { label: 'Cuenta confirmada', reached: session.reached >= 3 },
     { label: 'Perfil completado', reached: session.reached >= 4 },
-    ...(session.registeredAt ? [{ label: 'Prueba activada', reached: true }] : []),
-    ...(session.reached >= 5 ? [{ label: 'Stripe', reached: true }, { label: 'Suscripción activada', reached: session.reached >= 7 }] : []),
+    ...(session.registeredAt ? [{ label: 'Acceso gratuito activado', reached: true }] : []),
+    ...(session.reached >= 5 ? [{ label: 'Stripe · flujo anterior', reached: true }, { label: 'Membresía activada · histórico', reached: session.reached >= 7 }] : []),
   ];
   const lastReached = steps.reduce((last, step, index) => step.reached ? index : last, -1);
   return <ol className="journey-session-timeline" data-progress={lastReached} aria-label="Etapas del recorrido">
@@ -251,7 +251,7 @@ function RegistrationJourney({ accessSummary, accountId }: JourneyProps & { acco
   return <section className="registration-journey" aria-labelledby="registration-journey-title">
     <header className="journey-header">
       <div><h2 id="registration-journey-title">{reportTitle}</h2>
-        <p className="admin-note">Del landing a la activación · Horario de Ciudad de México</p></div>
+        <p className="admin-note">Del landing al acceso gratuito · Horario de Ciudad de México</p></div>
       <label>Periodo<select className="nuth-input mt-1" value={days} onChange={event => {
         setDays(Number(event.target.value)); setSessionPage(1); setError(false); setExportError('');
       }}>
@@ -281,7 +281,7 @@ function RegistrationJourney({ accessSummary, accountId }: JourneyProps & { acco
         <header className="journey-card-heading">
           <div><h3 id="admin-current-landing">Del landing a la primera consulta</h3>
             <p className="admin-note">Nuthrick · Últimos {days} días</p></div>
-          {today && <p className="journey-today">Hoy <span>{number(today.landingSessions ?? today.landing)} sesiones</span><span>{today.starts == null ? '—' : number(today.starts)} iniciaron</span><span>{today.registered == null ? '—' : number(today.registered)} activaron</span></p>}
+          {today && <p className="journey-today">Hoy <span>{number(today.landingSessions ?? today.landing)} sesiones</span><span>{today.starts == null ? '—' : number(today.starts)} iniciaron registro</span><span>{today.registered == null ? '—' : number(today.registered)} activaron acceso gratis</span></p>}
         </header>
         <LandingEntrySummary landing={selected.landing} />
         {currentDaily.length > 0 && <DailyChart daily={currentDaily} current />}
@@ -297,8 +297,8 @@ function RegistrationJourney({ accessSummary, accountId }: JourneyProps & { acco
         <div><dt>Visitas al landing</dt><dd>{number(selected.landingVisits)}</dd></div>
         <div><dt>Sesiones con inicio de registro (histórico)</dt><dd>{number(starts?.sessions ?? 0)}</dd>
           <small>{number(starts?.clicks ?? 0)} clics</small></div>
-        <div><dt>Sesiones con activación confirmada</dt><dd>{number(selected.confirmed)}</dd>
-          <small>{number(selected.trials)} iniciaron la prueba gratis</small></div>
+        <div><dt>Suscripciones del modelo anterior activadas</dt><dd>{number(selected.confirmed)}</dd>
+          <small>{number(selected.trials)} pruebas del modelo anterior</small></div>
       </dl>
       </section>
       <DailyChart daily={selected.daily} />
@@ -314,12 +314,12 @@ function RegistrationJourney({ accessSummary, accountId }: JourneyProps & { acco
       )}
       <p className="admin-note">{trackingNote(selected.since)}</p>
       <details className="admin-card journey-category journey-details">
-        <summary>Pruebas, consultas y contratación</summary>
+        <summary>Historial de prueba y contratación (modelo anterior)</summary>
       {selected.trial && <TrialJourney trial={selected.trial} />}
       <Funnel rows={selected.funnel} historical={Boolean(selected.trial)} />
       </details>
       <details className="admin-card journey-category journey-details">
-        <summary>Interés por plan</summary>
+        <summary>Interés en membresías anteriores</summary>
         <PlanChart plans={selected.plans} />
       </details>
       <details className="admin-card journey-category journey-details">

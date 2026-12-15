@@ -35,11 +35,6 @@ export function CheckoutChoice(
   const [billing, setBilling] = useState<MyBilling | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [trialConsent, setTrialConsent] = useState(false);
-  const [openedAt] = useState(() => Date.now());
-  const trial = Boolean(billing?.welcome_trial?.eligible && !preview?.campaign);
-  const trialDays = billing?.welcome_trial?.days ?? 30;
-  const expectedChargeDate = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' }).format(new Date(openedAt + trialDays * 86400000));
   const operation = useRef(crypto.randomUUID());
   useEffect(() => {
     if (!user) return;
@@ -94,7 +89,6 @@ export function CheckoutChoice(
         interval,
         code,
         operation_key: operation.current,
-        welcome_trial_consent: trial && trialConsent,
       });
       if (billing?.mode === "live" && result.id && session?.access_token) {
         trackRegistration({ kind: "checkout_ready", checkoutId: result.id }, session.access_token);
@@ -124,8 +118,8 @@ export function CheckoutChoice(
       {billing?.mode === 'test' && <p className="billing-test">
         Entorno de prueba · Usa únicamente datos de tarjeta de prueba de Stripe.
       </p>}
-      {billing?.mode === 'live' && !trial && <p className="admin-note">
-        Cobro real · La suscripción se renueva automáticamente cada {interval === 'monthly' ? 'mes' : 'año'} hasta que la canceles.
+      {billing?.mode === 'live' && <p className="admin-note">
+        Cobro real · Expansión se renueva automáticamente cada {interval === 'monthly' ? 'mes' : 'año'} hasta que la canceles.
       </p>}
       <p className="my-4 text-2xl font-semibold">
         {money(
@@ -133,15 +127,6 @@ export function CheckoutChoice(
           plan.currency,
         )} MXN / {interval === "monthly" ? "mes" : "año"}
       </p>
-      {trial && <div className="billing-benefits" aria-label="Prueba gratis con tarjeta">
-        <strong>{trialDays} días gratis · Hoy $0 MXN</strong>
-        <p>Registra tu tarjeta en Stripe. Después se cobrarán {money(normal, plan.currency)} MXN cada {interval === 'monthly' ? 'mes' : 'año'}, hasta que canceles.</p>
-        <p>Primer cobro previsto: {expectedChargeDate}, si comienzas hoy. Stripe mostrará la fecha exacta antes de confirmar.</p>
-        <p>Puedes cancelar desde Mi plan antes del primer cobro. Incluye las funciones y los límites de {plan.name}; los créditos de IA incluidos se asignan una sola vez durante la prueba.</p>
-        <label className="billing-trial-consent"><input type="checkbox" checked={trialConsent} disabled={busy} onChange={e => setTrialConsent(e.target.checked)} />
-          Acepto que, al terminar los {trialDays} días gratis, se cobre automáticamente {money(normal, plan.currency)} MXN cada {interval === 'monthly' ? 'mes' : 'año'} si no cancelo antes.
-        </label>
-      </div>}
       {user && (
         <>
           <div className="billing-inline">
@@ -153,7 +138,6 @@ export function CheckoutChoice(
                 onChange={(e) => {
                   setCode(e.target.value.toUpperCase());
                   setPreview(null);
-                  setTrialConsent(false);
                 }}
                 autoComplete="off"
               />
@@ -166,7 +150,6 @@ export function CheckoutChoice(
               Aplicar código
             </button>
           </div>
-          {billing?.welcome_trial?.eligible && <p className="admin-note">La prueba de bienvenida no se acumula con códigos promocionales. Al aplicar un código se usarán sus condiciones y el total mostrado.</p>}
           {preview?.campaign && (
             <div className="billing-benefits">
               <strong>{preview.campaign.name}</strong>
@@ -196,7 +179,7 @@ export function CheckoutChoice(
           {billing?.subscription && billing.subscription.state !== "cancelled"
             ? (
               <Link className="admin-button" to="/app/my-plan">
-                Ver y cambiar mi suscripción
+                Administrar Expansión
               </Link>
             )
             : (
@@ -204,13 +187,12 @@ export function CheckoutChoice(
                 className="admin-button"
                 disabled={busy ||
                   Boolean(!billing?.enabled || !(billing?.checkout_eligible ?? billing?.test_eligible)) ||
-                  (trial && !trialConsent) ||
                   Boolean(code && !preview?.campaign)}
                 onClick={checkout}
               >
                 {busy
                   ? "Preparando…"
-                  : (billing?.mode === "live" ? (trial ? "Continuar con 30 días gratis" : "Continuar al pago") : "Continuar a Stripe Test")}
+                : (billing?.mode === "live" ? "Continuar al pago" : "Continuar a Stripe Test")}
               </button>
             )}
         </LegalAcceptanceGate>
@@ -236,11 +218,11 @@ export function CheckoutChoice(
         </button>
       )}
       <p className="admin-note mt-4">
-        La suscripción se activa al recibir la confirmación verificada de Stripe.
-        Los créditos incluidos se asignan por mes, también en modalidad anual.
+        Expansión se activa al recibir la confirmación verificada de Stripe.
+        No incluye créditos de IA; puedes recargarlos por separado.
       </p>
       <p className="admin-note mt-2">
-        Consulta <Link to="/terms">Términos</Link>, <Link to="/privacy">Privacidad</Link> y <Link to="/refunds">Reembolsos</Link>. {billing?.mode === "live" ? "Esta suscripción tiene cobro real." : billing?.mode === 'test' ? "En TEST no se activa ningún cobro real." : "El importe se confirmará antes de pagar."}
+        Consulta <Link to="/terms">Términos</Link>, <Link to="/privacy">Privacidad</Link> y <Link to="/refunds">Reembolsos</Link>. {billing?.mode === "live" ? "Expansión tiene un cobro recurrente real." : billing?.mode === 'test' ? "En TEST no se activa ningún cobro real." : "El importe se confirmará antes de pagar."}
       </p>
     </section>
   );

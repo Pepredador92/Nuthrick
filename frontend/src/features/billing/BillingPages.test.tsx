@@ -107,23 +107,18 @@ it('shows the refund in the administrative payment history', async()=>{
 it('Live checkout discloses recurring real charges and never asks for a test card', async () => {
   rpc.mockResolvedValue({ data: { ...summary, mode: 'live', checkout_eligible: true, subscription: null }, error: null });
   show(<CheckoutChoice plan={plan} interval="monthly" close={() => {}} />);
-  expect(await screen.findByText(/Cobro real · La suscripción se renueva automáticamente cada mes/)).toBeInTheDocument();
+  expect(await screen.findByText(/Cobro real · Expansión se renueva automáticamente cada mes/)).toBeInTheDocument();
   expect(screen.queryByText(/Usa únicamente datos de tarjeta de prueba/)).not.toBeInTheDocument();
   expect(screen.queryByText(/En TEST no se activa/)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Continuar al pago' })).toBeEnabled();
 });
-it.each(['monthly', 'annual'] as const)('requires explicit card-trial consent with the correct %s renewal amount', async interval => {
+it('does not show or request a welcome trial before an expansion purchase', async () => {
+  const interval = 'monthly' as const;
   rpc.mockResolvedValue({ data: { ...summary, mode: 'live', checkout_eligible: true, subscription: null, welcome_trial: { eligible: true, days: 30 } }, error: null });
   show(<CheckoutChoice plan={plan} interval={interval} close={() => {}} />);
-  const button = await screen.findByRole('button', { name: 'Continuar con 30 días gratis' });
-  expect(button).toBeDisabled();
-  const consent = screen.getByRole('checkbox', { name: /Acepto que, al terminar/ });
-  expect(consent).not.toBeChecked();
-  expect(screen.getByLabelText('Prueba gratis con tarjeta')).toHaveTextContent(interval === 'monthly' ? '$349.00 MXN cada mes' : '$3,490.00 MXN cada año');
-  fireEvent.click(consent);
-  expect(button).toBeEnabled();
-  fireEvent.click(button);
-  await waitFor(() => expect(invoke).toHaveBeenCalledWith('billing', expect.objectContaining({body: expect.objectContaining({action:'checkout',welcome_trial_consent:true})})));
+  expect(await screen.findByRole('button', { name: 'Continuar al pago' })).toBeEnabled();
+  expect(screen.queryByText(/30 días gratis|Hoy \$0|primer cobro previsto/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole('checkbox', { name: /Acepto que, al terminar/ })).not.toBeInTheDocument();
 });
 it('explains a production checkout block so the professional can return with the same account', async () => {
   rpc.mockResolvedValue({ data: { ...summary, mode: 'live', checkout_eligible: true, subscription: null }, error: null });
@@ -133,25 +128,25 @@ it('explains a production checkout block so the professional can return with the
   expect(await screen.findByRole('alert')).toHaveTextContent('Tu cuenta se conservó y podrás continuar con ella más tarde.');
   expect(screen.getByRole('button', { name: 'Continuar al pago' })).toBeEnabled();
 });
-it('a promotional code replaces the welcome trial and displays the payable price', async () => {
+it('a promotional code displays its payable price without reviving the retired trial', async () => {
   rpc.mockResolvedValue({ data: { ...summary, mode: 'live', checkout_eligible: true, subscription: null, welcome_trial: { eligible: true, days: 30 } }, error: null });
   invoke.mockResolvedValue({data:{campaign:{name:'Descuento de prueba',benefits:[{type:'percentage_discount',amount:20,duration:{kind:'invoice'}}]}},error:null});
   show(<CheckoutChoice plan={plan} interval="monthly" close={() => {}} />);
-  await screen.findByLabelText('Prueba gratis con tarjeta');
+  expect(await screen.findByLabelText('Código promocional (opcional)')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Código promocional (opcional)'),{target:{value:'PROMO'}});
   fireEvent.click(screen.getByRole('button',{name:'Aplicar código'}));
   await screen.findByText('Descuento de prueba');
-  expect(screen.queryByLabelText('Prueba gratis con tarjeta')).not.toBeInTheDocument();
+  expect(screen.queryByText(/30 días gratis|Hoy \$0|primer cobro previsto/i)).not.toBeInTheDocument();
   expect(screen.getByRole('button',{name:'Continuar al pago'})).toBeEnabled();
   expect(screen.getByText(/Precio normal:/)).toHaveTextContent('Total: $279.20');
 });
-it.each([false,true])('shows the first trial charge or cancellation without claiming a payment (cancelled=%s)', async cancelled => {
+it('keeps legacy trial history distinct from current free access and does not promise a future trial charge', async () => {
+  const cancelled = false;
   rpc.mockImplementation(async (name:string)=>({data:name==='my_billing'?{...summary, mode:'live',subscription:{...subscription,state:'trial',paid_through:null,cancel_at_period_end:cancelled},access:{...summary.access,status:'trial',ends_at:subscription.period_end}}:[],error:null}));
   show(<MyPlanPage />, '/app/my-plan?checkout=success');
-  await screen.findByText(/Tus 30 días de prueba están activos/);
+  await screen.findByText('Acceso temporal heredado');
   expect(screen.queryByText(/Tu pago está confirmado/)).not.toBeInTheDocument();
-  expect(screen.getByText(cancelled?'Prueba disponible hasta':'Primer cobro')).toBeInTheDocument();
-  expect(screen.getByText(cancelled?/no se realizará el primer cobro/:/Después se cobrarán automáticamente/)).toBeInTheDocument();
+  expect(screen.queryByText(/30 días gratis|Primer cobro|Después se cobrarán automáticamente/)).not.toBeInTheDocument();
 });
 it("Mi plan presents local balances and uses an explicit cancellation confirmation", async () => {
   show(<MyPlanPage />);
@@ -225,7 +220,7 @@ it("the checkout success URL does not activate or invoke any billing mutation", 
     error: null,
   }));
   show(<MyPlanPage />, "/app/my-plan?checkout=success");
-  expect(await screen.findByText("Sin plan contratado")).toBeInTheDocument();
+  expect(await screen.findByText("Acceso gratuito")).toBeInTheDocument();
   expect(screen.getByText(/Estamos confirmando/)).toBeInTheDocument();
   expect(invoke).not.toHaveBeenCalled();
 });
@@ -395,15 +390,15 @@ it('shows permanent access and capacity without an expiry or subscription requir
   expect(screen.queryByText(/Elegir un plan|termina el/)).not.toBeInTheDocument();
 });
 
-it('offers monthly-only v2 plans to a Live account only when the server authorizes Checkout', async () => {
-  const aiPlus = {
+it('offers only the expansion package after the included patient capacity is reached', async () => {
+  const expansion = {
     ...plan,
     id: '655e4d1b-c6f8-4f24-b0d5-3c4d96ee6236',
-    code: 'v2_plus',
-    name: 'AI Plus',
-    monthly_price: 149,
+    code: 'v2_expansion',
+    name: 'Paquete de expansión',
+    monthly_price: 39,
     annual_price: null,
-    values: { ...plan.values, 'ai.monthly_credits': 25, 'patients.limit': 'unlimited' },
+    values: { ...plan.values, 'ai.monthly_credits': 0, 'patients.limit': 'unlimited' },
   };
   rpc.mockImplementation(async (name: string) => ({
     data: name === 'my_billing' ? {
@@ -415,17 +410,17 @@ it('offers monthly-only v2 plans to a Live account only when the server authoriz
       subscription: null,
       access: {
         arrangement: 'free', plan_name: 'Nuthrick Gratis', status: 'active',
-        patient_usage: { active: 0, limit: 10 }, values: { 'ai.monthly_credits': 0 },
+        patient_usage: { active: 10, limit: 10 }, values: { 'ai.monthly_credits': 0 },
       },
       credits: { included: 0, additional: 0, available: 0 },
-    } : name === 'plan_catalog' ? [aiPlus] : null,
+    } : name === 'plan_catalog' ? [expansion] : null,
     error: null,
   }));
   show(<MyPlanPage />);
-  const select = await screen.findByRole('button', { name: 'Elegir AI Plus' });
+  const select = await screen.findByRole('button', { name: 'Activar expansión' });
   expect(screen.getByText(/Stripe realizará el cobro real cuando confirmes/)).toBeInTheDocument();
   fireEvent.click(select);
-  expect(await screen.findByText(/Cobro real · La suscripción se renueva automáticamente cada mes/)).toBeInTheDocument();
+  expect(await screen.findByText(/Cobro real · Expansión se renueva automáticamente cada mes/)).toBeInTheDocument();
   expect(screen.queryByText(/Entorno de prueba, sin cargos reales/)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Continuar al pago' })).toBeEnabled();
   expect(invoke).not.toHaveBeenCalled();
@@ -433,8 +428,8 @@ it('offers monthly-only v2 plans to a Live account only when the server authoriz
 
 it('welcomes a free account without a trial date and keeps both setup paths', async () => {
   const { RegistrationTrialWelcomeView } = await import('./RegistrationTrialWelcome');
-  show(<RegistrationTrialWelcomeView free />);
-  expect(screen.getByText(/Nuthrick Gratis/)).toBeInTheDocument();
+  show(<RegistrationTrialWelcomeView />);
+  expect(screen.getByRole('heading', { name: /Bienvenido a Nuthrick/ })).toBeInTheDocument();
   expect(screen.queryByText(/30 días|Activa hasta/)).not.toBeInTheDocument();
   expect(screen.getByRole('link', {name: 'Configurar mi consulta'})).toHaveAttribute('href', '/app/consultation-templates/initial');
   expect(screen.getByRole('link', {name: 'Configurar mi perfil profesional'})).toHaveAttribute('href', '/app/profile');

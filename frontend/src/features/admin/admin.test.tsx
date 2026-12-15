@@ -130,7 +130,7 @@ beforeEach(() => {
                   catalog,
                   professional,
                   professionals: { items: [professional], total: 1 },
-                  overview: { registered: 5, active: 2, trial: 3, suspended: 0 },
+                  overview: { registered: 5, free: 2, expansion: 3, suspended: 0 },
                   audit: [{
                     id: 1,
                     action: "adjust_credits",

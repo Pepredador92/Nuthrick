@@ -8,13 +8,12 @@ import { useAuth } from '@/src/features/auth/AuthProvider';
 import { isSimulation } from '@/src/features/simulator/state';
 import { openMetaRegistrationConfirmation } from '@/src/features/marketing/metaRegistration';
 import './registration-trial-welcome.css';
-import { dateLabel } from './api';
 import { activateRegistrationTrial, type RegistrationTrial } from './registrationTrial';
 
 export function RegistrationTrialWelcome() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const { refresh: refreshAccess } = useAccess();
-  const [result, setResult] = useState<{ owner: string; trial: RegistrationTrial }>();
+  const [result, setResult] = useState<{ owner: string; access: RegistrationTrial }>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const owner = user?.id;
@@ -23,15 +22,15 @@ export function RegistrationTrialWelcome() {
     let current = true;
     async function activate() {
       try {
-        const trial = await activateRegistrationTrial();
+        const access = await activateRegistrationTrial();
         if (!current || !owner) return;
-        if (trial.state === 'activated' && openMetaRegistrationConfirmation()) return;
-        if (trial.state !== 'ineligible') {
+        if (access.state === 'activated' && openMetaRegistrationConfirmation()) return;
+        if (access.state !== 'ineligible') {
           await Promise.all([refreshProfile(), refreshAccess()]);
         }
-        if (current) setResult({ owner, trial });
+        if (current) setResult({ owner, access });
       } catch {
-        if (current) setError('No pudimos activar tu espacio profesional. Intenta nuevamente.');
+        if (current) setError('No pudimos activar tu acceso gratuito. Intenta nuevamente.');
       }
     }
     void activate();
@@ -40,22 +39,20 @@ export function RegistrationTrialWelcome() {
 
   if (loading) return <LoadingState label="Verificando tu cuenta…" />;
   if (!user) return <Navigate to="/register" replace />;
-  if (isSimulation() || result?.trial.state === 'ineligible' && result.owner === owner) {
+  if (isSimulation() || result?.access.state === 'ineligible' && result.owner === owner) {
     return <Navigate to={profile?.onboarding_completed ? '/app' : '/onboarding'} replace />;
   }
-  const trial = result?.owner === owner ? result?.trial : undefined;
-  if (trial?.state === 'expired') return <Navigate to="/app/my-plan" replace />;
-  if (!error && trial?.access !== 'free' && !trial?.ends_at) return <LoadingState label="Activando tu espacio profesional…" />;
+  const access = result?.owner === owner ? result?.access : undefined;
+  if (access?.state === 'expired') return <Navigate to="/app/my-plan" replace />;
+  if (!error && access?.access !== 'free') return <LoadingState label="Activando tu espacio profesional…" />;
 
-  return <RegistrationTrialWelcomeView free={trial?.access === 'free'} endsAt={trial?.ends_at} error={error} onRetry={() => {
+  return <RegistrationTrialWelcomeView error={error} onRetry={() => {
     setError('');
     setAttempt(value => value + 1);
   }} />;
 }
 
-export function RegistrationTrialWelcomeView({ free, endsAt, error = '', onRetry }: {
-  free?: boolean;
-  endsAt?: string | null;
+export function RegistrationTrialWelcomeView({ error = '', onRetry }: {
   error?: string;
   onRetry?: () => void;
 }) {
@@ -67,23 +64,18 @@ export function RegistrationTrialWelcomeView({ free, endsAt, error = '', onRetry
       </div> : <>
         <h1 className="trial-welcome-title mt-8">Bienvenido a <em>Nuthrick</em></h1>
         <p className="mt-4 text-sm leading-6">
-          {free ? <>
-            <strong>Nuthrick Gratis · Sin fecha de vencimiento</strong>
-            <span className="block">Atiende hasta 10 pacientes activos y conserva todos tus expedientes archivados. Sin tarjeta ni mensualidad.</span>
-            <span className="block">Las herramientas manuales están incluidas. La IA es opcional y utiliza créditos.</span>
-          </> : <>
-          <strong>30 días gratis con el plan Profesional</strong>
-          <span className="block">Activa hasta el <span className="underline underline-offset-4">{dateLabel(endsAt)}</span></span>
-          </>}
+          <strong>Tu espacio está listo, sin mensualidad.</strong>
+          <span className="block">Todas las herramientas de consulta están disponibles para hasta 10 pacientes activos. Puedes archivar expedientes para liberar espacio o activar Expansión cuando necesites atender a más.</span>
+          <span className="block">La inteligencia artificial funciona con créditos que puedes recargar por separado.</span>
         </p>
         <p className="my-7 text-base leading-7 sm:my-9">Ya eres parte de quienes acompañan a sus pacientes de la forma correcta.</p>
         <h2 className="text-lg font-semibold">Te recomendamos empezar por personalizar tu consulta o configurar tu perfil profesional.</h2>
         <p className="mt-2 text-base">¿Qué quieres hacer primero?</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Link className="nuth-button" to="/app/consultation-templates/initial" state={{ fromTrialWelcome: true }}><ClipboardList size={18} aria-hidden="true" /> Configurar mi consulta</Link>
-          <Link className="nuth-button-secondary" to="/app/profile" state={{ fromTrialWelcome: true }}><UserRound size={18} aria-hidden="true" /> Configurar mi perfil profesional</Link>
+          <Link className="nuth-button" to="/app/consultation-templates/initial" state={{ fromWelcome: true }}><ClipboardList size={18} aria-hidden="true" /> Configurar mi consulta</Link>
+          <Link className="nuth-button-secondary" to="/app/profile" state={{ fromWelcome: true }}><UserRound size={18} aria-hidden="true" /> Configurar mi perfil profesional</Link>
         </div>
-        <Link className="mt-4 inline-block text-sm underline" to="/app" state={{ fromTrialWelcome: true }}>Hacerlo después y entrar al sistema</Link>
+        <Link className="mt-4 inline-block text-sm underline" to="/app" state={{ fromWelcome: true }}>Hacerlo después y entrar al sistema</Link>
       </>}
     </section>
   </main>;

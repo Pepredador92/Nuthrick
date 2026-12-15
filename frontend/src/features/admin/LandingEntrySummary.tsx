@@ -14,8 +14,8 @@ export function LandingEntrySummary({ landing }: { landing: LandingEntryMetrics 
     <dl className="journey-kpis">
       <div><dt>Sesiones en el landing</dt><dd>{number(landing.landingSessions)}</dd></div>
       <div><dt>Iniciaron el registro</dt><dd>{landing.since ? number(registrationSessions) : '—'}</dd></div>
-      <div><dt>Activaron la prueba</dt><dd>{landing.since ? number(activatedSessions) : '—'}</dd></div>
-      <div><dt>De inicio a prueba activa</dt><dd>{rate}</dd></div>
+      <div><dt>Activaron su acceso gratuito</dt><dd>{landing.since ? number(activatedSessions) : '—'}</dd></div>
+      <div><dt>De inicio a acceso gratuito</dt><dd>{rate}</dd></div>
     </dl>
       <div className="journey-current-breakdown">
         <section aria-label="Recorrido del landing actual">

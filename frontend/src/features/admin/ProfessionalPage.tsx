@@ -156,7 +156,7 @@ function AccessForm({
           <Field label="Estado">
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="active">Activo</option>
-              <option value="trial">En prueba</option>
+              <option value="trial">Acceso temporal</option>
               <option value="grace">Período de gracia</option>
               <option value="cancelled">Cancelado</option>
             </select>

@@ -1,5 +1,9 @@
 # Fase 3 · Ensayo local de cobros
 
+> **Referencia histórica; ya no describe la oferta vigente.** Los ensayos de esta página cubren el modelo anterior de membresías de IA. El modelo aprobado el 15 de diciembre de 2026 es acceso gratuito permanente con todas las funciones de consulta y hasta 10 pacientes activos; solo se cobra la expansión de capacidad y las recargas de IA. No hay prueba de 30 días, membresías de IA ni créditos mensuales incluidos. Conservamos los registros y resultados siguientes como evidencia histórica, no como catálogo disponible.
+
+> Estado del corte actual: ver [modelo maestro](00-modelo-maestro.md) y [acceso gratuito permanente](02-acceso-gratuito.md). No se deben reabrir los productos de membresía descritos más abajo.
+
 El catálogo de esta etapa solo se instala en una copia desechable con prefijo `nuth_phase3_`. Usar datos sintéticos, sin claves. El ensayo conserva los identificadores de los planes anteriores y crea cuatro identificadores mensuales y tres de pago único. Los identificadores de fixture son estables, así las siguientes sincronizaciones en Stripe TEST reutilizan los productos y precios asociados en lugar de crear otra serie. Desactiva el catálogo comercial previo dentro de la copia. Nunca aplicar ese script en un proyecto compartido.
 
 Desde la raíz, con las migraciones hasta la fase 2 y el entorno local preparado, ejecutar `psql -X -v ON_ERROR_STOP=1 -d nuth_phase3_local -f scripts/test-phase3.sql`. La transacción termina en ROLLBACK. Para probar las pantallas, iniciar Vite en frontend con `./node_modules/.bin/vite --config tests/visual/billing.vite.config.ts --port 4206`. Las rutas de demostración usan datos ficticios independientes de PostgreSQL.

@@ -225,7 +225,7 @@ export function LandingPage({ plans = [], supportEmail = null }: { plans?: Publi
         </div>
         <nav className="landing-footer-primary-nav" aria-label="Navegación del pie">
           <a href="/login">Iniciar sesión</a>
-          <TrackedRegistrationLink href="/planes" event={{ kind: 'landing_plans_click', surface: 'landing' }}>Ver planes</TrackedRegistrationLink>
+          <TrackedRegistrationLink href="/planes" event={{ kind: 'landing_plans_click', surface: 'landing' }}>Acceso y costos</TrackedRegistrationLink>
           <GoogleRegistrationButton event={{ kind: 'start_free', surface: 'landing' }} />
         </nav>
         <div className="landing-footer-meta">

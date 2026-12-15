@@ -28,14 +28,14 @@ function reportData(stats: RegistrationStats, generatedAt: Date, meta?: MetaAdsR
     { label: 'Visitas al landing', value: number(stats.landingVisits) },
     { label: 'Clics de inicio de registro (histórico)', value: number(starts?.clicks ?? 0) },
     { label: 'Sesiones con inicio de registro (histórico)', value: number(starts?.sessions ?? 0) },
-    { label: 'Sesiones con activación confirmada', value: number(stats.confirmed) },
-    { label: 'Sesiones que iniciaron la prueba gratis', value: number(stats.trials) },
+    { label: 'Membresías del modelo anterior activadas (histórico)', value: number(stats.confirmed) },
+    { label: 'Pruebas del modelo anterior iniciadas (histórico)', value: number(stats.trials) },
     { label: 'Sesiones con recorrido registrado', value: number(stats.totalJourneys) },
   ];
   const funnel = funnelMetrics(stats.funnel);
   const tables: Table[] = [
     {
-      title: stats.trial ? 'Embudo del registro anterior' : 'Embudo desde el landing',
+      title: stats.trial ? 'Embudo de membresías anteriores · histórico' : 'Embudo desde el landing',
       headings: ['Etapa', 'Sesiones', '% del landing', 'Sin avanzar', '% de salida'],
       widths: [0.48, 0.11, 0.14, 0.14, 0.13],
       rows: funnel.map(row => [
@@ -45,7 +45,7 @@ function reportData(stats: RegistrationStats, generatedAt: Date, meta?: MetaAdsR
       shares: funnel.map(row => row.share),
     },
     {
-      title: 'Interés por plan',
+      title: 'Interés en membresías anteriores',
       headings: ['Plan', 'Clics', 'Sesiones', 'Mensual', 'Anual', 'Activaciones'],
       widths: [0.38, 0.11, 0.12, 0.12, 0.11, 0.16],
       rows: stats.plans.map(plan => [
@@ -67,7 +67,7 @@ function reportData(stats: RegistrationStats, generatedAt: Date, meta?: MetaAdsR
   ];
   const trial = stats.trial;
   const trialTable: Table | null = trial ? {
-    title: 'Prueba gratuita sin tarjeta',
+    title: 'Registro con prueba anterior · histórico',
     headings: ['Etapa', 'Total'],
     widths: [0.75, 0.25],
     rows: [

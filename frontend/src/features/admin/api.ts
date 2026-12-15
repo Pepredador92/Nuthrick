@@ -28,7 +28,6 @@ export type Entitlement = {
   display_order: number;
 };
 export type Plan = {
-  welcome_trial_days?: number;
   id?: string;
   code: string;
   name: string;
@@ -191,13 +190,13 @@ export const accessMessages: Record<string, string> = {
     "Este paciente está en lectura durante Respaldo. Puedes consultar su expediente y exportarlo. Para volver a editarlo, elige un plan habitual en Mi plan.",
   patient_reactivation_required: "Restaura al paciente para iniciar una nueva actividad clínica.",
   patients_limit_reached:
-    "Has alcanzado el límite de pacientes activos de tu plan. Archiva un paciente para liberar cupo o consulta los planes disponibles.",
+    "Has alcanzado el límite de pacientes activos incluido. Archiva un paciente para liberar cupo o consulta el paquete de expansión.",
   consultations_limit_reached:
     "Has alcanzado el límite de consultas de este período.",
   account_read_only:
     "Tu cuenta está en modo de consulta. Puedes revisar tu información, pero no guardar cambios ni generar con IA.",
   entitlement_required:
-    "Esta función no está incluida en tu acceso. Consulta los planes disponibles.",
+    "Esta función no está incluida en tu acceso. Contacta a la administración de Nuthrick.",
   library_tier_required:
     "La biblioteca completa está disponible en Profesional.",
 };
@@ -208,8 +207,8 @@ export const arrangementLabels: Record<string, string> = {
   courtesy: "Cortesía temporal",
   founder: "Founder · permanente",
   free: "Nuthrick Gratis",
-  registration_trial: "Prueba sin tarjeta",
-  registration_trial_expired: "Prueba sin tarjeta vencida",
+  registration_trial: "Acceso temporal heredado",
+  registration_trial_expired: "Acceso temporal heredado vencido",
 };
 export function getLimit(
   access: Access | null | undefined,
@@ -222,7 +221,7 @@ export function getLimit(
 }
 export const statusLabels: Record<string, string> = {
   active: "Activo",
-  trial: "En prueba",
+  trial: "Acceso temporal heredado",
   grace: "Período de gracia",
   suspended: "Suspendido",
   cancelled: "Cancelado",

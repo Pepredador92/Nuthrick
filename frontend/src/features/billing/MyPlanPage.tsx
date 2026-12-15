@@ -102,13 +102,13 @@ export function MyPlanPage() {
   const free = data?.access.arrangement === 'free';
   const modern = Boolean(data && offers.length > 0 &&
     (free || offers.some(p => p.id === data.subscription?.plan_id)));
+  const activePatients = Number(data?.access.patient_usage?.active ?? 0);
+  const expansionOffer = offers.find(p => p.code === 'v2_expansion');
   const modernCheckoutAvailable = data?.mode === 'live'
     ? data.checkout_eligible === true
     : Boolean(data?.enabled && data.test_eligible);
-  const s = modern && data?.subscription?.state === 'cancelled' ? null : data?.subscription;
+  const s = free || modern && data?.subscription?.state === 'cancelled' ? null : data?.subscription;
   const [checkout, setCheckout] = useState<Plan | null>(null);
-  const trialActive = data?.access.arrangement === 'registration_trial';
-  const trialEnded = data?.access.arrangement === 'registration_trial_expired';
   const checkoutPayment = data?.payments.find(p => p.provider_invoice_id === s?.latest_invoice_id && p.status === 'paid');
   const selected = plans.find((p) => p.id === target);
   const cheaperPlans = (modern ? [] : plans).flatMap((p) => {
@@ -123,9 +123,9 @@ export function MyPlanPage() {
       <header className="admin-heading billing-workspace-hero">
         <div>
           <p className="admin-eyebrow">CUENTA</p>
-          <h1>Mi plan</h1>
+          <h1>Acceso y pagos</h1>
           <p className="admin-description">
-            {free ? 'Tu acceso gratuito y tus créditos de IA.' : 'Tu suscripción, créditos y comprobantes de pago.'}
+          {free ? 'Todas las herramientas incluidas. Expansión de capacidad y créditos de IA por separado.' : 'Consulta tu acceso, créditos y comprobantes de pago.'}
           </p>
         </div>
         <button
@@ -138,28 +138,29 @@ export function MyPlanPage() {
       </header>
       {params.get("checkout") === "success" && (
         <p role="status" className="billing-benefits">
-          {isSimulation() ? 'Contratación de prueba confirmada. El plan está activo en este simulador; no se realizó ningún cobro.' : s?.state === 'trial' ? 'Tus 30 días de prueba están activos. Puedes ver la fecha del primer cobro y cancelar desde aquí.' : checkoutPayment
-            ? (checkoutPayment.refunded_amount ? 'El reembolso de tu pago está registrado en el historial.' : 'Tu pago está confirmado. El estado de tu plan está actualizado.')
-            : 'Estamos confirmando tu pago. El estado de tu plan se actualizará en unos momentos.'}
+          {isSimulation() ? 'Acceso actualizado en el simulador; no se realizó ningún cobro.' : checkoutPayment
+            ? (checkoutPayment.refunded_amount ? 'El reembolso de tu pago está registrado en el historial.' : 'Tu pago está confirmado. El estado de tu acceso está actualizado.')
+            : 'Estamos confirmando tu pago. El estado de tu acceso se actualizará en unos momentos.'}
         </p>
       )}
       {error && <p role="alert" className="admin-error">{error}</p>}
       {notice && <p role="status" className="billing-benefits">{notice}</p>}
-      {!data && !error && <p className="mt-6">Cargando tu plan…</p>}
+      {!data && !error && <p className="mt-6">Cargando tu acceso…</p>}
       {data && (
         <>
           <section className={modern ? "account-panel" : "admin-card billing-section plan-summary-card"}>
           {modern ? <>
-            <div className="account-line"><h2>{s?.plan_name ?? data.access.plan_name}</h2>
-              <span className="account-tag">{s ? stateLabel(s.state) : 'Gratis sin vencimiento'}</span></div>
-            <p>{data.access.patient_usage?.active ?? 0} {free ? 'de 10 pacientes activos' : 'pacientes activos · Sin límite'}</p>
+            <div className="account-line"><h2>{free ? 'Acceso gratuito' : s?.plan_name ?? data.access.plan_name}</h2>
+              <span className="account-tag">{free ? 'Sin mensualidad' : s ? stateLabel(s.state) : data.access.status}</span></div>
+            <p>{activePatients} {free ? 'de 10 pacientes activos' : 'pacientes activos · Sin límite'}</p>
             {s && <p>{money(s.amount,s.currency)} al mes · {s.cancel_at_period_end ? 'Termina' : 'Renueva'} el {dateLabel(s.paid_through ?? s.period_end)}</p>}
-            <Link className="admin-link" to="/app/credits">Ver créditos y recargar →</Link>
+            <p>La inteligencia artificial funciona con créditos que se recargan por separado.</p>
+            <Link className="admin-link" to="/app/credits">Ver saldo y recargar créditos →</Link>
           </> : <>
 
-            <p className="billing-step">01 · {free ? 'Tu acceso' : 'Tu suscripción'}</p>
+            <p className="billing-step">01 · {free ? 'Tu acceso' : modern ? 'Tu expansión' : 'Tu suscripción'}</p>
             <h2>
-              {s?.plan_name ?? data.access.plan_name ?? "Sin plan contratado"}
+              {s?.plan_name ?? data.access.plan_name ?? "Acceso gratuito"}
             </h2>
             <dl className={`billing-stats plan-stats${s ? "" : " plan-stats--access"}`}>
               <div className="plan-stat plan-stat--status">
@@ -189,7 +190,7 @@ export function MyPlanPage() {
                   <div className="plan-stat plan-stat--renewal">
                     <dt>
                       <CalendarClock aria-hidden="true" />
-                      {s.state === 'trial' ? (s.cancel_at_period_end ? 'Prueba disponible hasta' : 'Primer cobro') : s.cancel_at_period_end
+                      {s.state === 'trial' ? (s.cancel_at_period_end ? 'Acceso temporal hasta' : 'Estado temporal') : s.cancel_at_period_end
                         ? "Acceso pagado hasta"
                         : "Próxima renovación"}
                     </dt>
@@ -198,7 +199,7 @@ export function MyPlanPage() {
                 </>
               )}
               <div className="plan-stat plan-stat--monthly">
-                <dt><Sparkles aria-hidden="true" />Créditos del plan por mes</dt>
+                <dt><Sparkles aria-hidden="true" />Créditos de IA incluidos</dt>
                 <dd>{String(data.access.values["ai.monthly_credits"] ?? 0)}</dd>
               </div>
               <div className="plan-stat plan-stat--available">
@@ -216,15 +217,18 @@ export function MyPlanPage() {
               </div>
             </dl>
           </>}
-            {s?.state === "grace" && (
+            {s?.state === "grace" && free && <p role="status" className="billing-test">
+              El pago de Expansión está pendiente; conservas el acceso gratuito. La capacidad ampliada se actualizará al confirmarse el pago.
+            </p>}
+            {s?.state === "grace" && !free && (
               <p role="status" className="billing-test">
-                Tu renovación está pendiente. Puedes seguir trabajando hasta
+                El pago de Expansión está pendiente. Conservas el acceso gratuito; la capacidad ampliada se actualizará cuando se confirme el pago. Puedes seguir usando Nuthrick gratis hasta
                 {" "}
                 {dateLabel(s.grace_until)}. Actualiza tu método de pago para
                 conservar el acceso.
               </p>
             )}
-            {free && s?.state === "suspended" && <p role="status">Pago pendiente. Conservas el acceso gratuito. Revisa tu método de pago para recuperar la membresía.</p>}
+            {free && s?.state === "suspended" && <p role="status">El pago de Expansión está pendiente. Conservas el acceso gratuito y la capacidad ampliada se reactivará cuando se confirme el pago.</p>}
             {!free && s?.state === "suspended" && (
               <p role="status" className="billing-test">
                 Puedes consultar tus expedientes. Resuelve el pago pendiente
@@ -235,27 +239,16 @@ export function MyPlanPage() {
               {data.access.patient_usage?.active ?? 0} de 10 pacientes activos. Puedes conservar expedientes archivados sin límite.
               Las herramientas manuales funcionan aunque no tengas créditos de IA.
             </p>}
-            {data.access.status === "trial" && data.access.ends_at && (
-              <p role="status" className="billing-benefits">
-                {trialActive ? <>Tu prueba de Profesional termina el {dateLabel(data.access.ends_at)}. Podrás elegir un plan al vencer. <Link className="admin-link" to="/planes">Ver precios</Link></> : s?.state === 'trial' ? <>
-                  Tu prueba termina el {dateLabel(s.period_end)}. {s.cancel_at_period_end
-                    ? 'La renovación está cancelada; no se realizará el primer cobro.'
-                    : <>Después se cobrarán automáticamente {money(s.amount, s.currency)} MXN por {intervalLabel(s.interval)}. Puedes cancelar antes de esa fecha desde esta página.</>}
-                </> : <>Tu acceso de prueba termina el {dateLabel(data.access.ends_at)}. Elige un plan antes de esa fecha para continuar sin interrupciones. <Link className="admin-link" to="/planes">Ver planes</Link></>}
-              </p>
-            )}
-            {trialEnded && <p role="status" className="billing-test">Tu prueba terminó. Puedes consultar y exportar tus registros o elegir un plan para volver a trabajar.</p>}
-            {data.access.status === "cancelled" && (
+            {!free && data.access.status === "cancelled" && (
               <p role="status" className="billing-test">
-                Tu suscripción terminó. Tus datos se conservaron. Elige un plan
-                para volver a trabajar en Nuthrick.
+                Tu acceso de expansión terminó. Tus datos se conservaron. Puedes seguir usando Nuthrick gratis con hasta 10 pacientes activos.
               </p>
             )}
             {data.access.patient_usage?.over_limit && (
               <p role="status" className="billing-test">
-                Tienes más pacientes activos que el límite del plan actual.
-                Conservamos todos tus datos; archiva pacientes o revisa los
-                planes para continuar creando nuevos registros. <Link className="admin-link" to="/planes">Ver planes</Link>
+                {free
+                  ? <>Llegaste al límite de 10 pacientes activos. Conserva todos tus datos; archiva pacientes o activa la expansión para atender a más. <Link className="admin-link" to="/planes">Ver expansión</Link></>
+                  : <>Tienes más pacientes activos que el límite de tu modalidad actual. Conservamos todos tus datos; revisa tu acceso para continuar creando registros. <Link className="admin-link" to="/planes">Ver acceso</Link></>}
               </p>
             )}
             {s?.manual_hold && (
@@ -294,34 +287,27 @@ export function MyPlanPage() {
               </div>
             )}
             {modern && !confirm && !checkout && !s?.pending_plan_id && !s?.cancel_at_period_end &&
-              (!s || (!free && s.state === 'active' && !s.manual_hold)) && modernCheckoutAvailable &&
+              (!s || (s.state === 'cancelled' && !s.manual_hold)) && modernCheckoutAvailable &&
               <div className="account-options">
-                {['Expansión','Membresías con IA'].map((title,i)=><div key={title}>
-                  <h3>{title}</h3>
-                  <p>{i ? 'Pacientes ilimitados y créditos nuevos cada mes.' : 'Pacientes ilimitados y recargas opcionales.'}</p>
-                  {offers.filter(p => (p.code === 'v2_expansion') === !i).map(p =>
-                    <div key={p.id} className="account-row">
-                      <strong>{i ? p.name : 'Sin créditos incluidos'}</strong>
-                      <span>{i ? p.values['ai.monthly_credits']+' créditos' : ''}</span>
-                      <b>${p.monthly_price} / mes</b>
-                      {s?.plan_id === p.id ? <span className="account-tag">Actual</span> :
-                        <button className="admin-link" disabled={busy} aria-label={'Elegir '+p.name} onClick={()=>{
-                          if (!s) return setCheckout(p);
-                          setTarget(p.id!);
-                          setInterval('monthly');
-                          operation.current=crypto.randomUUID();
-                          setConfirm('change');
-                        }}>Elegir</button>}
-                    </div>)}
-                </div>)}
+                <div>
+                  <h3>Paquete de expansión</h3>
+                  <p>Nuthrick incluye todas las herramientas de consulta y hasta 10 pacientes activos sin mensualidad. La IA se paga con créditos aparte.</p>
+                  {expansionOffer && activePatients >= 10 ? <div className="account-row">
+                    <strong>Más de 10 pacientes activos</strong>
+                    <span />
+                    <b>{money(Math.round(Number(expansionOffer.monthly_price ?? 0) * 100), expansionOffer.currency)} / mes</b>
+                    <button className="admin-link" disabled={busy || !expansionOffer.id} onClick={()=>setCheckout(expansionOffer)}>Activar expansión</button>
+                  </div> : <p className="admin-note">La expansión estará disponible cuando llegues a 10 pacientes activos.</p>}
+                  {!expansionOffer && <p className="admin-note">El paquete de expansión no está disponible en este momento.</p>}
+                </div>
                 <small>{data.mode === 'live'
-                  ? 'Precios en MXN · Stripe realizará el cobro real cuando confirmes.'
-                  : 'Precios en MXN · Entorno de prueba, sin cargos reales.'}</small>
+                  ? 'Pago mensual en MXN · Stripe realizará el cobro real cuando confirmes.'
+                  : 'Precio mensual en MXN · Entorno de prueba, sin cargos reales.'}</small>
               </div>}
             {checkout && modern && <CheckoutChoice plan={checkout} interval="monthly" close={()=>setCheckout(null)} />}
             <div id="plan-actions" className="plan-actions-card">
             {!modern && <>
-            <p className="billing-step">02 · Gestiona tu plan</p>
+            <p className="billing-step">02 · Gestiona tu acceso</p>
             <h3>Acciones disponibles</h3>
             <p className="admin-note">Consulta tus créditos, administra pagos o solicita un cambio cuando lo necesites.</p>
             </>}
@@ -347,7 +333,7 @@ export function MyPlanPage() {
                           disabled={busy}
                           onClick={() => void action("resume")}
                         >
-                          Continuar mi suscripción
+                          {modern ? 'Continuar Expansión' : 'Continuar mi suscripción'}
                         </button>
                       )
                       : (
@@ -373,17 +359,13 @@ export function MyPlanPage() {
                               operation.current = crypto.randomUUID();
                             }}
                           >
-                            Cancelar suscripción
+                            {modern ? 'Cancelar Expansión' : 'Cancelar suscripción'}
                           </button>
                         </>
                       )}
                   </>
                 )
-                : !trialActive && !free && (
-                  <Link className="admin-button choose-plan-cta" to="/planes">
-                    Elegir un plan <span aria-hidden="true">→</span>
-                  </Link>
-                )}
+                : !free && <Link className="admin-button choose-plan-cta" to="/planes">Ver acceso y opciones de pago <span aria-hidden="true">→</span></Link>}
             </div>
             {!modern && retention && <RetentionStatus offer={retention} />}
             {confirm === "cancel" && (
@@ -392,7 +374,9 @@ export function MyPlanPage() {
                   Cancelar al terminar tu período
                 </h3>
                 <p className="my-3">
-                  {modern && 'Al terminar el período vuelves a Gratis con 10 pacientes activos. Conservas tus expedientes y recargas. '}Puedes conservar tu suscripción{cheaperPlans.length > 0 ? " o revisar un plan más económico" : ""}.
+                  {modern
+                    ? 'Al terminar el período vuelves al acceso gratuito con hasta 10 pacientes activos. Conservas tus expedientes y recargas. Puedes conservar Expansión o cancelarla.'
+                    : <>Puedes conservar tu suscripción{cheaperPlans.length > 0 ? " o revisar un plan más económico" : ""}.</>}
                   Si prefieres cancelar, puedes hacerlo aquí mismo.
                 </p>
                 {!modern && retention && <RetentionOffer offer={retention} busy={busy} onConfirm={ids => {
@@ -428,8 +412,9 @@ export function MyPlanPage() {
                   Mantienes acceso hasta{" "}
                   {dateLabel(s?.period_end)}. Se cancelan los cambios de plan
                   pendientes. Tus pacientes, consultas y archivos se conservan.
-                  Después podrás entrar, consultar y exportar información básica;
-                  para volver a trabajar necesitarás un plan vigente.
+                  {modern
+                    ? 'Después vuelves a usar todas las funciones de consulta gratis con hasta 10 pacientes activos; conserva tus expedientes archivados y créditos de IA.'
+                    : 'Después podrás entrar, consultar y exportar información básica; para volver a trabajar necesitarás un plan vigente.'}
                 </p>
                 <div className="billing-controls">
                   <button
@@ -444,7 +429,7 @@ export function MyPlanPage() {
                     disabled={busy}
                     onClick={() => setConfirm(null)}
                   >
-                    Conservar suscripción
+                    {modern ? 'Conservar Expansión' : 'Conservar suscripción'}
                   </button>
                 </div>
               </div>

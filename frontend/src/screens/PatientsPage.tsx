@@ -449,7 +449,7 @@ export function PatientsPage() {
           Agregar paciente
         </button>
       </div>
-      {patientLimit !== "unlimited" && <p role="status" className="mt-4 rounded-xl bg-[#eef3e9] p-4 text-sm">{activeTotal} / {patientLimit} pacientes activos. {activeTotal >= patientLimit ? "Has alcanzado el límite de pacientes activos de tu plan. Puedes seguir trabajando con tus expedientes y archivar pacientes para liberar cupo." : "Los pacientes archivados no consumen cupo."} {accessData?.access.arrangement !== "free" && <Link to="/planes" className="font-semibold underline">Ver planes</Link>}</p>}
+      {patientLimit !== "unlimited" && <p role="status" className="mt-4 rounded-xl bg-[#eef3e9] p-4 text-sm">{activeTotal} / {patientLimit} pacientes activos. {activeTotal >= patientLimit ? "Llegaste al límite de pacientes activos incluido. Puedes seguir trabajando con tus expedientes, archivar pacientes para liberar espacio o ampliar tu capacidad." : "Los pacientes archivados no consumen cupo."} {accessData?.access.arrangement === "free" && <Link to="/planes" className="font-semibold underline">Ver paquete de expansión</Link>}</p>}
       {notice && (
         <div className="mt-5">
           <SuccessNote>{notice}</SuccessNote>

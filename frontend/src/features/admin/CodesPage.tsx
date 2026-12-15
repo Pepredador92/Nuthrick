@@ -68,7 +68,7 @@ function CodeEditor({
               change("duration_days", e.target.value === "founder" ? null : 90);
             }}
           >
-            <option value="trial">Beta / prueba temporal</option>
+            <option value="trial">Acceso temporal para beta</option>
             <option value="founder">Founder / permanente</option>
           </select>
         </Field>
