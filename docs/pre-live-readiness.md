@@ -1,6 +1,6 @@
 # Nuthrick · PRE-LIVE / Beta comercial
 
-> Actualización 30/09/2026: controles generales 15/15, correo comercial operativo y precios públicos unificados con Administración. Stripe Live permanece deshabilitado. Consultar el [cierre y los pendientes de activación](lanzamiento-suscripciones-2026-09-30.md); el contenido fechado abajo conserva el historial previo.
+> Estado operativo actualizado el 15/12/2026: la venta pública del catálogo v2 y las recargas Live están habilitadas después de que PRE-LIVE y las verificaciones de Stripe quedaron listas. Consulta el [estado de ventas Live del modelo v2](estado-ventas-live-v2.md). El resto de este documento conserva el historial de preparación y lanzamiento anterior.
 
 Fecha de revisión: 25 de septiembre de 2026
 Entorno revisado: Nuthrick en Vercel + Supabase `qlsqhvyrslclmlstlemn` + Stripe Sandbox de Nuthrick.  
