@@ -1,5 +1,7 @@
 # Arquitectura de Nuthrick
 
+> **Transición en desarrollo local · 14/12/2026.** El alta gratuita reutiliza la bienvenida y el resolver de permisos. El saldo disponible se calcula en el servidor y descuenta las reservas. Ver [cartera de IA](business-model/03-creditos-ia.md) y [modelo comercial y estado de publicación](business-model/00-modelo-maestro.md).
+
 ## Alcance de la versión 1
 
 La aplicación implementa la cuenta del profesional, autenticación, onboarding, perfil, medios, disponibilidad, página pública, landing y la primera versión del módulo privado de pacientes (ficha, etiquetas, archivo/restauración, borrado lógico, historial, mediciones, consultas, notas y fotos de progreso). Planes y cuestionarios tienen su relación de datos y visualización histórica preparadas; su captura completa, agenda transaccional, pagos y automatizaciones siguen como integraciones futuras.

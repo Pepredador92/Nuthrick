@@ -1,5 +1,7 @@
 # IA-1 — Núcleo central y créditos de Nuthrick
 
+> **Transición en desarrollo local · 14/12/2026.** El acceso gratuito mantiene los controles de saldo sin asignar créditos mensuales. La reserva ahora conserva el orden de vencimiento por lote. Ver [cartera de IA](business-model/03-creditos-ia.md) y [modelo comercial y estado de publicación](business-model/00-modelo-maestro.md).
+
 ## Configuración productiva — 4 de octubre de 2026
 
 Las cinco funciones activas (`recall_24h`, `pes_diagnosis`, `diet_draft`,

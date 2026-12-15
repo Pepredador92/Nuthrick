@@ -152,7 +152,7 @@ export function AiOperationsPanel() {
           <span>Créditos de los nutriólogos</span>
           <strong>{n(estimate.exposure)}</strong>
           <small>
-            {n(data.included)} incluidos + {n(data.purchased)} adicionales
+            {n(data.included)} incluidos + {n(data.purchased)} adicionales{!!data.bonus && <> + {n(data.bonus)} de bonificación</>}
           </small>
         </article>
         <article className="admin-card">

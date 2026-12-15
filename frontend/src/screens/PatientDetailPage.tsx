@@ -1,3 +1,4 @@
+import { useAccess } from "@/src/features/admin/AccessProvider";
 import {PdfExportDialog} from "@/src/components/documents/PdfExportDialog";
 import type {PdfDesign} from "@/src/components/documents/PdfDesignSelector";
 import {loadConsultationDocumentData} from '@/src/services/consultationDocuments';
@@ -818,6 +819,7 @@ function RecentConsultations({
 }
 
 export function PatientDetailPage() {
+  const freeAccess = useAccess().data?.access.arrangement === "free";
   const { patientId } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1353,10 +1355,14 @@ export function PatientDetailPage() {
           <section id="patient-actions" className="patient-detail-card patient-detail-card-actions border" aria-labelledby="patient-actions-title">
             <div className="patient-actions-body">
               <h2 id="patient-actions-title" className="patient-actions-title">Acciones del paciente</h2>
+              {freeAccess && patient.status === "archived" && <p className="text-sm" role="status">
+                Puedes consultar y exportar el historial. Para iniciar una consulta o un plan, restaura al paciente en Administración del paciente.
+              </p>}
               <div className="patient-action-row patient-action-plans" role="group" aria-label="Planes e indicaciones">
                 <button
                   type="button"
                   className="nuth-button-secondary"
+                  disabled={freeAccess && patient.status === "archived"}
                   onClick={() => navigate(`/app/diet-workshop?patientId=${patient.id}`)}
                 >
                   <Salad size={18} aria-hidden="true" />
@@ -1386,6 +1392,7 @@ export function PatientDetailPage() {
               <div className="patient-actions-primary">
                 <button
                   type="button"
+                  disabled={freeAccess && patient.status === "archived"}
                   className="patient-action-primary patient-action-new"
                   onClick={() => navigate(`/app/patients/${patient.id}/consultations/new`)}
                 >

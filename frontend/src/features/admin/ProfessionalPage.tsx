@@ -694,6 +694,10 @@ export function ProfessionalPage() {
                     <strong>{p.ai.purchased}</strong>
                   </p>
                   <p className="admin-note">
+                    Bonificaciones vigentes<br />
+                    <strong>{p.ai.bonus ?? 0}</strong>
+                  </p>
+                  <p className="admin-note">
                     Consumo total
                     <br />
                     <strong>{p.ai.consumed}</strong>
@@ -823,6 +827,7 @@ export function ProfessionalPage() {
                         <th>Movimiento</th>
                         <th>Incluidos</th>
                         <th>Recargas / cortesías</th>
+                        <th>Bonificaciones</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -831,6 +836,8 @@ export function ProfessionalPage() {
                           <td>{dateLabel(l.created_at)}</td>
                           <td>
                             {{
+                              BONUS: "Bonificación",
+                              AI_COMPENSATION: "Reintegro IA",
                               ADMIN_ADJUSTMENT: "Ajuste administrativo",
                               PLAN_ALLOCATION: "Asignación de plan",
                               PURCHASE: "Recarga",
@@ -842,6 +849,7 @@ export function ProfessionalPage() {
                           </td>
                           <td>{l.included_delta}</td>
                           <td>{l.purchased_delta}</td>
+                          <td>{l.bonus_delta ?? 0}</td>
                         </tr>
                       ))}
                     </tbody>

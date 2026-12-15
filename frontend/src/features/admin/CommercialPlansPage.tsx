@@ -32,15 +32,23 @@ export function CommercialPlansPage() {
   const [params, setParams] = useSearchParams();
   const [selection, setSelection] = useState<string | null>(params.get("plan"));
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [interval, setInterval] = useState<"monthly" | "annual">(params.get("interval") === "annual" ? "annual" : "monthly");
+  const hasAnnualPlans = plans.some(plan => plan.annual_price != null);
+  const [preferredInterval, setInterval] = useState<"monthly" | "annual">(params.get("interval") === "annual" ? "annual" : "monthly");
+  const interval = hasAnnualPlans ? preferredInterval : "monthly";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  function selectPlan(id:string) {
-    trackRegistration({ kind: 'plan_click', planId: id, interval, surface: 'plans' });
-    rememberPlan(id,interval);
-    setSelection(id);
-    setParams(current=>{const next=new URLSearchParams(current);next.set('plan',id);next.set('interval',interval);return next;},{replace:true});
+  function intervalForPlan(plan: Plan, requested: "monthly" | "annual") {
+    if (requested === "annual" && plan.annual_price == null && plan.monthly_price != null) return "monthly";
+    return requested;
   }
+  function selectPlan(id:string, chosenInterval: "monthly" | "annual" = interval) {
+    trackRegistration({ kind: 'plan_click', planId: id, interval: chosenInterval, surface: 'plans' });
+    rememberPlan(id,chosenInterval);
+    setSelection(id);
+    setParams(current=>{const next=new URLSearchParams(current);next.set('plan',id);next.set('interval',chosenInterval);return next;},{replace:true});
+  }
+  const selectedPlan = plans.find(p => p.id === selection);
+  const dialogInterval = selectedPlan ? intervalForPlan(selectedPlan, interval) : interval;
   function closeRegistration() {
     setSelection(null);clearPlanReturn();
     setParams(current=>{const next=new URLSearchParams(current);next.delete('plan');return next;},{replace:true});
@@ -75,7 +83,7 @@ export function CommercialPlansPage() {
               Compara lo que incluye cada plan y comienza a tu ritmo.
             </p>
           </div>
-          <div className="commercial-plans-billing">
+          {hasAnnualPlans && <div className="commercial-plans-billing">
             <p className="commercial-plans-billing-label">Elige tu modalidad</p>
             <div className="admin-tabs commercial-plan-switch" role="group" aria-label="Modalidad de precios">
               <button
@@ -93,32 +101,33 @@ export function CommercialPlansPage() {
                 Anual
               </button>
             </div>
-          </div>
+          </div>}
         </header>
         {!auth.loading && !auth.user && !isSimulation() && <div className="commercial-plans-message">
           <TrackedRegistrationLink className="admin-button" href={demonstrationPath} event={{ kind: 'start_free', surface: 'plans' }}>Comenzar gratis</TrackedRegistrationLink>
           <Link className="admin-link ml-4" to="/login">Iniciar sesión</Link>
         </div>}
         {trialActive && <p className="commercial-plans-message">Puedes elegir un plan cuando termine tu prueba. <Link className="admin-link" to="/app/my-plan">Ver mi prueba</Link></p>}
-        {canChoose && selection && plans.find(p=>p.id===selection) && <PlanRegistrationDialog key={`${selection}:${interval}`} plan={plans.find(p=>p.id===selection)!} interval={interval} close={closeRegistration} />}
+        {canChoose && selection && selectedPlan && <PlanRegistrationDialog key={`${selection}:${dialogInterval}`} plan={selectedPlan} interval={dialogInterval} close={closeRegistration} />}
         {error && <p role="alert" className="commercial-plans-message">{error}</p>}
         {loading && <p role="status" className="commercial-plans-message">Cargando planes…</p>}
         {!loading && !error && !plans.length && (
           <p className="commercial-plans-message">No hay planes disponibles por el momento.</p>
         )}
         <div className="commercial-plan-grid" aria-busy={loading}>
-          {plans.map((p) => (
+          {plans.map((p) => {
+            const planInterval = intervalForPlan(p, interval);
+            const planPrice = planInterval === "monthly" ? p.monthly_price : p.annual_price;
+            const onlyInterval = p.monthly_price == null ? "anual" : p.annual_price == null ? "mensual" : null;
+            return (
             <section key={p.name} className="admin-card commercial-plan-card">
               <div className="commercial-plan-heading">
                 <h2 className="admin-plan-name">{p.name}</h2>
                 <p className="admin-note commercial-plan-description">{p.description}</p>
               </div>
               <p className="commercial-plan-price">
-                {formatPrice(
-                  interval === "monthly" ? p.monthly_price : p.annual_price,
-                  p.currency,
-                )}
-                <span>{p.currency} / {interval === "monthly" ? "mes" : "año"}</span>
+                {formatPrice(planPrice, p.currency)}
+                <span>{p.currency} / {planInterval === "monthly" ? "mes" : "año"}{onlyInterval ? ` · Solo ${onlyInterval}` : ""}</span>
               </p>
               <ul className="commercial-plan-features">
                 <li>
@@ -158,9 +167,10 @@ export function CommercialPlansPage() {
                     <li key={key}>{label}</li>
                   ))}
               </ul>
-              {canChoose && <button className="admin-button commercial-plan-action" disabled={!p.id || (interval === 'monthly' ? p.monthly_price : p.annual_price) === null} onClick={()=>selectPlan(p.id!)}>Elegir {p.name}</button>}
+              {canChoose && <button className="admin-button commercial-plan-action" disabled={!p.id || planPrice === null} onClick={()=>selectPlan(p.id!, planInterval)}>Elegir {p.name}</button>}
             </section>
-          ))}
+            );
+          })}
         </div>
         <p className="admin-note commercial-plans-footnote">
           Los créditos incluidos se renuevan mensualmente también en anual y no se

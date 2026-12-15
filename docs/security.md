@@ -1,5 +1,7 @@
 # Seguridad
 
+> **Transición en desarrollo local · 14/12/2026.** La inscripción gratuita se valida en el servidor y respeta las suspensiones. La emisión de bonificaciones queda restringida a funciones internas. Ver [cartera de IA](business-model/03-creditos-ia.md) y [modelo comercial y estado de publicación](business-model/00-modelo-maestro.md).
+
 ## Modelo de amenaza principal
 
 El riesgo crítico de un SaaS multiusuario es que una cuenta lea o modifique filas de otra. Nuthrick no acepta el `professional_id` como prueba de identidad y no confía en filtros React.

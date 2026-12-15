@@ -90,12 +90,14 @@ export type ProfessionalDetail = Professional & {
   ai: {
     available: number;
     included: number;
+    bonus?: number;
     purchased: number;
     consumed: number;
     usage: Usage[];
     ledger: {
       type: string;
       included_delta: number;
+      bonus_delta?: number;
       purchased_delta: number;
       created_at: string;
     }[];
@@ -187,6 +189,7 @@ export const accessMessages: Record<string, string> = {
     "Ya ocupaste los cinco lugares de Respaldo. Elige un plan habitual en Mi plan para agregar más pacientes.",
   retention_patient_read_only:
     "Este paciente está en lectura durante Respaldo. Puedes consultar su expediente y exportarlo. Para volver a editarlo, elige un plan habitual en Mi plan.",
+  patient_reactivation_required: "Restaura al paciente para iniciar una nueva actividad clínica.",
   patients_limit_reached:
     "Has alcanzado el límite de pacientes activos de tu plan. Archiva un paciente para liberar cupo o consulta los planes disponibles.",
   consultations_limit_reached:
@@ -204,6 +207,7 @@ export const arrangementLabels: Record<string, string> = {
   annual: "Anual",
   courtesy: "Cortesía temporal",
   founder: "Founder · permanente",
+  free: "Nuthrick Gratis",
   registration_trial: "Prueba sin tarjeta",
   registration_trial_expired: "Prueba sin tarjeta vencida",
 };

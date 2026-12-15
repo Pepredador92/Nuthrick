@@ -16,6 +16,7 @@ export type AiOperations = {
   registered: number;
   active: number;
   monthly_credits: number;
+  bonus?: number;
   included: number;
   purchased: number;
   reserved: number;
@@ -79,7 +80,7 @@ export function reserveEstimate(data: AiOperations, now = Date.now()) {
     data.usd_per_credit === null
       ? null
       : Math.max(data.usd_per_credit, observed);
-  const exposure = data.included + data.purchased;
+  const exposure = data.included + data.purchased + (data.bonus ?? 0);
   const planCredits =
     (data.monthly_credits * settings.coverage_days) / 30 + data.purchased;
   const salesCredits = Math.max(

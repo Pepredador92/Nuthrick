@@ -1,3 +1,5 @@
+import { CheckoutChoice } from "./CheckoutChoice";
+import "./account.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BadgeCheck, CalendarClock, Coins, CreditCard, Repeat2, Sparkles, WalletCards } from "lucide-react";
@@ -96,12 +98,20 @@ export function MyPlanPage() {
       setBusy(false);
     }
   };
-  const s = data?.subscription;
+  const offers = plans.filter(p => p.code?.startsWith('v2_'));
+  const free = data?.access.arrangement === 'free';
+  const modern = Boolean(data && offers.length > 0 &&
+    (free || offers.some(p => p.id === data.subscription?.plan_id)));
+  const modernCheckoutAvailable = data?.mode === 'live'
+    ? data.checkout_eligible === true
+    : Boolean(data?.enabled && data.test_eligible);
+  const s = modern && data?.subscription?.state === 'cancelled' ? null : data?.subscription;
+  const [checkout, setCheckout] = useState<Plan | null>(null);
   const trialActive = data?.access.arrangement === 'registration_trial';
   const trialEnded = data?.access.arrangement === 'registration_trial_expired';
   const checkoutPayment = data?.payments.find(p => p.provider_invoice_id === s?.latest_invoice_id && p.status === 'paid');
   const selected = plans.find((p) => p.id === target);
-  const cheaperPlans = plans.flatMap((p) => {
+  const cheaperPlans = (modern ? [] : plans).flatMap((p) => {
     if (!s || !p.id || p.active === false || p.internal_only || p.id === s.plan_id || p.currency !== s.currency) return [];
     const price = s.interval === "annual" ? p.annual_price : p.monthly_price;
     return price != null && price > 0 && price * 100 < s.amount
@@ -109,13 +119,13 @@ export function MyPlanPage() {
       : [];
   });
   return (
-    <div className="plan-workspace billing-workspace">
+    <div className={modern ? "account-view billing-workspace" : "plan-workspace billing-workspace"}>
       <header className="admin-heading billing-workspace-hero">
         <div>
           <p className="admin-eyebrow">CUENTA</p>
           <h1>Mi plan</h1>
           <p className="admin-description">
-            Tu suscripción, créditos y comprobantes de pago.
+            {free ? 'Tu acceso gratuito y tus créditos de IA.' : 'Tu suscripción, créditos y comprobantes de pago.'}
           </p>
         </div>
         <button
@@ -138,21 +148,30 @@ export function MyPlanPage() {
       {!data && !error && <p className="mt-6">Cargando tu plan…</p>}
       {data && (
         <>
-          <section className="admin-card billing-section plan-summary-card">
-            <p className="billing-step">01 · Tu suscripción</p>
+          <section className={modern ? "account-panel" : "admin-card billing-section plan-summary-card"}>
+          {modern ? <>
+            <div className="account-line"><h2>{s?.plan_name ?? data.access.plan_name}</h2>
+              <span className="account-tag">{s ? stateLabel(s.state) : 'Gratis sin vencimiento'}</span></div>
+            <p>{data.access.patient_usage?.active ?? 0} {free ? 'de 10 pacientes activos' : 'pacientes activos · Sin límite'}</p>
+            {s && <p>{money(s.amount,s.currency)} al mes · {s.cancel_at_period_end ? 'Termina' : 'Renueva'} el {dateLabel(s.paid_through ?? s.period_end)}</p>}
+            <Link className="admin-link" to="/app/credits">Ver créditos y recargar →</Link>
+          </> : <>
+
+            <p className="billing-step">01 · {free ? 'Tu acceso' : 'Tu suscripción'}</p>
             <h2>
               {s?.plan_name ?? data.access.plan_name ?? "Sin plan contratado"}
             </h2>
             <dl className={`billing-stats plan-stats${s ? "" : " plan-stats--access"}`}>
               <div className="plan-stat plan-stat--status">
                 <dt><BadgeCheck aria-hidden="true" />Estado</dt>
-                <dd>{s ? stateLabel(s.state) : data.access.status}</dd>
+                <dd>{free ? "Activo" : s ? stateLabel(s.state) : data.access.status}</dd>
               </div>
               <div className="plan-stat plan-stat--interval">
                 <dt><Repeat2 aria-hidden="true" />Modalidad</dt>
                 <dd>
                   {s
                     ? data.access.retention ? "Cada 30 días" : s.interval === "monthly" ? "Mensual" : "Anual"
+                    : free ? "Gratis sin vencimiento"
                     : data.access.arrangement === "founder"
                     ? "Acceso permanente"
                     : "Acceso administrado"}
@@ -191,9 +210,12 @@ export function MyPlanPage() {
                 <small>
                   {Number(data.credits.included)} incluidos ·{" "}
                   {Number(data.credits.additional)} adicionales
+                  {!!data.credits.bonus && <> · {data.credits.bonus} de bonificación</>}
+                  {!!data.credits.reserved && <> · {data.credits.reserved} en reserva</>}
                 </small>
               </div>
             </dl>
+          </>}
             {s?.state === "grace" && (
               <p role="status" className="billing-test">
                 Tu renovación está pendiente. Puedes seguir trabajando hasta
@@ -202,12 +224,17 @@ export function MyPlanPage() {
                 conservar el acceso.
               </p>
             )}
-            {s?.state === "suspended" && (
+            {free && s?.state === "suspended" && <p role="status">Pago pendiente. Conservas el acceso gratuito. Revisa tu método de pago para recuperar la membresía.</p>}
+            {!free && s?.state === "suspended" && (
               <p role="status" className="billing-test">
                 Puedes consultar tus expedientes. Resuelve el pago pendiente
                 para volver a crear y editar información.
               </p>
             )}
+            {free && !modern && <p className="billing-benefits">
+              {data.access.patient_usage?.active ?? 0} de 10 pacientes activos. Puedes conservar expedientes archivados sin límite.
+              Las herramientas manuales funcionan aunque no tengas créditos de IA.
+            </p>}
             {data.access.status === "trial" && data.access.ends_at && (
               <p role="status" className="billing-benefits">
                 {trialActive ? <>Tu prueba de Profesional termina el {dateLabel(data.access.ends_at)}. Podrás elegir un plan al vencer. <Link className="admin-link" to="/planes">Ver precios</Link></> : s?.state === 'trial' ? <>
@@ -266,12 +293,40 @@ export function MyPlanPage() {
                 </p>
               </div>
             )}
+            {modern && !confirm && !checkout && !s?.pending_plan_id && !s?.cancel_at_period_end &&
+              (!s || (!free && s.state === 'active' && !s.manual_hold)) && modernCheckoutAvailable &&
+              <div className="account-options">
+                {['Expansión','Membresías con IA'].map((title,i)=><div key={title}>
+                  <h3>{title}</h3>
+                  <p>{i ? 'Pacientes ilimitados y créditos nuevos cada mes.' : 'Pacientes ilimitados y recargas opcionales.'}</p>
+                  {offers.filter(p => (p.code === 'v2_expansion') === !i).map(p =>
+                    <div key={p.id} className="account-row">
+                      <strong>{i ? p.name : 'Sin créditos incluidos'}</strong>
+                      <span>{i ? p.values['ai.monthly_credits']+' créditos' : ''}</span>
+                      <b>${p.monthly_price} / mes</b>
+                      {s?.plan_id === p.id ? <span className="account-tag">Actual</span> :
+                        <button className="admin-link" disabled={busy} aria-label={'Elegir '+p.name} onClick={()=>{
+                          if (!s) return setCheckout(p);
+                          setTarget(p.id!);
+                          setInterval('monthly');
+                          operation.current=crypto.randomUUID();
+                          setConfirm('change');
+                        }}>Elegir</button>}
+                    </div>)}
+                </div>)}
+                <small>{data.mode === 'live'
+                  ? 'Precios en MXN · Stripe realizará el cobro real cuando confirmes.'
+                  : 'Precios en MXN · Entorno de prueba, sin cargos reales.'}</small>
+              </div>}
+            {checkout && modern && <CheckoutChoice plan={checkout} interval="monthly" close={()=>setCheckout(null)} />}
             <div id="plan-actions" className="plan-actions-card">
+            {!modern && <>
             <p className="billing-step">02 · Gestiona tu plan</p>
             <h3>Acciones disponibles</h3>
             <p className="admin-note">Consulta tus créditos, administra pagos o solicita un cambio cuando lo necesites.</p>
+            </>}
             <div className={`billing-controls${!s || s.state === "cancelled" ? " has-plan-choice" : ""}`}>
-              <Link className="admin-button secondary" to="/app/credits">Ver créditos y recargar</Link>
+              {!modern && <Link className="admin-button secondary" to="/app/credits">Ver créditos y recargar</Link>}
               {s && (
                 <button
                   className="admin-button plan-payment-button"
@@ -282,7 +337,7 @@ export function MyPlanPage() {
                   Administrar pago y facturas
                 </button>
               )}
-              {s && s.state !== "cancelled"
+              {s && !free && s.state !== "cancelled"
                 ? (
                   <>
                     {s.cancel_at_period_end && !retention?.current
@@ -297,7 +352,7 @@ export function MyPlanPage() {
                       )
                       : (
                         <>
-                          <button
+{!modern &&                           <button
                             className="admin-button secondary"
                             disabled={busy || s.state !== "active" ||
                               s.manual_hold}
@@ -309,7 +364,7 @@ export function MyPlanPage() {
                             }}
                           >
                             Cambiar plan
-                          </button>
+                          </button>}
                           <button
                             className="admin-button secondary"
                             disabled={busy}
@@ -324,23 +379,23 @@ export function MyPlanPage() {
                       )}
                   </>
                 )
-                : !trialActive && (
+                : !trialActive && !free && (
                   <Link className="admin-button choose-plan-cta" to="/planes">
                     Elegir un plan <span aria-hidden="true">→</span>
                   </Link>
                 )}
             </div>
-            {retention && <RetentionStatus offer={retention} />}
+            {!modern && retention && <RetentionStatus offer={retention} />}
             {confirm === "cancel" && (
               <div className="billing-confirm">
                 <h3 className="font-semibold">
                   Cancelar al terminar tu período
                 </h3>
                 <p className="my-3">
-                  Puedes conservar tu suscripción{cheaperPlans.length > 0 ? " o revisar un plan más económico" : ""}.
+                  {modern && 'Al terminar el período vuelves a Gratis con 10 pacientes activos. Conservas tus expedientes y recargas. '}Puedes conservar tu suscripción{cheaperPlans.length > 0 ? " o revisar un plan más económico" : ""}.
                   Si prefieres cancelar, puedes hacerlo aquí mismo.
                 </p>
-                {retention && <RetentionOffer offer={retention} busy={busy} onConfirm={ids => {
+                {!modern && retention && <RetentionOffer offer={retention} busy={busy} onConfirm={ids => {
                   const selection = JSON.stringify(ids);
                   if (retention.retry_operation_key) {
                     operation.current = retention.retry_operation_key;
@@ -397,6 +452,7 @@ export function MyPlanPage() {
             {confirm === "change" && (
               <div className="billing-confirm">
                 <h3 className="font-semibold">Cambiar plan</h3>
+                {modern ? <p>{selected?.name} · ${selected?.monthly_price} MXN al mes desde el {dateLabel(s?.period_end)}. Hoy no se realiza ningún cargo.</p> : <>
                 <div className="billing-inline">
                   <label className="admin-field">
                     Plan<select
@@ -437,6 +493,7 @@ export function MyPlanPage() {
                   mensual/anual se aplican al final del período pagado. Los
                   créditos ya asignados se conservan hasta su vencimiento.
                 </p>
+                </>}
                 <div className="billing-controls">
                   <button
                     className="admin-button"
@@ -458,7 +515,7 @@ export function MyPlanPage() {
             </div>
           </section>
           <section id="plan-payments" className="admin-card billing-section plan-payments-card">
-            <p className="billing-step">03 · Comprobantes</p>
+            {!modern && <p className="billing-step">03 · Comprobantes</p>}
             <h2>Historial de pagos</h2>
             {!data.payments.length
               ? <p className="admin-note">Aún no hay pagos registrados.</p>

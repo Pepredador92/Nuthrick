@@ -7,6 +7,6 @@ import '../../app/globals.css';
 createRoot(document.getElementById('root')!).render(
   <MemoryRouter>
     <div className="nuth-public-theme-control"><ThemeSwitcher compact /></div>
-    <RegistrationTrialWelcomeView endsAt={new Date(Date.now() + 30 * 86400000).toISOString()} />
+    <RegistrationTrialWelcomeView free={new URLSearchParams(location.search).has('free')} endsAt={new Date(Date.now() + 30 * 86400000).toISOString()} />
   </MemoryRouter>,
 );

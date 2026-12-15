@@ -1,5 +1,7 @@
 # Modelo de datos
 
+> **Transición en desarrollo local · 14/12/2026.** La transición incorpora las tablas privadas free_access_release y free_enrollments. La cartera añade ai_bonus_lots y desglosa importes en ai_credit_ledger. Ver [cartera de IA](business-model/03-creditos-ia.md) y [modelo comercial y estado de publicación](business-model/00-modelo-maestro.md).
+
 ## Tablas privadas
 
 | Tabla | Propósito | Propietario |

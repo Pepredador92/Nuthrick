@@ -6,7 +6,8 @@ import type { ClinicalBatchFeature } from '../../../supabase/functions/_shared/c
 import type { PesCompletion } from '../../../supabase/functions/_shared/pes-completion';
 import { supabase } from '@/src/lib/supabase';
 
-export type AIBalance = { available_credits: number; reserved_credits: number };
+export type CreditEstimate = {feature: string; average: number | null; ceiling: number | null};
+export type AIBalance = { estimates?: CreditEstimate[]; available_credits: number; reserved_credits: number };
 export type AIState = 'idle' | 'generating' | 'ready' | 'error' | 'insufficient' | 'uncertain';
 export const aiMessages: Record<string,string> = {
   unauthorized: 'Vuelve a iniciar sesión para retomar tu trabajo.',
@@ -52,7 +53,7 @@ export const aiMessages: Record<string,string> = {
 export async function getAIBalance(): Promise<AIBalance> {
   const { data, error } = await supabase.rpc('ai_balance');
   if (error || !data || !Number.isFinite(Number(data.available_credits)) || !Number.isFinite(Number(data.reserved_credits))) throw new Error('No se pudo consultar el saldo de IA.');
-  return { available_credits: Number(data.available_credits), reserved_credits: Number(data.reserved_credits) };
+  return { ...(Array.isArray(data.estimates) ? { estimates: data.estimates } : {}), available_credits: Number(data.available_credits), reserved_credits: Number(data.reserved_credits) };
 }
 export class AIRequestError extends Error {
   constructor(public code: string) { super(aiMessages[code] ?? 'No se pudo generar. Inténtalo más tarde.'); }

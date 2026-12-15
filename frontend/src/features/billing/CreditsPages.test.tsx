@@ -211,3 +211,21 @@ it("Live recargas are available without TEST account membership and never claim 
   fireEvent.click(buy);
   expect(screen.getByText("Elige tu recarga")).toBeInTheDocument();
 });
+
+it('shows temporary lots, reservations and server estimates without counting holds twice', async () => {
+  summary.balances = {
+    ...original.balances, available: 314, reserved: 1, bonus: 6,
+    lots: ['welcome','promotion','reward'].map(source => ({
+      source, available: 2, expires_at: '2031-04-12T18:00:00Z',
+    })),
+    estimates: [{feature: 'diet_draft', average: 0.27, ceiling: null}],
+  };
+  show(<MyCreditsPage />);
+  expect(await screen.findByText('314')).toBeInTheDocument();
+  for (const label of ['Bienvenida','Promoción','Recompensa']) expect(screen.getByText(label)).toBeInTheDocument();
+  expect(screen.getAllByText(/Vencen el/)).toHaveLength(3);
+  expect(screen.getByText(/1 en reserva/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Desglose del saldo y consumo'));
+  fireEvent.click(screen.getByText('Consumo estimado por solicitud'));
+  expect(screen.getByText(/0.27 créditos/)).toBeVisible();
+});

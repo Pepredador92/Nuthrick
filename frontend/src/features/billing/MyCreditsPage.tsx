@@ -1,3 +1,5 @@
+import "./account.css";
+import { CreditEstimates } from '@/src/components/ai/CreditEstimates';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { isSimulation } from '../simulator/state';
@@ -12,6 +14,11 @@ import {
 import "../admin/admin.css";
 import "./billing.css";
 import "./billingWorkspace.css";
+const sources = {welcome: 'Bienvenida', promotion: 'Promoción', reward: 'Recompensa'};
+const expiry = (date: string) => new Intl.DateTimeFormat('es-MX', {
+  dateStyle: 'medium', timeStyle: 'short',
+}).format(new Date(date));
+
 export function MyCreditsPage() {
   const [data, setData] = useState<MyCredits | null>(null),
     [error, setError] = useState(""),
@@ -26,7 +33,10 @@ export function MyCreditsPage() {
   const operation = useRef(crypto.randomUUID());
   const load = useCallback(() =>
     getMyCredits().then((d) => {
-      setData(d);
+      const end = d.balances.period_end;
+      setData(end && Date.parse(end) <= Date.now()
+        ? {...d, balances: {...d.balances, period_end: null}}
+        : d);
       setError("");
       return d;
     }).catch((e: Error) => {
@@ -36,9 +46,17 @@ export function MyCreditsPage() {
   useEffect(() => {
     void load();
     const refresh = () => { void load(); };
-    window.addEventListener("nuthrick:ai-consent-changed", refresh);
-    return () => window.removeEventListener("nuthrick:ai-consent-changed", refresh);
+    const events = ['nuthrick:ai-consent-changed', 'nuthrick:ai-balance', 'focus'];
+    events.forEach(event => window.addEventListener(event, refresh));
+    return () => events.forEach(event => window.removeEventListener(event, refresh));
   }, [load]);
+  useEffect(() => {
+    const dates = [data?.balances.period_end, ...(data?.balances.lots ?? []).map(lot => lot.expires_at)];
+    const next = Math.min(...dates.map(date => date ? Date.parse(date) : Infinity).filter(time => time > Date.now()));
+    if (!Number.isFinite(next)) return;
+    const timer = window.setTimeout(() => void load(), Math.min(next - Date.now() + 1000, 2147483647));
+    return () => window.clearTimeout(timer);
+  }, [data, load]);
   const returned = data?.purchases.find((p) => p.id === purchaseId);
   const confirmed = !!returned?.credited_at;
   const waiting = !!purchaseId && !confirmed &&
@@ -88,9 +106,12 @@ export function MyCreditsPage() {
       setBusy(false);
     }
   };
+  const nextExpiry = [data?.balances.included ? data.balances.period_end : null,
+    ...(data?.balances.lots ?? []).filter(l=>l.available>0).map(l=>l.expires_at)]
+    .filter((date):date is string=>!!date).sort((a,b)=>Date.parse(a)-Date.parse(b))[0];
   const canBuy = data?.enabled && data.eligible && (data.mode === "live" || data.test_eligible);
   return (
-    <div className="credits-workspace billing-workspace">
+    <div className="account-view billing-workspace">
       <header className="admin-heading billing-workspace-hero">
         <div>
           <p className="admin-eyebrow">CUENTA</p>
@@ -99,9 +120,8 @@ export function MyCreditsPage() {
         </div>
         <Link className="admin-link" to="/app/my-plan">Mi plan</Link>
       </header>
-      {data?.mode === "test" && <p className="billing-test">
-        Entorno de prueba · Los paquetes e importes TEST son provisionales. No
-        se realizan cobros reales.
+      {data?.mode === "test" && <p className="admin-note">
+        Modo de prueba · Sin cargos reales.
       </p>}
       {error && <p role="alert" className="admin-error">{error}</p>}
       {waiting && (
@@ -125,28 +145,59 @@ export function MyCreditsPage() {
       {!data && !error && <p>Cargando tus créditos…</p>}
       {data && (
         <>
-          <section className="admin-card billing-section credits-balance-card">
-            <p className="billing-step">01 · Saldo disponible</p>
-            <p className="admin-note">Disponibles</p>
-            <p className="credits-total">
-              {n(data.balances.available)} <span>créditos</span>
-            </p>
-            <dl className="billing-stats">
+          <section className="account-panel">
+            <div className="account-line"><div>
+              <h2>Saldo disponible</h2>
+              <p className="account-total">{n(data.balances.available)} <span>créditos</span></p>
+              {nextExpiry && <p>Próximo vencimiento · {new Date(nextExpiry).toLocaleDateString('es-MX',{dateStyle:'medium'})}</p>}
+            </div>
+            <div className="billing-controls">
+              <button
+                className="admin-button"
+                disabled={!canBuy || busy || !!data.pending} aria-expanded={showPackages && !data.pending}
+                onClick={() => setShowPackages(!showPackages)}
+              >
+                Recargar créditos
+              </button>
+              <button
+                className="admin-button secondary"
+                disabled={busy}
+                onClick={() => void load()}
+              >
+                Actualizar estado
+              </button>
+            </div>
+            </div>
+            <details><summary>Desglose del saldo y consumo</summary>
+            <dl className="account-breakdown">
               <div>
                 <dt>Incluidos este período</dt>
                 <dd>{n(data.balances.included)}</dd>
-                <small>Renovación: {dateLabel(data.balances.period_end)}</small>
+                <small>{data.balances.period_end
+                  ? 'Vencen el ' + expiry(data.balances.period_end) : 'Sin cuota mensual vigente'}</small>
               </div>
               <div>
-                <dt>Adicionales</dt>
+                <dt>Recargas y adicionales</dt>
                 <dd>{n(data.balances.additional)}</dd>
                 <small>Los créditos adicionales no vencen.</small>
               </div>
+              {data.balances.lots?.map((lot, index) => (
+                <div key={lot.source + lot.expires_at + index}>
+                  <dt>{sources[lot.source]}</dt>
+                  <dd>{n(lot.available)}</dd>
+                  <small>Vencen el {expiry(lot.expires_at)}</small>
+                </div>
+              ))}
             </dl>
+            {!!data.balances.reserved && <p className="admin-note" role="status">
+              {n(data.balances.reserved)} en reserva. Ya se descontaron del saldo disponible.
+            </p>}
             <p className="admin-note">
-              Primero se usan los créditos incluidos. Las recargas se conservan
-              al renovar tu plan.
+              Primero se usan los créditos que vencen antes. Las recargas se usan al final.
+              Al terminar cada solicitud se libera la parte de la reserva que no se utilizó.
             </p>
+            <CreditEstimates estimates={data.balances.estimates} available={data.balances.available} />
+            </details>
             {data.balances.debt > 0 && (
               <p role="status" className="billing-test">
                 Hay {n(data.balances.debt)}{" "}
@@ -160,26 +211,10 @@ export function MyCreditsPage() {
                 pausados; contacta a administración.
               </p>
             )}
-            <div className="billing-controls">
-              <button
-                className="admin-button"
-                disabled={!canBuy || busy}
-                onClick={() => setShowPackages(true)}
-              >
-                Recargar créditos
-              </button>
-              <button
-                className="admin-button secondary"
-                disabled={busy}
-                onClick={() => void load()}
-              >
-                Actualizar estado
-              </button>
-            </div>
             {!data.eligible
               ? (
                 <p className="admin-note">
-                  Para recargar necesitas un plan con IA y aceptar el aviso en
+                  Para recargar, revisa tu acceso y el aviso en
                   el menú de tu cuenta → Privacidad de IA.
                 </p>
               )
@@ -190,10 +225,6 @@ export function MyCreditsPage() {
                 </p>
               )
               : null}
-            <p className="admin-note mt-4">
-              La disponibilidad de funciones IA depende de tu plan y de su
-              habilitación en Nuthrick. Una recarga no activa esas funciones.
-            </p>
           </section>
           {data.pending && (
             <section className="admin-card billing-section credits-pending-card">
@@ -224,15 +255,15 @@ export function MyCreditsPage() {
             </section>
           )}
           {showPackages && canBuy && !data.pending && (
-            <section className="admin-card billing-section credits-packages-card">
-              <p className="billing-step">02 · Elige un paquete</p>
+            <section className="account-panel">
+
               <h2>Elige tu recarga{data.mode === "test" ? " TEST" : ""}</h2>
-              <div className="credits-packages">
+              <p>Pago único · Sin vencimiento · MXN</p><div>
                 {data.packages.map((p) => (
                   <button
                     type="button"
                     key={p.id}
-                    className={`credits-package ${
+                    className={`account-row recharge ${
                       selected === p.id ? "selected" : ""
                     }`}
                     aria-pressed={selected === p.id}
@@ -243,9 +274,8 @@ export function MyCreditsPage() {
                       operation.current = crypto.randomUUID();
                     }}
                   >
-                    {data.mode === "test" && <small>TEST</small>}
-                    <strong>{n(p.credits)} créditos</strong>
-                    <span>{p.name}</span>
+
+                    <strong>{p.name}</strong><span>{n(p.credits)} créditos</span>
                     {p.bonus_credits > 0 && (
                       <span>+{n(p.bonus_credits)} de regalo</span>
                     )}
@@ -309,8 +339,8 @@ export function MyCreditsPage() {
               )}
             </section>
           )}
-          <section id="credits-history" className="admin-card billing-section credits-history-card">
-            <p className="billing-step">03 · Consulta tus movimientos</p>
+          <section id="credits-history" className="account-panel">
+
             <h2>Recargas</h2>
             {!data.purchases.length
               ? <p className="admin-note">Aún no tienes recargas.</p>
@@ -369,7 +399,9 @@ export function MyCreditsPage() {
                     (h) => (
                       <li key={h.id}>
                         <span>
-                          {h.type === "PLAN_ALLOCATION"
+                          {h.type === "BONUS" && h.source ? sources[h.source]
+                            : h.type === "AI_COMPENSATION" ? "Reintegro de IA"
+                            : h.type === "PLAN_ALLOCATION"
                             ? "Asignación del plan"
                             : h.type === "ADMIN_ADJUSTMENT"
                             ? "Ajuste administrativo"
@@ -379,8 +411,8 @@ export function MyCreditsPage() {
                           <small>{dateLabel(h.created_at)}</small>
                         </span>
                         <strong>
-                          {h.included_delta + h.purchased_delta > 0 ? "+" : ""}
-                          {n(h.included_delta + h.purchased_delta)}
+                          {h.included_delta + h.purchased_delta + (h.bonus_delta ?? 0) > 0 ? "+" : ""}
+                          {n(h.included_delta + h.purchased_delta + (h.bonus_delta ?? 0))}
                         </strong>
                       </li>
                     ),

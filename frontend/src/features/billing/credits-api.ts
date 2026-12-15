@@ -39,6 +39,10 @@ export type MyCredits = {
   eligible: boolean;
   test_eligible: boolean;
   balances: {
+    estimates?: import('@/src/services/ai').CreditEstimate[];
+    bonus?: number;
+    reserved?: number;
+    lots?: {source: 'welcome'|'reward'|'promotion'; available: number; expires_at: string}[];
     included: number;
     additional: number;
     available: number;
@@ -59,6 +63,8 @@ export type MyCredits = {
     type: string;
     included_delta: number;
     purchased_delta: number;
+    bonus_delta?: number;
+    source?: 'welcome'|'reward'|'promotion' | null;
     credit_purchase_id: string | null;
     created_at: string;
   }[];

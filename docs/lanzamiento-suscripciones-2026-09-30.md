@@ -1,5 +1,7 @@
 # Preparación de venta de suscripciones — 30 de septiembre de 2026
 
+> **Transición en desarrollo local · 14/12/2026.** Este lanzamiento conserva la evidencia histórica de facturación. Ver [modelo comercial y estado de publicación](business-model/00-modelo-maestro.md).
+
 ## Decisión confirmada
 
 El usuario decidió aplazar el video y la revisión de permisos sensibles de Google. El lanzamiento no anunciará Agenda, Calendar ni correo Gmail como beneficios para todos los profesionales. La conexión personal existente y las funciones del producto se conservan; el correo interno de pagos sigue siendo un requisito operativo.

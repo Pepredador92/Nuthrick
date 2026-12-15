@@ -1,5 +1,7 @@
 # Ajustes comerciales — 2 de octubre de 2026
 
+> **Transición en desarrollo local · 14/12/2026.** Este corte histórico conserva precios y condiciones anteriores. Ver [modelo comercial y estado de publicación](business-model/00-modelo-maestro.md).
+
 ## Alcance y evidencia previa
 
 El piloto LIVE del 30 de septiembre ya verificó un cobro real de $349 MXN,

@@ -379,3 +379,63 @@ it("promotional amount display uses cents and respects normal-price fallback", (
   expect(hostedUrl("https://billing.stripe.com.evil.test/p", "portal"))
     .toBeNull();
 });
+
+it('shows permanent access and capacity without an expiry or subscription requirement', async () => {
+  rpc.mockImplementation(async (name: string) => ({
+    data: name === 'my_billing' ? {
+      ...summary, subscription: null,
+      access: { arrangement: 'free', plan_name: 'Nuthrick Gratis', status: 'active',
+        patient_usage: {active: 9, limit: 10}, values: {'ai.monthly_credits': 0} },
+    } : [], error: null,
+  }));
+  show(<MyPlanPage />);
+  expect(await screen.findByText('Nuthrick Gratis')).toBeInTheDocument();
+  expect(screen.getByText('Gratis sin vencimiento')).toBeInTheDocument();
+  expect(screen.getByText(/9 de 10 pacientes activos/)).toBeInTheDocument();
+  expect(screen.queryByText(/Elegir un plan|termina el/)).not.toBeInTheDocument();
+});
+
+it('offers monthly-only v2 plans to a Live account only when the server authorizes Checkout', async () => {
+  const aiPlus = {
+    ...plan,
+    id: '655e4d1b-c6f8-4f24-b0d5-3c4d96ee6236',
+    code: 'v2_plus',
+    name: 'AI Plus',
+    monthly_price: 149,
+    annual_price: null,
+    values: { ...plan.values, 'ai.monthly_credits': 25, 'patients.limit': 'unlimited' },
+  };
+  rpc.mockImplementation(async (name: string) => ({
+    data: name === 'my_billing' ? {
+      ...summary,
+      mode: 'live',
+      enabled: true,
+      test_eligible: false,
+      checkout_eligible: true,
+      subscription: null,
+      access: {
+        arrangement: 'free', plan_name: 'Nuthrick Gratis', status: 'active',
+        patient_usage: { active: 0, limit: 10 }, values: { 'ai.monthly_credits': 0 },
+      },
+      credits: { included: 0, additional: 0, available: 0 },
+    } : name === 'plan_catalog' ? [aiPlus] : null,
+    error: null,
+  }));
+  show(<MyPlanPage />);
+  const select = await screen.findByRole('button', { name: 'Elegir AI Plus' });
+  expect(screen.getByText(/Stripe realizará el cobro real cuando confirmes/)).toBeInTheDocument();
+  fireEvent.click(select);
+  expect(await screen.findByText(/Cobro real · La suscripción se renueva automáticamente cada mes/)).toBeInTheDocument();
+  expect(screen.queryByText(/Entorno de prueba, sin cargos reales/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Continuar al pago' })).toBeEnabled();
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it('welcomes a free account without a trial date and keeps both setup paths', async () => {
+  const { RegistrationTrialWelcomeView } = await import('./RegistrationTrialWelcome');
+  show(<RegistrationTrialWelcomeView free />);
+  expect(screen.getByText(/Nuthrick Gratis/)).toBeInTheDocument();
+  expect(screen.queryByText(/30 días|Activa hasta/)).not.toBeInTheDocument();
+  expect(screen.getByRole('link', {name: 'Configurar mi consulta'})).toHaveAttribute('href', '/app/consultation-templates/initial');
+  expect(screen.getByRole('link', {name: 'Configurar mi perfil profesional'})).toHaveAttribute('href', '/app/profile');
+});

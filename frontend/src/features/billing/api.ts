@@ -114,7 +114,7 @@ export type MyBilling = {
   access: Access;
   subscription: Subscription | null;
   payments: Payment[];
-  credits: { included: number; additional: number; available?: number; period_end?: string | null };
+  credits: { bonus?: number; reserved?: number; included: number; additional: number; available?: number; period_end?: string | null };
 };
 export type PreLiveCheck = {
   key: string;

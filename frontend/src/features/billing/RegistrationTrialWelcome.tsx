@@ -31,7 +31,7 @@ export function RegistrationTrialWelcome() {
         }
         if (current) setResult({ owner, trial });
       } catch {
-        if (current) setError('No pudimos confirmar tu prueba. Intenta nuevamente.');
+        if (current) setError('No pudimos activar tu espacio profesional. Intenta nuevamente.');
       }
     }
     void activate();
@@ -45,15 +45,16 @@ export function RegistrationTrialWelcome() {
   }
   const trial = result?.owner === owner ? result?.trial : undefined;
   if (trial?.state === 'expired') return <Navigate to="/app/my-plan" replace />;
-  if (!error && !trial?.ends_at) return <LoadingState label="Activando tu espacio profesional…" />;
+  if (!error && trial?.access !== 'free' && !trial?.ends_at) return <LoadingState label="Activando tu espacio profesional…" />;
 
-  return <RegistrationTrialWelcomeView endsAt={trial?.ends_at} error={error} onRetry={() => {
+  return <RegistrationTrialWelcomeView free={trial?.access === 'free'} endsAt={trial?.ends_at} error={error} onRetry={() => {
     setError('');
     setAttempt(value => value + 1);
   }} />;
 }
 
-export function RegistrationTrialWelcomeView({ endsAt, error = '', onRetry }: {
+export function RegistrationTrialWelcomeView({ free, endsAt, error = '', onRetry }: {
+  free?: boolean;
   endsAt?: string | null;
   error?: string;
   onRetry?: () => void;
@@ -66,8 +67,14 @@ export function RegistrationTrialWelcomeView({ endsAt, error = '', onRetry }: {
       </div> : <>
         <h1 className="trial-welcome-title mt-8">Bienvenido a <em>Nuthrick</em></h1>
         <p className="mt-4 text-sm leading-6">
+          {free ? <>
+            <strong>Nuthrick Gratis · Sin fecha de vencimiento</strong>
+            <span className="block">Atiende hasta 10 pacientes activos y conserva todos tus expedientes archivados. Sin tarjeta ni mensualidad.</span>
+            <span className="block">Las herramientas manuales están incluidas. La IA es opcional y utiliza créditos.</span>
+          </> : <>
           <strong>30 días gratis con el plan Profesional</strong>
           <span className="block">Activa hasta el <span className="underline underline-offset-4">{dateLabel(endsAt)}</span></span>
+          </>}
         </p>
         <p className="my-7 text-base leading-7 sm:my-9">Ya eres parte de quienes acompañan a sus pacientes de la forma correcta.</p>
         <h2 className="text-lg font-semibold">Te recomendamos empezar por personalizar tu consulta o configurar tu perfil profesional.</h2>

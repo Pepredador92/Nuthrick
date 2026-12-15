@@ -1,0 +1,56 @@
+.billing-workspace.account-view {
+  --paper:#fff; --ink:#173d37; --soft:#52706a; --line:#dbe8e3; --tint:#edf7f1; --accent:#087365;
+  max-width:840px; color:var(--ink); font-size:15px;
+}
+html[data-nuthrick-theme=night] .billing-workspace.account-view {
+  --paper:#112931; --ink:#edf8f7; --soft:#afc9c7; --line:#314b51; --tint:#1e4042; --accent:#83e5cc;
+}
+html .billing-workspace.account-view .billing-workspace-hero {
+  background:none; border:none; padding:8px 0 2px;
+}
+.account-view .billing-workspace-hero :is(.admin-eyebrow,.admin-description){display:none}
+.account-view .account-panel {
+  background:var(--paper); border:1px solid var(--line); padding:clamp(17px,3vw,30px);
+  border-radius:20px; margin-top:18px; box-shadow:0 9px 24px -21px #08383370;
+}
+.account-panel :is(h2,h3){font-weight:700;font-size:19px;letter-spacing:-.025em}
+.account-panel p,.account-panel small,.account-breakdown dt {color:var(--soft);line-height:1.55}
+.account-panel p {margin:5px 0}
+.account-panel .account-total {font-size:42px;color:var(--ink);font-weight:700;line-height:1.2;letter-spacing:-.04em}
+.account-total span{font-size:17px;letter-spacing:0;font-weight:500}
+.account-line{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.account-tag{font-size:13px;color:var(--accent);background:var(--tint);border-radius:20px;padding:4px 10px;font-weight:600}
+.account-panel > details,.account-options>div{border-top:1px solid var(--line);padding-top:20px;margin-top:22px}
+.account-panel summary,.account-panel .admin-link{color:var(--accent);font-weight:600;cursor:pointer}
+.account-breakdown>div,.account-row{display:grid;grid-template-columns:1.1fr 1fr 1fr 76px;align-items:center;gap:8px;border-top:1px solid var(--line);padding:15px 0;width:100%;text-align:left;font-variant-numeric:tabular-nums}
+.account-row>:last-child{text-align:center}
+.account-row b{text-align:right;font-weight:600}
+.account-row span:not(.account-tag){color:var(--soft)}
+.account-row.recharge{grid-template-columns:1fr 1fr 1fr;cursor:pointer;padding-inline:10px}
+.account-row.recharge b{text-align:right}
+.account-row.recharge:is(:hover,.selected){background:var(--tint);color:var(--accent);border-radius:8px}
+.account-row.recharge.selected{outline:2px solid var(--accent)}
+.recharge small,.recharge span:nth-child(3){grid-column:1/-1}
+.account-breakdown>div{grid-template-columns:2fr 1fr 2fr;padding-block:10px}
+.account-breakdown small{text-align:right}
+.account-options>div>p,.account-panel>details>summary{margin-bottom:12px}
+.account-panel>details:not([open])>summary{margin:0}
+.account-panel .plan-actions-card:has(.billing-controls:empty){display:none}
+.account-panel .billing-controls{margin-top:10px}
+@media(max-width:590px){
+  .account-row:not(.recharge){grid-template-columns:1fr auto;gap:4px}
+  .account-row:not(.recharge)>span:nth-child(2){grid-area:2/1;font-size:13px}
+  .account-row:not(.recharge)>:last-child{text-align:right;justify-self:end}
+  .account-breakdown>div{grid-template-columns:1fr auto}
+  .account-breakdown small{grid-column:1/-1;text-align:left}
+  .account-row.recharge{font-size:13px;grid-template-columns:.8fr 1.1fr auto;padding:14px 4px}
+}
+html[data-nuthrick-theme] .billing-workspace.account-view .billing-workspace-hero,
+html[data-nuthrick-theme] .billing-workspace.account-view .account-panel .plan-actions-card {
+  background:transparent; border:0; padding-inline:0; box-shadow:none;
+}
+.account-view .account-panel .billing-controls{margin-bottom:0}
+.account-view .account-panel .billing-controls button.secondary,
+.account-view .billing-workspace-hero button.secondary{background:transparent;color:var(--ink);border-color:var(--line)}
+.account-view .account-panel .account-row button{min-height:36px}
+.account-view .account-panel .plan-actions-card{margin:10px 0 0;padding-block:0}

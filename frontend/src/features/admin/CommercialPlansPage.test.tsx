@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CommercialPlansPage } from "./CommercialPlansPage";
@@ -42,6 +42,24 @@ it("reads the public projection and toggles independently configured prices", as
   fireEvent.click(screen.getByRole("button", { name: "Anual" }));
   expect(screen.getByText("$3,490")).toBeInTheDocument();
   expect(screen.getByText(/10 créditos incluidos por mes/)).toBeInTheDocument();
+});
+it("keeps a monthly-only plan selectable and priced monthly beside legacy annual plans", async () => {
+  const monthlyOnly = {
+    ...plan,
+    id: "v2-plus",
+    name: "AI Plus",
+    monthly_price: 149,
+    annual_price: null,
+  };
+  rpc.mockResolvedValue({ data: [plan, monthlyOnly], error: null });
+  show();
+  const heading = await screen.findByRole("heading", { name: "AI Plus" });
+  fireEvent.click(screen.getByRole("button", { name: "Anual" }));
+  const card = heading.closest("section");
+  expect(card).not.toBeNull();
+  expect(within(card!).getByText("$149")).toBeInTheDocument();
+  expect(within(card!).getByText(/MXN \/ mes · Solo mensual/)).toBeInTheDocument();
+  expect(screen.getByText("$3,490")).toBeInTheDocument();
 });
 it.each([["ai.consultation_support", "Objetivos de consulta"], ["ai.patient_instructions", "Indicaciones del paciente"]])("advertises %s only when granted", async (feature, label) => {
   rpc.mockResolvedValue({
