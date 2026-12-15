@@ -1,8 +1,8 @@
 # Nuthrick · Modelo de negocio
 
-Versión de trabajo 1.2 · 14 de diciembre de 2026 · Responsable de aprobación comercial: José Olmedo.
-Fuente: Documento maestro comercial v1.0 del 14 de diciembre. Base técnica: main fb6330a.
-Estado: fases 0 a 3 validadas localmente, incluida compatibilidad con el nuevo catálogo mensual. La suite de interfaz reporta 1,582 pruebas aprobadas. El catálogo de Stripe Live está preparado, pero aún no está conectado ni visible en la aplicación. La inspección de producción fue de solo lectura; publicación pendiente.
+Versión de trabajo 1.3 · 15 de diciembre de 2026 · Responsable de aprobación comercial: José Olmedo.
+Fuente: Documento maestro comercial v1.0 del 14 de diciembre. Base técnica: main a7f4baa.
+Estado: fases 0 a 3 integradas en producción. Los siete precios Live v2 están vinculados y verificados con Stripe; Checkout público y compras Live de recargas siguen cerrados. La interfaz publica la sincronización administrativa de precios. La IA Live continúa bloqueada por discrepancias en la política del piloto. No se realizó un nuevo cargo.
 
 ## Decisión y alcance
 
@@ -24,7 +24,7 @@ Las recargas se conservan sin vencimiento. La oferta de $99 pasaría de 100 a 10
 | 0. Auditoría | [Inventario y decisiones](01-auditoria.md). Conciliación directa de Stripe pendiente. |
 | 1. Gratis | [Acceso y transición](02-acceso-gratuito.md). Alta verificada, cupo concurrente, archivo, aislamiento y reversión. |
 | 2. Cartera | [Reglas y pruebas locales](03-creditos-ia.md). Un registro contable. Reservar, liquidar y devolver sobrantes una vez. Priorizar el vencimiento próximo y proteger compras. |
-| 3. Cobros | [Ensayo local y catálogo](04-facturacion.md). Recargas independientes, Expansión y membresías excluyentes. Pago firmado y conciliado en TEST, piloto LIVE autorizado y cancelación sin pérdida. Los objetos LIVE nuevos están creados; falta integrarlos al catálogo de la aplicación y completar la prueba de compra autorizada. |
+| 3. Cobros | [Ensayo local y catálogo](04-facturacion.md). Recargas independientes, Expansión y membresías excluyentes. Pago firmado y conciliado en TEST, piloto LIVE autorizado y cancelación sin pérdida. El catálogo v2 y sus siete mappings Live están desplegados y verificados; faltan revisar los controles IA y realizar el piloto de compra con el usuario presente. Checkout continúa cerrado. |
 | 4. Bienvenida | Cinco créditos por verificación y cinco por configuración, una vez por profesional. Permitir caso ficticio. |
 | 5. Relanzamiento | Alinear landing, precios, ayuda, correos, términos, administración, medición y simulador. Validar alta por ambos canales antes de activar públicamente. |
 | 6. Growth | Piloto voluntario de 20 profesionales, 10 guiones y dos retos al mes. Revisar URL, derechos, difusión y permanencia a 30 días. |
