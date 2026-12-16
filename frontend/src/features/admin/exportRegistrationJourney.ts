@@ -3,7 +3,7 @@ import { DocumentLayout, documentColors, documentRgb } from '../../../../supabas
 import { drawDocumentFooters } from '../../../../supabase/functions/agenda/document-letterhead';
 import {
   clickMetrics, dayLabel, funnelMetrics, funnelNote, dailyLines, dailyTableLines, localInstant, number, percentage,
-  landingChannels, landingChartDays, landingConversionNote, landingFunnel, landingUnmeasuredNote, registrationExportPeriod, registrationTrialRows, reportTitle, trackingNote, type RegistrationStats,
+  landingActivityTables, landingChannels, landingChartDays, landingConversionNote, landingFunnel, landingUnmeasuredNote, registrationExportPeriod, registrationTrialRows, reportTitle, trackingNote, type RegistrationStats,
 } from './registrationJourneyMetrics';
 import { metaReportNote, pesos, summarizeMetaAds, type MetaAdsReport } from './metaAdsReport';
 
@@ -98,6 +98,7 @@ function reportData(stats: RegistrationStats, generatedAt: Date, meta?: MetaAdsR
       widths: [.22, .26, .26, .26],
       rows: landingDaily.map(day => [day.day, ...dailyLines(landingDaily, true).map(series => day[series.key] == null ? '—' : number(day[series.key]!))]),
     },
+    ...landingActivityTables(landing),
   ] : [];
   const totals = meta ? summarizeMetaAds(meta) : null;
   const metaTable: Table | null = meta && totals ? {
@@ -273,7 +274,7 @@ export async function buildRegistrationJourneyPdf(stats: RegistrationStats, gene
   }
   if (report.landingTables.length) {
     layout.newPage();
-    const [funnel, channels, daily] = report.landingTables;
+    const [funnel, channels, daily, ...activity] = report.landingTables;
     drawTable(layout, funnel);
     drawTable(layout, channels);
     const note = layout.lines(stats.landing?.since ? landingConversionNote : landingUnmeasuredNote, layout.width, 8);
@@ -281,6 +282,7 @@ export async function buildRegistrationJourneyPdf(stats: RegistrationStats, gene
     layout.y += note.length * 4 + 4;
     drawDailyChart(layout, report.landingDaily, true);
     drawTable(layout, daily);
+    for (const table of activity) drawTable(layout, table);
   }
   if (report.metaTable) {
     layout.newPage();

@@ -4,6 +4,7 @@ type Activity = { kind: RegistrationKind; clicks: number; sessions: number };
 type PlanActivity = { id: string; name: string; clicks: number; sessions: number; monthly: number; annual: number; confirmed: number };
 type Day = { day: string; landing: number; starts?: number; plans: number; registered?: number; landingSessions?: number; startClicks?: number };
 export type LandingEntryMetrics = {
+  interests?: Record<string, number>; adoption?: Record<string, number>; purchases?: Record<string, number>;
   since: string | null;
   landingSessions: number;
   measuredSessions: number;
@@ -173,4 +174,27 @@ export function registrationTrialRows(trial: RegistrationTrialMetrics) {
     ['Clics de selección de membresía (histórico)', number(trial.plan_clicks)],
     ['Cuentas del modelo anterior que contrataron', number(trial.paid)],
   ] as const;
+}
+
+const interests = {
+  video: 'Reprodujeron el video', weight: 'Caso de peso', energy: 'Caso de cansancio',
+  prenatal: 'Caso de embarazo', diabetes: 'Caso de diabetes', interviews: 'Vieron entrevistas',
+  review: 'Vieron revisión clínica', evaluation: 'Vieron evaluación', link: 'Vieron Super Link',
+  workshop: 'Vieron Taller de dietas', practice: 'Vieron organización', costs: 'Vieron acceso y costos',
+};
+const adoption = {
+  accounts: 'Registros gratuitos', profiles: 'Completaron su perfil', patients: 'Registraron un paciente',
+  consultations: 'Completaron una consulta', ai: 'Utilizaron IA',
+};
+const purchases = { topups: 'Primera recarga acreditada', expansions: 'Primera Expansión pagada' };
+
+export function landingActivityTables(landing: LandingEntryMetrics) {
+  return [
+    { title: 'Contenido explorado', unit: 'Sesiones', labels: interests, data: landing.interests },
+    { title: 'Altas del periodo y su avance', unit: 'Cuentas', labels: adoption, data: landing.adoption },
+    { title: 'Primeras compras en vivo · todas las cuentas', unit: 'Cuentas', labels: purchases, data: landing.purchases },
+  ].flatMap(({ title, unit, labels, data }) => data ? [{
+    title, headings: ['Actividad', unit], widths: [.76, .24],
+    rows: Object.entries(labels).map(([key, label]) => [label, number(data[key] ?? 0)]),
+  }] : []);
 }

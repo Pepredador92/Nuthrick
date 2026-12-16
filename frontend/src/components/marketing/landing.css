@@ -1392,3 +1392,51 @@ html[data-nuthrick-theme='night'] .landing-discovery .landing-closing .landing-e
       linear-gradient(180deg,#0003,#0001 45%,#0004);
   }
 }
+
+/* Free access and consultation stories */
+.landing-hero-description strong { background:#d9eea7; color:#173f39; padding:1px 4px; border-radius:5px; }
+.access-perks { display:flex; flex-wrap:wrap; gap:6px 14px; padding:0; list-style:none; margin:18px 0 0; font-size:14px; }
+.access-perks li, .story-nav button { display:flex; align-items:center; gap:5px; }
+.landing-consultation-story-intro p, .landing-discovery .story-end { text-align:center; margin:18px auto 0; line-height:1.55; }
+.story-options, .story-nav { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; margin:22px auto; }
+.story-options button, .story-nav button { padding:10px 16px; font-size:14px; font-weight:600; border-radius:24px; border:1px solid var(--consultation-link); cursor:pointer; line-height:1.35; }
+.story-options button { background:var(--consultation-panel); color:var(--consultation-panel-text); }
+.story-options button[aria-pressed=true], .story-nav button { color:#faffee; background:#154637; border-color:#a7cd68; box-shadow:0 6px 16px #123c3022; }
+.story-options button:hover, .story-nav button:hover { outline:2px solid var(--consultation-link); outline-offset:2px; }
+html[data-nuthrick-theme='night'] :is(.story-options button[aria-pressed=true],.story-nav button) { background:#d9eea7; color:#183727; }
+.landing-consultation-stage .landing-consultation-speech { grid-column:2; grid-row:1; font-size:clamp(16px,2vw,24px); line-height:1.24; }
+.landing-consultation-stage .landing-consultation-questions { grid-column:1; grid-row:1; font-size:clamp(14px,1.4vw,17px); line-height:1.38; }
+.landing-consultation-stage { grid-template-rows:minmax(150px,auto) auto; }
+@media (prefers-reduced-motion:no-preference) {
+  .landing-consultation-speech, .landing-consultation-questions, .landing-consultation-steps { animation:story-arrive .35s ease-out backwards; }
+  .landing-consultation-questions { animation-delay:.38s; }
+  .landing-consultation-steps { animation-delay:.65s; }
+  @keyframes story-arrive { from {opacity:0;transform:translateY(8px) scale(.96)} }
+}
+.access-summary { text-align:center; }
+.access-offers { display:grid; grid-template-columns:1.12fr 1fr 1fr; gap:16px; margin:36px auto 18px; text-align:left; }
+.access-offers article, .access-bonus { background:#fffef8; color:#183d32; border:1px solid #b6cebd; border-radius:24px; padding:clamp(20px,2.6vw,34px); box-shadow:0 12px 30px #123b2910; }
+.access-offers article:first-child { background:#173f39; color:#fffef8; }
+.access-offers article:first-child :is(svg,strong) { color:#d9eea7; }
+.access-summary h3 { font-size:20px; margin-top:12px; font-weight:600; }
+.access-summary strong { display:block; font-size:clamp(22px,2vw,30px); margin:10px 0; letter-spacing:-.035em; }
+.access-summary article p { line-height:1.55; }
+.access-bonus { background:#e6f2ff; color:#163f70; border-color:#c0d7ef; margin-bottom:26px; }
+.access-bonus svg { margin:auto; }
+.access-bonus ol { position:relative; display:grid; grid-template-columns:1fr 1fr; margin:22px auto 16px; max-width:660px; padding:0; list-style:none; }
+.access-bonus ol::before { content:''; position:absolute; top:7px; left:25%; right:25%; border-top:2px dashed #6198cd; }
+.access-bonus li { position:relative; padding:0 6px; line-height:1.3; }
+.access-bonus li::before { content:''; display:block; margin:auto; border-radius:50%; width:16px; height:16px; border:4px solid #2265ad; background:#fff; }
+.access-bonus li:first-child::before { background:#2265ad; }
+.access-summary .landing-google-action { margin-inline:auto; align-items:center; }
+html[data-nuthrick-theme='night'] .access-offers article:not(:first-child) { background:#172f29; color:#fffef8; border-color:#466356; }
+html[data-nuthrick-theme='night'] .access-offers article:first-child { border-color:#d9eea7; }
+html[data-nuthrick-theme='night'] .access-bonus { background:#152f47; color:#d8edff; border-color:#346695; }
+@media (max-width:760px) {
+  .access-perks { justify-content:center; }
+  .access-offers { grid-template-columns:1fr; }
+  .story-options { display:grid; grid-template-columns:1fr 1fr; }
+  .story-options button { padding:9px; border-radius:15px; font-size:13px; }
+  .landing-consultation-stage { grid-template-rows:minmax(210px,auto) auto; }
+  .access-bonus li { font-size:14px; }
+}

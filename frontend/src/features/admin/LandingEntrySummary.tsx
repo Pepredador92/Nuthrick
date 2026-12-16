@@ -1,5 +1,5 @@
 import {
-  landingChannels, landingConversionNote, landingFunnel, landingUnmeasuredNote, localInstant, number, percentage, type LandingEntryMetrics,
+  landingActivityTables, landingChannels, landingConversionNote, landingFunnel, landingUnmeasuredNote, localInstant, number, percentage, type LandingEntryMetrics,
 } from './registrationJourneyMetrics';
 
 export function LandingEntrySummary({ landing }: { landing: LandingEntryMetrics | undefined }) {
@@ -44,5 +44,12 @@ export function LandingEntrySummary({ landing }: { landing: LandingEntryMetrics 
       <p className="admin-note">{landing.since
         ? `Primera acción medida el ${localInstant.format(new Date(landing.since))} · ${landingConversionNote}`
         : landingUnmeasuredNote}</p>
+      <div className="journey-current-breakdown">{landingActivityTables(landing).map(table => <section key={table.title}>
+        <h4>{table.title}</h4><div className="journey-table-wrap"><table>
+          <thead><tr>{table.headings.map(label => <th key={label}>{label}</th>)}</tr></thead>
+          <tbody>{table.rows.map(([label,value]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td></tr>)}</tbody>
+        </table></div>
+      </section>)}</div>
+      {landing.interests && <p className="admin-note">Cada caso cuenta al elegirlo o avanzar. Una sesión puede explorar varios contenidos. Las altas incluyen registros sin atribución y excluyen las cuentas migradas. Las compras cuentan el primer pago de cada tipo, sin renovaciones.</p>}
   </>;
 }

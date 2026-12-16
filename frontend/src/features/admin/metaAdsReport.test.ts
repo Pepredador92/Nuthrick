@@ -29,12 +29,17 @@ describe('reporte de anuncios de Meta', () => {
       landing: {
         since: '2026-12-08T18:00:00Z', landingSessions: 1, measuredSessions: 1, registrationSessions: 1,
         activatedSessions: 1, firstConsultationSessions: 0,
+        interests: { video: 3, energy: 2 }, adoption: { profiles: 1 }, purchases: { expansions: 1 },
         channels: [{ kind: 'landing_google_click', sessions: 1, clicks: 2 }], daily: [],
       },
     };
     const text = registrationJourneyText(stats, new Date('2026-12-08T18:00:00Z'), parseMetaAdsCsv([headers, row].join('\n')));
     expect(text).toContain('Continuar con Google\t1\t2');
     expect(text).toContain('Registrarte con correo\t0\t0');
+    expect(text).toContain('Reprodujeron el video\t3');
+    expect(text).toContain('Caso de cansancio\t2');
+    expect(text).toContain('Completaron su perfil\t1');
+    expect(text).toContain('Primera Expansión pagada\t1');
     expect(text).toContain('Meta Ads · Periodo del CSV 2026-11-08 a 2026-12-07');
     expect(text).toContain('Los clics de Meta no equivalen a sesiones');
   });

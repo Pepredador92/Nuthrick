@@ -85,7 +85,7 @@ function ClinicalDiagram() {
       <article className="lc-clinical-source"><span className="lc-source-icon"><MessageCircle size={19} /></span><div><strong>Entrevista nutricional</strong><p>Hábitos alimentarios · dificultades · estilo de vida</p></div><span className="lc-source-detail">Lo que cuenta tu paciente</span></article>
       <article className="lc-clinical-source"><span className="lc-source-icon"><Activity size={19} /></span><div><strong>Evaluación nutricional</strong><p>Mediciones · resultados · hallazgos clínicos</p></div><span className="lc-source-detail">Lo que observas y mides</span></article>
     </div>
-    <div className="lc-ai-analysis"><span className="lc-ai-icon"><Sparkles size={21} aria-hidden="true" /></span><div><small>APOYO PARA TU REVISIÓN</small><strong>Apoyo de IA para tu análisis</strong></div></div>
+    <div className="lc-ai-analysis"><span className="lc-ai-icon"><Sparkles size={21} aria-hidden="true" /></span><div><small>USO OPCIONAL · CON CRÉDITOS</small><strong>Apoyo de IA para tu análisis</strong></div></div>
     <div className="lc-proposals" aria-label="Elementos de la revisión clínica">
       {proposals.map(({ title, text, Icon, tone }) => <article className="lc-proposal" data-tone={tone} key={title}>
         <span className="lc-proposal-icon"><Icon size={17} aria-hidden="true" /></span><strong>{title}</strong><p>{text}</p>
@@ -154,35 +154,35 @@ function WorkshopIllustration() {
 export function LandingCapabilities() {
   return <section id="caracteristicas" className="landing-section lc-section" aria-labelledby="lc-title">
     <div className="landing-shell">
-      <header className="lc-section-heading"><p className="landing-eyebrow">Herramientas para tu consulta</p><h2 id="lc-title">Todo lo que puedes hacer con Nuthrick</h2></header>
+      <header className="lc-section-heading"><p className="landing-eyebrow">Herramientas para tu consulta</p><h2 id="lc-title">Todo lo que hay detrás de una buena consulta.</h2></header>
       <div className="lc-layout">
         <article className="lc-feature lc-feature--interviews">
-          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>01</span> ENTREVISTAS ESPECIALIZADAS</p><h3>Una consulta diseñada para cada tipo de paciente.</h3><p>Usa plantillas con preguntas para distintos perfiles o crea una copia y adáptala a tu manera de consultar.</p></div><span className="lc-feature-icon"><ClipboardList size={22} /></span></div>
+          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>01</span> ENTREVISTAS ESPECIALIZADAS</p><h3>Cada paciente tiene una historia diferente.</h3><p>Usa plantillas con preguntas para distintos perfiles o crea una copia y adáptala a tu manera de consultar.</p></div><span className="lc-feature-icon"><ClipboardList size={22} /></span></div>
           <InterviewIllustration />
         </article>
 
         <article className="lc-feature lc-feature--clinical">
-          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>02</span> REVISIÓN CLÍNICA</p><h3>Así es como Nuthrick te ayuda con lo que descubriste en consulta.</h3></div><span className="lc-feature-icon"><Sparkles size={22} /></span></div>
+          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>02</span> REVISIÓN CLÍNICA</p><h3>Una segunda mirada a tu consulta.</h3><p>La IA puede señalar puntos importantes y proponer diagnósticos nutricionales, objetivos, estrategias e indicaciones. Tú decides qué utilizar, modificar o descartar.</p></div><span className="lc-feature-icon"><Sparkles size={22} /></span></div>
           <ClinicalDiagram />
         </article>
 
         <article className="lc-feature lc-feature--evaluation">
-          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>03</span> EVALUACIÓN Y EVOLUCIÓN</p><h3>No todos tus pacientes progresan de la misma manera.</h3><p>Revisa mediciones, cálculos y gráficas que corresponden a cada perfil. Observa más que el peso y el porcentaje de grasa.</p></div><span className="lc-feature-icon"><Activity size={22} /></span></div>
+          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>03</span> EVALUACIÓN Y EVOLUCIÓN</p><h3>Hay avances que la báscula no puede mostrarte.</h3><p>Revisa mediciones, cálculos y gráficas que corresponden a cada perfil. Observa más que el peso y el porcentaje de grasa.</p></div><span className="lc-feature-icon"><Activity size={22} /></span></div>
           <EvaluationIllustration />
         </article>
 
         <article className="lc-feature lc-feature--superlink">
-          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>04</span> SUPER LINK</p><h3>Todo lo que trabajaron en consulta, en un solo enlace.</h3><p>Comparte indicaciones, estrategias, plan y resultados para que tu paciente los consulte desde un mismo enlace, sin instalar una aplicación.</p></div><span className="lc-feature-icon"><Link2 size={22} /></span></div>
+          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>04</span> SUPER LINK</p><h3>Que tu paciente sepa qué hacer al salir de la consulta.</h3><p>Comparte indicaciones, estrategias, suplementación, plan y resultados para que tu paciente los consulte desde un mismo enlace, sin instalar una aplicación.</p></div><span className="lc-feature-icon"><Link2 size={22} /></span></div>
           <SharedLinkDiagram />
         </article>
 
         <article className="lc-feature lc-feature--workshop">
-          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>05</span> TALLER DE DIETAS</p><h3>Construye tus planes de alimentación a tu manera.</h3><p>Distribuye equivalentes, organiza los tiempos de comida y ajusta ingredientes y recetas hasta adaptarlos a las necesidades de tu paciente.</p></div><span className="lc-feature-icon"><Utensils size={22} /></span></div>
+          <div className="lc-feature-heading"><div><p className="lc-kicker"><span>05</span> TALLER DE DIETAS</p><h3>Crea menús personalizados en segundos.</h3><p>Genera un plan basado en el SMAE con los datos de la consulta. Ajusta equivalentes, porciones, ingredientes y recetas antes de compartirlo.</p></div><span className="lc-feature-icon"><Utensils size={22} /></span></div>
           <WorkshopIllustration />
         </article>
 
         <section className="lc-practice" aria-labelledby="lc-practice-title">
-          <div className="lc-practice-copy"><p className="lc-kicker"><span>06</span> ORGANIZACIÓN DEL CONSULTORIO</p><h3 id="lc-practice-title">Que ningún detalle de tu consulta se pierda.</h3><p>Retoma lo que trabajaste con cada paciente y mantén organizada la información de tu consultorio:</p></div>
+          <div className="lc-practice-copy"><p className="lc-kicker"><span>06</span> ORGANIZACIÓN DEL CONSULTORIO</p><h3 id="lc-practice-title">Dedícale más tiempo a tus pacientes.</h3><p>Retoma lo que trabajaste con cada paciente y mantén organizada la información de tu consultorio:</p></div>
           <ul className="lc-tools">{tools.map(({ label, Icon }) => <li key={label}><span><Icon size={20} aria-hidden="true" /></span><strong>{label}</strong></li>)}</ul>
         </section>
       </div>

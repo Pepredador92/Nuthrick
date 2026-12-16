@@ -57,7 +57,7 @@ if (process.env.VERCEL === "1" || process.env.NITRO_PRESET === "vercel") {
       assert.ok(html.includes("<html"), `HTML document missing for ${path}`);
       if (path === '/') {
         assert.equal((html.match(/<h1\b/g) || []).length, 1, 'Exactly one server-rendered H1');
-        assert.ok(html.includes('Descubre lo que tu paciente necesita,'), 'Positioning must be in initial HTML');
+        assert.ok(html.includes('Tu consulta vale'), 'Positioning must be in initial HTML');
         assert.ok(html.includes('Continuar con Google') && /href="\/register"[^>]*>Registrarte con correo<\//.test(html), 'Landing registration options must be in initial HTML');
         assert.ok(html.includes('Usamos seudónimos y retratos ilustrativos'), 'Testimonial identity notice must be in initial HTML');
         assert.ok(html.includes('href="#caracteristicas"') && html.includes('id="caracteristicas"'), 'Landing must link to the capabilities');

@@ -111,8 +111,8 @@ export function LandingTestimonials() {
         <div className="landing-testimonials-heading">
           <div>
             <p className="landing-eyebrow">Experiencias de nutriólogos</p>
-            <h2 id="landing-testimonials-title">Más nutriólogos como tú ya están consultando diferente.</h2>
-            <p>Ellos enfrentan retos como los tuyos y ya notan la diferencia en sus consultas.</p>
+            <h2 id="landing-testimonials-title">Hay nutriólogos que ya están consultando diferente.</h2>
+            <p>Descubre qué ha cambiado en su manera de atender a sus pacientes.</p>
             <p className="landing-testimonials-note">Usamos seudónimos y retratos ilustrativos para proteger la identidad de quienes compartieron su experiencia. Las estrellas son decorativas.</p>
           </div>
           <div className="landing-testimonials-controls" aria-label="Controles de experiencias">

@@ -122,3 +122,20 @@ function sendAnalytics(body: Record<string, unknown>, accessToken?: string) {
     }).catch(() => undefined);
   } catch { /* Keep telemetry independent of registration and checkout. */ }
 }
+
+// Separate from registration, attribution and Meta. Only public section codes are accepted.
+export async function trackLandingInterest(key: 'weight' | 'energy' | 'prenatal' | 'diabetes' | 'video' |
+  'interviews' | 'review' | 'evaluation' | 'link' | 'workshop' | 'practice' | 'costs') {
+  if (typeof window === 'undefined' || isSimulation() || !globalThis.crypto?.randomUUID) return;
+  try {
+    const { supabase, hasSupabaseConfig } = await import('@/src/lib/supabase');
+    if (!hasSupabaseConfig) return;
+    const args = { p_session: sessionId(), p_interest: key };
+    const result = await supabase.rpc('record_landing_interest', args);
+    // A quick interaction can reach the database before the initial visit.
+    if (!result.error && result.data === false) {
+      await new Promise(resolve => setTimeout(resolve, 1800));
+      await supabase.rpc('record_landing_interest', args);
+    }
+  } catch { /* Optional analytics must never interrupt navigation. */ }
+}

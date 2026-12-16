@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { SITE_ORIGIN } from './site';
 
 const title = 'Software para nutriólogos | Nuthrick';
-const description = 'Cuida tu consulta y tu tiempo. Organiza expedientes, cálculos, planes de alimentación y seguimiento con Nuthrick, software creado por un nutriólogo.';
+const description = 'Organiza tus consultas, crea planes de alimentación y acompaña a tus pacientes con Nuthrick. Gratis hasta 10 pacientes activos, con IA opcional por créditos.';
 
 export const productMetadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),

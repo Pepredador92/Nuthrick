@@ -12,7 +12,7 @@ describe('LandingPage', () => {
   it('renders its positioning and creator in the initial HTML without a router or auth', () => {
     const html = renderToString(<LandingPage />);
     expect(html).toContain('Software para nutriólogos');
-    expect(html).toContain('Descubre lo que tu paciente necesita');
+    expect(html).toContain('Tu consulta vale');
     expect(html).not.toContain('Acompaña a tus pacientes con calidad');
     expect(html).toContain('Continuar con Google');
     expect(html).not.toContain('Comenzar gratis');
@@ -24,8 +24,8 @@ describe('LandingPage', () => {
   it('keeps a concise creator introduction without invented counts', () => {
     render(<LandingPage />);
     const founder = screen.getByRole('region', { name: /Creado por un nutriólogo\.\s*Para nutriólogos\./ });
-    expect(founder).toHaveTextContent('quien mejor entiende lo que necesitas en consulta');
-    expect(founder).not.toHaveTextContent('José Olmedo');
+    expect(founder).toHaveTextContent('Creé Nuthrick');
+    expect(founder).toHaveTextContent('José Olmedo');
     expect(within(founder).getByRole('img')).toHaveAttribute('src', '/images/jose-olmedo-nuthrick-1280.webp');
     expect(document.body.textContent).not.toMatch(/50 nutriólogos|NFC|código QR/);
     const banner = screen.getByRole('banner', { name: 'Encabezado de Nuthrick' });
@@ -42,7 +42,7 @@ describe('LandingPage', () => {
     fireEvent.click(within(nav).getByRole('link', { name: 'Quién lo creó' }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     const googleButtons = screen.getAllByRole('button', { name: 'Continuar con Google' });
-    expect(googleButtons).toHaveLength(3);
+    expect(googleButtons).toHaveLength(4);
     expect(googleButtons.every(button => button.querySelector('.landing-google-mark'))).toBe(true);
     expect(screen.getAllByRole('link', { name: 'Acceso y costos' }).every(link => link.getAttribute('href') === '/planes')).toBe(true);
     expect(screen.getByRole('banner', { name: 'Encabezado de Nuthrick' })).toBeInTheDocument();
@@ -51,7 +51,7 @@ describe('LandingPage', () => {
 
   it('renders six testimonials with identities protected by labeled pseudonyms and portraits', () => {
     render(<LandingPage />);
-    const section = screen.getByRole('region', { name: /Más nutriólogos como tú/ });
+    const section = screen.getByRole('region', { name: /Hay nutriólogos/ });
     expect(within(section).getAllByRole('article')).toHaveLength(6);
     expect(within(section).getByText(/Usamos seudónimos y retratos ilustrativos/)).toBeVisible();
     expect(within(section).getAllByText('Seudónimo').filter(label => !label.closest('[aria-hidden]'))).toHaveLength(6);
@@ -61,7 +61,7 @@ describe('LandingPage', () => {
 
   it('offers a captioned welcome video with on-demand playback', () => {
     render(<LandingPage />);
-    const hero = screen.getByRole('region', { name: /Descubre lo que tu paciente necesita/ });
+    const hero = screen.getByRole('region', { name: /Tu consulta vale/ });
     expect(within(hero).getByRole('button', { name: 'Continuar con Google' })).toBeInTheDocument();
     expect(within(hero).queryByRole('link', { name: 'Ver cómo funciona' })).not.toBeInTheDocument();
     expect(within(hero).getByRole('link', { name: 'Registrarte con correo' })).toHaveAttribute('href', '/register');
@@ -79,12 +79,13 @@ describe('LandingPage', () => {
 
   it('shows the patient narrative, the six capabilities, FAQ and creator in order', () => {
     render(<LandingPage />);
-    const story = screen.getByRole('region', { name: 'Así es como Nuthrick te ayuda a mejorar tus consultas' });
+    const story = screen.getByRole('region', { name: '¿Y si tu paciente necesita algo más que una dieta?' });
     const scene = within(story).getByRole('figure', { name: /Ejemplo de consulta/ });
-    const voice = within(scene).getByText('«Quiero bajar de peso»');
+    const voice = within(scene).getByText('«Yo nada más quiero una dieta. Ya probé tres.»');
+    fireEvent.click(within(story).getByRole("button", {name: /Descubrir la siguiente/}));
     const understand = within(story).getByRole('heading', { name: 'Comprende' }).closest('article');
     expect(understand).not.toContainElement(voice);
-    const features = screen.getByRole('region', { name: 'Todo lo que puedes hacer con Nuthrick' });
+    const features = screen.getByRole('region', { name: 'Todo lo que hay detrás de una buena consulta.' });
     expect(within(features).getByText('Agenda con Google Calendar')).toBeVisible();
     expect(within(features).getByText('Compartir por WhatsApp')).toBeVisible();
     expect(within(features).getByText('El paciente consulta lo que tú decides compartir')).toBeVisible();
@@ -100,8 +101,32 @@ describe('LandingPage', () => {
     expect(closing.nextElementSibling).toHaveAttribute('id', 'creador');
   });
 
-  it('keeps prices off the landing and renders the contact', () => {
+  it('reveals a different clue for each case and resets when switching', () => {
+    render(<LandingPage />);
+    const options = within(screen.getByRole('group', { name: 'Motivos de consulta' })).getAllByRole('button');
+    expect(options).toHaveLength(4);
+    const clues = new Set();
+    for (const button of options) {
+      fireEvent.click(button);
+      expect(button).toHaveAttribute('aria-pressed', 'true');
+      const next = screen.getByRole('button', { name: /Descubrir la siguiente/ });
+      expect(next).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(next);
+      expect(next).toHaveAttribute('aria-expanded', 'true');
+      clues.add(screen.getByText('Lo que piensa el nutriólogo').parentElement?.textContent);
+      expect(screen.getByRole('heading', { name: 'Acompaña' })).toBeVisible();
+    }
+    expect(clues.size).toBe(4);
+    fireEvent.click(screen.getByRole('button', { name: /Volver al inicio del caso/ }));
+    expect(screen.getByText('Eso también es dar consulta.')).not.toBeVisible();
+  });
+
+  it('keeps retired prices off the landing and renders the contact', () => {
     const html = renderToString(<LandingPage plans={plans} supportEmail="support@example.test" />);
+    expect(html).toContain('$39 MXN al mes');
+    expect(html).toContain('Desde $49 MXN');
+    expect(html).toContain('Hasta 10 pacientes activos gratis');
+    expect(html).toContain('90 días');
     expect(html).not.toContain('$427');
     expect(html).not.toContain('$4,270');
     expect(html).not.toContain('Hasta 30 pacientes activos.');
