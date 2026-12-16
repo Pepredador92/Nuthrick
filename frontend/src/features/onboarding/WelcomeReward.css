@@ -1,0 +1,23 @@
+.welcome-reward {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 22px;
+  padding: clamp(16px, 4vw, 26px);
+  border: 1px solid var(--nuth-line);
+  border-radius: 20px;
+  background: var(--nuth-surface);
+  color: var(--nuth-ink);
+}
+.welcome-reward-icon { flex: none; color: var(--nuth-ink); }
+.welcome-reward-body { flex: 1; min-width: 0; }
+.welcome-reward h2 { font-size: 1.2rem; font-weight: 700; }
+.welcome-reward p, .welcome-reward small { color: var(--nuth-muted); }
+.welcome-reward-progress { display: grid; gap: 6px; margin: 14px 0; }
+.welcome-reward-progress > span { display: flex; justify-content: space-between; gap: 12px; }
+.welcome-reward-progress progress { width: 100%; height: 12px; accent-color: #258674; }
+.welcome-reward ul { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.welcome-reward li { border: 1px solid var(--nuth-line); border-radius: 12px; padding: 8px 12px; }
+.welcome-reward li > span { display: flex; align-items: center; gap: 6px; }
+.welcome-reward li small { display: block; }
+.welcome-reward a { font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }

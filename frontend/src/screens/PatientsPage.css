@@ -190,3 +190,42 @@ html[data-nuthrick-theme='night'] .patient-actions-admin .patient-action-delete:
   .patients-person-main,.patients-person-status { grid-column:1 / -1; }
   .patients-person-actions { grid-row:3; }
 }
+
+.patients-capacity-warning {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #e8c475;
+  border-radius: 14px;
+  background: #fff4d5;
+  color: #60400e;
+}
+html[data-nuthrick-theme='night'] .patients-capacity-warning {
+  background: #44351d;
+  border-color: #80663d;
+  color: #ffdfa0;
+}
+.patients-capacity-warning > div { flex: 1 1 210px; }
+.patients-capacity-warning a { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; text-decoration: underline; }
+.patients-capacity-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 26px;
+  border: 1px solid var(--nuth-line);
+  border-radius: 22px;
+  background: var(--nuth-surface);
+  color: var(--nuth-ink);
+  box-shadow: 0 24px 70px #081e2660;
+}
+.patients-capacity-dialog::backdrop { background: #102d27a6; }
+.patients-capacity-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: #e3ef9b; color: #254737; }
+.patients-capacity-dialog h2 { margin: 13px 0 8px; font-size: 1.45rem; font-weight: 750; }
+.patients-capacity-dialog p { color: var(--nuth-muted); line-height: 1.55; }
+.patients-capacity-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }

@@ -23,6 +23,7 @@ import { loadAgenda, type AgendaEntry, type AgendaRequest } from "@/src/services
 import { listPatients } from "@/src/services/patients";
 import { loadPublicProfileVisitCount } from "@/src/services/profile";
 import type { Patient } from "@/src/types/domain";
+import { WelcomeRewardCard } from "@/src/features/onboarding/WelcomeReward";
 import { ConsultationSetupReminder } from "@/src/features/onboarding/ConsultationSetup";
 import "./DashboardPage.css";
 
@@ -143,6 +144,7 @@ export function DashboardPage() {
         </div>
       </header>
 
+      <WelcomeRewardCard key={profile?.id} owner={profile?.id} />
       <ConsultationSetupReminder />
 
       {error && <p role="alert" className="dashboard-error"><AlertCircle size={18} aria-hidden="true" />{error}</p>}

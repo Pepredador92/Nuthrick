@@ -2,18 +2,18 @@ import { useEffect, useState } from 'react';
 import { ClipboardList, UserRound } from 'lucide-react';
 import { Link, Navigate } from 'react-router-dom';
 import { LoadingState } from '@/src/components/ui/Status';
-import { Brand } from '@/src/components/ui/Brand';
 import { useAccess } from '@/src/features/admin/AccessProvider';
 import { useAuth } from '@/src/features/auth/AuthProvider';
 import { isSimulation } from '@/src/features/simulator/state';
 import { openMetaRegistrationConfirmation } from '@/src/features/marketing/metaRegistration';
-import './registration-trial-welcome.css';
+import '../onboarding/ConsultationSetup.css';
+import { getWelcomeReward } from '../onboarding/WelcomeReward';
 import { activateRegistrationTrial, type RegistrationTrial } from './registrationTrial';
 
 export function RegistrationTrialWelcome() {
   const { user, profile, loading, refreshProfile } = useAuth();
   const { refresh: refreshAccess } = useAccess();
-  const [result, setResult] = useState<{ owner: string; access: RegistrationTrial }>();
+  const [result, setResult] = useState<{ owner: string; access: RegistrationTrial; reward: Awaited<ReturnType<typeof getWelcomeReward>> }>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const owner = user?.id;
@@ -28,7 +28,8 @@ export function RegistrationTrialWelcome() {
         if (access.state !== 'ineligible') {
           await Promise.all([refreshProfile(), refreshAccess()]);
         }
-        if (current) setResult({ owner, access });
+        const reward = access.access === 'free' ? await getWelcomeReward().catch(() => null) : null;
+        if (current) setResult({ owner, access, reward });
       } catch {
         if (current) setError('No pudimos activar tu acceso gratuito. Intenta nuevamente.');
       }
@@ -46,37 +47,42 @@ export function RegistrationTrialWelcome() {
   if (access?.state === 'expired') return <Navigate to="/app/my-plan" replace />;
   if (!error && access?.access !== 'free') return <LoadingState label="Activando tu espacio profesional…" />;
 
-  return <RegistrationTrialWelcomeView error={error} onRetry={() => {
+  return <RegistrationTrialWelcomeView error={error} reward={result?.owner === owner ? result?.reward : null} onRetry={() => {
     setError('');
     setAttempt(value => value + 1);
   }} />;
 }
 
-export function RegistrationTrialWelcomeView({ error = '', onRetry }: {
+export function RegistrationTrialWelcomeView({ error = '', reward, onRetry }: {
   error?: string;
+  reward?: Awaited<ReturnType<typeof getWelcomeReward>>;
   onRetry?: () => void;
 }) {
-  return <main className="min-h-screen bg-[var(--background)] px-5 py-10">
-    <section className="trial-welcome-card mx-auto max-w-2xl rounded-3xl border p-6 sm:p-10">
-      <Brand />
-      {error ? <div className="mt-8" role="alert">
-        <p>{error}</p><button className="nuth-button mt-4" type="button" onClick={onRetry}>Reintentar</button>
-      </div> : <>
-        <h1 className="trial-welcome-title mt-8">Bienvenido a <em>Nuthrick</em></h1>
-        <p className="mt-4 text-sm leading-6">
-          <strong>Tu espacio está listo, sin mensualidad.</strong>
-          <span className="block">Todas las herramientas de consulta están disponibles para hasta 10 pacientes activos. Puedes archivar expedientes para liberar espacio o activar Expansión cuando necesites atender a más.</span>
-          <span className="block">La inteligencia artificial funciona con créditos que puedes recargar por separado.</span>
-        </p>
-        <p className="my-7 text-base leading-7 sm:my-9">Ya eres parte de quienes acompañan a sus pacientes de la forma correcta.</p>
-        <h2 className="text-lg font-semibold">Te recomendamos empezar por personalizar tu consulta o configurar tu perfil profesional.</h2>
-        <p className="mt-2 text-base">¿Qué quieres hacer primero?</p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Link className="nuth-button" to="/app/consultation-templates/initial" state={{ fromWelcome: true }}><ClipboardList size={18} aria-hidden="true" /> Configurar mi consulta</Link>
-          <Link className="nuth-button-secondary" to="/app/profile" state={{ fromWelcome: true }}><UserRound size={18} aria-hidden="true" /> Configurar mi perfil profesional</Link>
-        </div>
-        <Link className="mt-4 inline-block text-sm underline" to="/app" state={{ fromWelcome: true }}>Hacerlo después y entrar al sistema</Link>
-      </>}
-    </section>
+  const state = { fromWelcome: true };
+  return <main className="consultation-welcome registration-forest">
+    <div className="consultation-welcome-layout">
+      <div className="consultation-welcome-art" aria-hidden="true">
+        <img src="/images/consultation-welcome-forest.webp" alt="" width="1080" height="1440" />
+      </div>
+      <img className="consultation-welcome-logo" src="/brand/logotipo-ivory.svg" alt="Nuthrick" width="164" height="40" />
+      <section className="consultation-welcome-copy">
+        <h1>Bienvenido a Nuthrick</h1>
+        {error ? <div role="alert">
+          <p>{error}</p>
+          <button className="consultation-welcome-primary mt-4" type="button" onClick={onRetry}>Reintentar</button>
+        </div> : <>
+          <p>Todas tus herramientas de consulta están listas. Usa Nuthrick gratis con hasta 10 pacientes activos y amplía tu capacidad cuando crezca tu consultorio.</p>
+          {reward && <p>
+            <strong>{reward.welcome_available ? 'Ya tienes 5 créditos de IA disponibles.' : 'Recibiste 5 créditos de IA al registrarte.'}</strong>
+            {!reward.extra_granted && ' Desbloquea otros 5 al completar tu perfil y registrar a tu primer paciente.'}
+          </p>}
+          <div className="consultation-welcome-actions">
+            <Link className="consultation-welcome-primary" to="/app/consultation-templates/initial" state={state}><ClipboardList size={18} aria-hidden="true" /> Configurar mi consulta</Link>
+            <Link className="registration-forest-profile" to="/app/profile" state={state}><UserRound size={18} aria-hidden="true" /> Configurar mi perfil profesional</Link>
+          </div>
+          <Link className="consultation-welcome-later inline-flex items-center mt-3" to="/app" state={state}>Entrar al sistema</Link>
+        </>}
+      </section>
+    </div>
   </main>;
 }

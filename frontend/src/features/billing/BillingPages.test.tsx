@@ -68,6 +68,8 @@ const summary = {
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function () { this.open = false; };
   localStorage.clear();
   auth.user = { id: subscription.professional_id };
   invoke.mockResolvedValue({ data: { requested: true }, error: null });
@@ -153,6 +155,7 @@ it("Mi plan presents local balances and uses an explicit cancellation confirmati
   expect(await screen.findByText("Esencial")).toBeInTheDocument();
   expect(screen.getByText("30")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Cancelar suscripción" }));
+  expect(screen.getByRole("dialog", { name: "Cancelar al terminar tu período" })).toBeVisible();
   expect(invoke).not.toHaveBeenCalled();
   fireEvent.click(
     screen.getByRole("button", {
@@ -172,6 +175,36 @@ it("Mi plan presents local balances and uses an explicit cancellation confirmati
   );
   expect(await screen.findByText(/Solicitud enviada/)).toBeInTheDocument();
 });
+it("confirms an Expansion cancellation from its modal and shows the scheduled state", async () => {
+  const expansion = { ...plan, code: "v2_expansion", name: "Paquete de expansión", monthly_price: 39 };
+  let scheduled = false;
+  rpc.mockImplementation(async (name: string) => ({
+    data: name === "my_billing" ? {
+      ...summary, mode: "live",
+      subscription: { ...subscription, amount: 3900, cancel_at_period_end: scheduled },
+    } : name === "plan_catalog" ? [expansion] : null,
+    error: null,
+  }));
+  invoke.mockImplementation(async () => {
+    scheduled = true;
+    return { data: { requested: true }, error: null };
+  });
+  show(<MyPlanPage />);
+  const cancel = await screen.findByRole("button", { name: "Cancelar Expansión" });
+  fireEvent.click(cancel);
+  expect(screen.getByRole("dialog", { name: "Cancelar Expansión al terminar tu periodo" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Conservar Expansión" }));
+  expect(invoke).not.toHaveBeenCalled();
+  fireEvent.click(cancel);
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelación" }));
+  expect(await screen.findByText(/Cancelación programada para/)).toBeVisible();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(invoke).toHaveBeenCalledWith("billing", expect.objectContaining({
+    body: expect.objectContaining({ action: "cancel" }),
+  }));
+});
+
 it("offers a cheaper catalog plan without cancelling or charging until confirmation", async () => {
   const cheaper = { ...plan, id: "cheaper-plan", name: "Plan económico", monthly_price: 120, annual_price: 1200 };
   rpc.mockImplementation(async (name: string) => ({ data: name === "my_billing" ? summary : [plan, cheaper], error: null }));

@@ -31,6 +31,7 @@ export function MyPlanPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [retention, setRetention] = useState<RetentionOfferData | null>(null);
   const [error, setError] = useState("");
+  const [cancelError, setCancelError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"change" | "cancel" | null>(null);
@@ -38,6 +39,7 @@ export function MyPlanPage() {
   const [interval, setInterval] = useState<Interval>("monthly");
   const [params] = useSearchParams();
   const operation = useRef(crypto.randomUUID());
+  const cancellationDialog = useRef<HTMLDialogElement>(null);
   const retentionSelection = useRef("");
   const { refresh } = useAccess();
   const load = useCallback(() =>
@@ -63,9 +65,16 @@ export function MyPlanPage() {
     }, 5000);
     return () => window.clearInterval(timer);
   }, [params, load, refresh]);
+  useEffect(() => {
+    const dialog = cancellationDialog.current;
+    if (confirm !== "cancel" || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [confirm]);
   const action = async (kind: "portal" | "change" | "cancel" | "resume" | "retention", patientIds?: string[]) => {
     setBusy(true);
     setError("");
+    setCancelError("");
     try {
       const result = await billingAction<{ url?: string; timing?: string }>(
         kind,
@@ -93,7 +102,11 @@ export function MyPlanPage() {
       if (!offer.error && offer.data && !Array.isArray(offer.data)) setRetention(offer.data);
       await refresh();
     } catch (e) {
-      setError((e as Error).message);
+      if (confirm === "cancel" && (kind === "cancel" || kind === "retention")) {
+        setCancelError((e as Error).message);
+      } else {
+        setError((e as Error).message);
+      }
     } finally {
       setBusy(false);
     }
@@ -269,7 +282,7 @@ export function MyPlanPage() {
             {s?.cancel_at_period_end && !s.retention_ends_at && !retention?.current && (
               <p className="billing-benefits">
                 Cancelación programada para{" "}
-                {dateLabel(s.period_end)}. Tus datos se conservarán.
+                {dateLabel(s.paid_through ?? s.period_end)}. Tus datos se conservarán.
               </p>
             )}
             {s?.campaign_snapshot && (
@@ -355,6 +368,7 @@ export function MyPlanPage() {
                             className="admin-button secondary"
                             disabled={busy}
                             onClick={() => {
+                              setCancelError("");
                               setConfirm("cancel");
                               operation.current = crypto.randomUUID();
                             }}
@@ -369,15 +383,23 @@ export function MyPlanPage() {
             </div>
             {!modern && retention && <RetentionStatus offer={retention} />}
             {confirm === "cancel" && (
-              <div className="billing-confirm">
-                <h3 className="font-semibold">
-                  Cancelar al terminar tu período
+              <dialog
+                ref={cancellationDialog}
+                className="billing-cancellation-dialog"
+                aria-labelledby="billing-cancellation-title"
+                aria-describedby="billing-cancellation-description"
+                onCancel={(event) => {
+                  event.preventDefault();
+                  if (!busy) setConfirm(null);
+                }}
+              >
+                <h3 id="billing-cancellation-title" className="font-semibold">
+                  {modern ? "Cancelar Expansión al terminar tu periodo" : "Cancelar al terminar tu período"}
                 </h3>
-                <p className="my-3">
+                <p id="billing-cancellation-description" className="my-3">
                   {modern
-                    ? 'Al terminar el período vuelves al acceso gratuito con hasta 10 pacientes activos. Conservas tus expedientes y recargas. Puedes conservar Expansión o cancelarla.'
-                    : <>Puedes conservar tu suscripción{cheaperPlans.length > 0 ? " o revisar un plan más económico" : ""}.</>}
-                  Si prefieres cancelar, puedes hacerlo aquí mismo.
+                    ? <>Tu Expansión sigue activa hasta el <strong>{dateLabel(s?.paid_through ?? s?.period_end)}</strong>. Luego vuelves al acceso gratuito con hasta 10 pacientes activos. Conservas tus expedientes y créditos de IA.</>
+                    : <>Puedes conservar tu suscripción{cheaperPlans.length > 0 ? " o revisar un plan más económico" : ""}. Si prefieres cancelar, puedes hacerlo aquí mismo.</>}
                 </p>
                 {!modern && retention && <RetentionOffer offer={retention} busy={busy} onConfirm={ids => {
                   const selection = JSON.stringify(ids);
@@ -408,31 +430,31 @@ export function MyPlanPage() {
                     ))}
                   </div>
                 )}
-                <p className="my-3">
+                {!modern && <p className="my-3">
                   Mantienes acceso hasta{" "}
                   {dateLabel(s?.period_end)}. Se cancelan los cambios de plan
                   pendientes. Tus pacientes, consultas y archivos se conservan.
-                  {modern
-                    ? 'Después vuelves a usar todas las funciones de consulta gratis con hasta 10 pacientes activos; conserva tus expedientes archivados y créditos de IA.'
-                    : 'Después podrás entrar, consultar y exportar información básica; para volver a trabajar necesitarás un plan vigente.'}
-                </p>
-                <div className="billing-controls">
-                  <button
-                    className="admin-button"
-                    disabled={busy}
-                    onClick={() => void action("cancel")}
-                  >
-                    Confirmar cancelación al vencimiento
-                  </button>
+                  {" "}Después podrás entrar, consultar y exportar información básica; para volver a trabajar necesitarás un plan vigente.
+                </p>}
+                {cancelError && <p className="admin-error" role="alert">{cancelError}</p>}
+                <div className="billing-cancellation-actions">
                   <button
                     className="admin-button secondary"
                     disabled={busy}
                     onClick={() => setConfirm(null)}
+                    autoFocus
                   >
                     {modern ? 'Conservar Expansión' : 'Conservar suscripción'}
                   </button>
+                  <button
+                    className="admin-button danger"
+                    disabled={busy}
+                    onClick={() => void action("cancel")}
+                  >
+                    {busy ? "Procesando…" : modern ? "Confirmar cancelación" : "Confirmar cancelación al vencimiento"}
+                  </button>
                 </div>
-              </div>
+              </dialog>
             )}
             {confirm === "change" && (
               <div className="billing-confirm">

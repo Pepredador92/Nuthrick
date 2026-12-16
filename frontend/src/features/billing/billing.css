@@ -89,6 +89,39 @@
   background: #fff9f5;
   margin-top: 20px;
 }
+.billing-cancellation-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(540px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--nuth-line, #dbe8e3);
+  border-radius: 20px;
+  background: var(--nuth-surface, #fff);
+  color: var(--nuth-ink, #173d37);
+  padding: clamp(20px, 4vw, 28px);
+  box-shadow: 0 24px 70px #081e2660;
+}
+.billing-cancellation-dialog::backdrop {
+  background: #102d27a6;
+}
+.billing-cancellation-dialog .admin-error {
+  margin-block: 14px;
+}
+.billing-cancellation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+@media (max-width: 480px) {
+  .billing-cancellation-actions > button {
+    width: 100%;
+  }
+}
 .billing-form-grid {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));

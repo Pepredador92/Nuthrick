@@ -24,10 +24,21 @@ begin
     and a @> '{"arrangement":"free","allowed":true,"read_only":false,"ends_at":null,"values":{"patients.limit":10,"ai.monthly_credits":0,"consultations.monthly_limit":"unlimited","exports":true,"diet_library.full":true,"agenda":true,"patient_superlink":true,"consultation_design":true,"diet_workshop":true}}',false)
     then raise exception 'invalid access % %',enrollment,a; end if;
   if (public.my_billing()->'access'->>'arrangement') is distinct from 'free' then raise exception 'billing view mismatch'; end if;
+  if not coalesce(public.my_welcome_reward() @> '{"welcome_available":true,"extra_granted":false}',false)
+    or public.claim_capacity_notice() then raise exception 'invalid initial rewards'; end if;
   insert into public.patients(full_name) values('Paciente para archivo') returning id into patient;
+  if not coalesce(public.my_welcome_reward() @> '{"patient_registered":true,"extra_granted":false}',false)
+    then raise exception 'reward granted too early'; end if;
+  update public.professional_profiles set full_name='Nombre de prueba', professional_title='Nutrición',
+    biography='Presentación de prueba' where id=auth.uid();
+  update public.professional_profiles set biography='Presentación editada' where id=auth.uid();
+  if not coalesce(public.my_welcome_reward() @> '{"profile_completed":true,"extra_granted":true}',false)
+    then raise exception 'reward not granted'; end if;
   encounter:=(public.start_consultation_draft(patient,'initial')).id;
   update public.consultations set status='completed',completed_at=now() where id=encounter;
   insert into public.patients(full_name) select 'Paciente '||i from generate_series(2,10) i;
+  if not public.claim_capacity_notice() then raise exception 'missing capacity notice'; end if;
+  if public.claim_capacity_notice() then raise exception 'duplicate capacity notice'; end if;
   begin insert into public.patients(full_name) values('Número once'); raise exception 'quota missed';
   exception when insufficient_privilege then if sqlerrm<>'patients_limit_reached' then raise; end if; end;
   update public.patients set status='archived',archived_at=now() where id=patient;
@@ -70,7 +81,8 @@ update private.free_access_release set enabled=false;
 do $$declare owner uuid:='db770000-0000-4000-8000-000000000001'; begin
   if not exists(select 1 from private.free_enrollments where professional_id=owner and campaign='{"source":"meta"}' and length(session_hash)=64)
     or exists(select 1 from private.registration_trials where professional_id=owner)
-    or exists(select 1 from private.ai_credit_ledger where professional_id=owner)
+    or (select count(*) from private.ai_credit_ledger where professional_id=owner and type='BONUS')<>2
+    or (select sum(bonus_delta) from private.ai_credit_ledger where professional_id=owner) is distinct from 10::numeric
     or exists(select 1 from private.billing_checkout_intents where professional_id=owner)
     or exists(select 1 from private.billing_subscriptions where professional_id=owner)
     or private.resolve_effective_entitlements(owner)->>'arrangement'<>'free' then raise exception 'unexpected side effects'; end if;

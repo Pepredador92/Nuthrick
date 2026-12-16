@@ -97,7 +97,8 @@ export function ConsultationSetupProvider({ children }: { children: React.ReactN
     const value = { seen_at: new Date().toISOString() };
     cacheProgress(user.id, value);
     setRecord(value);
-    setOpen(!(location.state as { fromTrialWelcome?: boolean } | null)?.fromTrialWelcome);
+    const entry = location.state as { fromWelcome?: boolean; fromTrialWelcome?: boolean } | null;
+    setOpen(!entry?.fromWelcome && !entry?.fromTrialWelcome);
     // The local fallback keeps the optional welcome dismissible if offline.
     void persist(value).catch(() => {});
   }, [checked, eligible, location.state, persist, record, user]);

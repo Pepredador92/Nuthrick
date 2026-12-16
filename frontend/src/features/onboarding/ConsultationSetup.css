@@ -153,3 +153,26 @@ html[data-nuthrick-theme='night'] .consultation-setup-review .consultation-setup
     transform: none;
   }
 }
+
+.registration-forest.consultation-welcome {
+  position: relative;
+  height: auto;
+  min-height: 100dvh;
+  background: #081b22;
+}
+.registration-forest .consultation-welcome-layout { min-height: 100dvh; }
+.registration-forest-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 12px 18px;
+  border: 1px solid #c1d0c7;
+  border-radius: 14px;
+  color: #f3f3e9;
+  font-weight: 650;
+}
+.registration-forest a:focus-visible {
+  outline: 3px solid #dcec79;
+  outline-offset: 4px;
+}

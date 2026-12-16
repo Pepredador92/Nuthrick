@@ -1,9 +1,11 @@
 import { useAccess } from "@/src/features/admin/AccessProvider";
 import { getLimit } from "@/src/features/admin/api";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
+  TriangleAlert,
+  TrendingUp,
   Check,
   Filter,
   LoaderCircle,
@@ -35,6 +37,7 @@ import {
   patientInitials,
   patientStatusLabel,
 } from "@/src/features/patients/patientUtils";
+import { supabase } from "@/src/lib/supabase";
 import type { Patient } from "@/src/types/domain";
 import "./PatientsPage.css";
 import { createPatientRegistrationDraft, PatientRegistrationFields, patientRegistrationInput, patientRegistrationError } from '@/src/features/patients/PatientRegistrationFields';
@@ -308,6 +311,11 @@ export function PatientsPage() {
   const [total, setTotal] = useState(0);
   const [addedTotal, setAddedTotal] = useState(0);
   const [activeTotal, setActiveTotal] = useState(0);
+  const [capacityNotice, setCapacityNotice] = useState(false);
+  const capacityDialog = useRef<HTMLDialogElement>(null);
+  const checkedCapacity = useRef(false);
+  const atCapacity = patientLimit !== "unlimited" && activeTotal >= patientLimit;
+  const eligibleForExpansion = accessData?.access.arrangement === "free";
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [status, setStatus] = useState<StatusFilter>("active");
@@ -365,6 +373,22 @@ export function PatientsPage() {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced, status, portal, sort, page]);
+  useEffect(() => {
+    if (!atCapacity || !eligibleForExpansion || loading || modal || confirm || checkedCapacity.current) return;
+    checkedCapacity.current = true;
+    void supabase.rpc("claim_capacity_notice").then(({ data, error }) => {
+      if (error) checkedCapacity.current = false;
+      if (data === true) setCapacityNotice(true);
+    });
+  }, [atCapacity, eligibleForExpansion, loading, modal, confirm]);
+
+  useEffect(() => {
+    const dialog = capacityDialog.current;
+    if (!capacityNotice || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [capacityNotice]);
+
   const applyFilters = (next: {
     status: StatusFilter;
     portal: PortalFilter;
@@ -441,7 +465,7 @@ export function PatientsPage() {
         </div>
         <button
           type="button"
-          disabled={accessData?.access.read_only || (patientLimit !== "unlimited" && activeTotal >= patientLimit)}
+          disabled={accessData?.access.read_only || atCapacity}
           onClick={() => setModal(true)}
           className="nuth-button patients-add-button"
         >
@@ -449,7 +473,33 @@ export function PatientsPage() {
           Agregar paciente
         </button>
       </div>
-      {patientLimit !== "unlimited" && <p role="status" className="mt-4 rounded-xl bg-[#eef3e9] p-4 text-sm">{activeTotal} / {patientLimit} pacientes activos. {activeTotal >= patientLimit ? "Llegaste al límite de pacientes activos incluido. Puedes seguir trabajando con tus expedientes, archivar pacientes para liberar espacio o ampliar tu capacidad." : "Los pacientes archivados no consumen cupo."} {accessData?.access.arrangement === "free" && <Link to="/planes" className="font-semibold underline">Ver paquete de expansión</Link>}</p>}
+      {patientLimit !== "unlimited" && (
+        <div role="status" className={atCapacity ? "patients-capacity-warning" : "mt-4 rounded-xl bg-[#eef3e9] p-4 text-sm"}>
+          {atCapacity && <TriangleAlert size={22} aria-hidden="true" />}
+          <div>
+            <strong>{activeTotal} de {patientLimit} pacientes activos</strong>
+            <p>{atCapacity
+              ? "Ya ocupaste tu cupo. Puedes archivar un expediente para liberar espacio o activar Expansión para atender a más pacientes."
+              : "Los pacientes archivados no ocupan cupo."}</p>
+          </div>
+          {atCapacity && eligibleForExpansion && <Link to="/planes">Ver Expansión <ArrowRight size={16} aria-hidden="true" /></Link>}
+        </div>
+      )}
+      {capacityNotice && (
+        <dialog ref={capacityDialog} className="patients-capacity-dialog" aria-labelledby="patients-capacity-title"
+          aria-describedby="patients-capacity-description" onCancel={(event) => {
+            event.preventDefault();
+            setCapacityNotice(false);
+          }}>
+          <span className="patients-capacity-icon"><TrendingUp size={26} aria-hidden="true" /></span>
+          <h2 id="patients-capacity-title">¡Tu consultorio está creciendo!</h2>
+          <p id="patients-capacity-description">Ya tienes 10 pacientes activos en Nuthrick. Cada expediente representa a alguien que confía en tu trabajo. Cuando estés listo para atender a más personas, puedes ampliar tu cupo con Expansión.</p>
+          <div className="patients-capacity-actions">
+            <button type="button" className="nuth-button-secondary" onClick={() => setCapacityNotice(false)} autoFocus>Ahora no</button>
+            <Link className="nuth-button" to="/planes" onClick={() => setCapacityNotice(false)}>Conocer Expansión <ArrowRight size={16} aria-hidden="true" /></Link>
+          </div>
+        </dialog>
+      )}
       {notice && (
         <div className="mt-5">
           <SuccessNote>{notice}</SuccessNote>
@@ -547,7 +597,7 @@ export function PatientsPage() {
                 <button
                   type="button"
                   className="nuth-button"
-                  disabled={accessData?.access.read_only || (patientLimit !== "unlimited" && activeTotal >= patientLimit)}
+                  disabled={accessData?.access.read_only || atCapacity}
           onClick={() => setModal(true)}
                 >
                   <Plus size={17} />
