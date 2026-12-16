@@ -143,27 +143,13 @@
 }
 
 @media (max-width:760px) {
-  .diet-equivalents-step .equivalents-actions {
-    display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px;
-    bottom:max(6px,env(safe-area-inset-bottom)); padding:5px;
-  }
   .equivalents-actions .equivalents-ai { margin:0; padding:0; border:0; }
-  .diet-equivalents-step .equivalents-actions > button,
-  .diet-equivalents-step .equivalents-actions .equivalents-ai [data-diet-ai-entry] {
-    display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:42px;
-    min-width:40px; padding:6px !important; width:auto; margin:0; font-size:12px;
-  }
   .equivalents-actions .equivalents-ai [data-diet-ai-entry] span > span,
   .equivalents-actions > button:not([aria-label="Aplicar propuesta"]) > span,
   .equivalents-actions [aria-label="Aplicar propuesta"] span > span { display:none; }
   .equivalents-actions .equivalents-confirm { flex:1 0 auto; }
-  .equivalents-actions > .energy-save-status {
-    order:1; flex-basis:100%; justify-content:center; font-size:11px;
-  }
-  .equivalents-actions > .energy-save-status:is([data-state=idle],[data-state=saved],[data-state=clean]) {
-    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
-  }
   @media(max-width:374px) {
+    footer.equivalents-actions { gap:2px; padding-inline:3px; }
     .equivalents-actions .equivalents-confirm svg,
     .equivalents-actions .equivalents-ai [data-diet-ai-entry] svg,
     .equivalents-actions [aria-label="Aplicar propuesta"] svg { display:none; }

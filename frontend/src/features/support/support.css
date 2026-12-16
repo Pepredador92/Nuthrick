@@ -15,3 +15,31 @@ body:has(.consultation-workspace) .support-launcher { bottom: calc(6rem + env(sa
 @media (max-width: 639px) {
   body:has(.consultation-workspace) .support-launcher { bottom: calc(8rem + env(safe-area-inset-bottom)); }
 }
+@media (max-width:760px) {
+  /* Deja que el último control pueda desplazarse por encima de Ayuda. */
+  [data-workshop-step] :is(.energy-actions,.meal-workspace > footer,.menu-actionbar,.review-actions) {
+    anchor-name: --workshop-actions;
+    margin-top:60px;
+  }
+  body:has([data-workshop-step]) .support-launcher {
+    right:12px; width:44px; height:44px; padding:0; justify-content:center;
+    transition-property:background-color,color,box-shadow;
+    bottom:calc(104px + env(safe-area-inset-bottom));
+  }
+  body:has([data-workshop-step]) .support-launcher > span:first-of-type { display:none; }
+  body:has([data-workshop-step]) .support-launcher > span + span { position:absolute; top:-4px; right:-4px; }
+
+  @supports (bottom:anchor(top)) {
+    body:has([data-workshop-step]) .support-launcher {
+      position-anchor:--workshop-actions;
+      bottom:clamp(max(16px,env(safe-area-inset-bottom)),calc(anchor(top, 94px) + 10px),50dvh);
+    }
+  }
+  @supports not (bottom:anchor(top)) {
+    body:has([data-workshop-step] :is(.energy-save-status[data-state="dirty"],.energy-save-status[data-state="saving"],.energy-save-status[data-state="error"],.menu-action-save :is(p,button,.is-pending))) .support-launcher {
+      bottom:calc(150px + env(safe-area-inset-bottom));
+    }
+    body:has([data-workshop-step="review"]) .support-launcher { bottom:max(16px,env(safe-area-inset-bottom)); }
+    [data-workshop-step="review"] { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  }
+}

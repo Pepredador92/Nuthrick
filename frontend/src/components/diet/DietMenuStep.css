@@ -228,6 +228,7 @@
   .menu-compose-layout { grid-template-columns:minmax(0,1fr); }
 }
 @media(max-width:760px) {
+  .diet-menu-step { padding-bottom:0; }
   .diet-menu-step .menu-actionbar {
     display:flex; flex-wrap:wrap; gap:4px; min-height:0; padding:5px;
     bottom:max(6px,env(safe-area-inset-bottom));

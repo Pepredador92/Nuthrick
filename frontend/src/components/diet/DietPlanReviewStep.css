@@ -66,5 +66,6 @@
 .review-text .review-actions { margin-top:16px; justify-content:flex-end; }
 .review-actions button { justify-content:center; }
 @media(max-width:480px) {
-  .review-actions button { flex:1 1 auto; }
+  .review-actions { gap:6px; }
+  .review-actions button { flex:1 1 auto; min-height:42px; padding:6px; gap:4px; font-size:12px; }
 }

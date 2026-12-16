@@ -185,14 +185,14 @@ function MacroEditor({ plan, targetEnergyKcal, energyReferenceWeightKg, onSave, 
       </div>
 
       <footer className="energy-actions macros-actions">
-        <button type="button" className="macros-back" onClick={onGoToEnergy}><ArrowLeft size={15} /> Energía</button>
+        <button type="button" className="macros-back" aria-label="Energía" title="Volver a Energía" onClick={onGoToEnergy}><ArrowLeft size={15} /><span className="energy-action-detail">Energía</span></button>
         <div className="energy-actions-summary"><span className="energy-actions-label">Distribución del día</span><strong>{display(draft.totals.percentage)} <span>%</span></strong></div>
-        <div className="energy-save-status" role="status">
+        <div className="energy-save-status" data-state={saveState} role="status">
           {saveState === "saving" ? <LoaderCircle size={14} className="animate-spin" /> : saveState === "error" ? <CircleAlert size={14} /> : <Check size={14} />}
           <span>{saveState === "saving" ? "Guardando…" : saveState === "dirty" ? "Cambios pendientes" : saveState === "error" ? "No se pudo guardar" : saveState === "saved" ? "Guardado" : "Guardado automático"}</span>
         </div>
-        {onSaveAndExit && <button type="button" className="energy-save-exit" onClick={onSaveAndExit}><Save size={15} /> Guardar y salir</button>}
-        <button type="button" className="energy-continue" disabled={saveState === "saving"} aria-label="Continuar a equivalentes" onClick={onContinue}>Continuar a Equivalentes <ArrowRight size={17} /></button>
+        {onSaveAndExit && <button type="button" className="energy-save-exit" aria-label="Guardar y salir" title="Guardar y salir" onClick={onSaveAndExit}><Save size={15} /><span className="energy-action-detail">Guardar y salir</span></button>}
+        <button type="button" className="energy-continue" disabled={saveState === "saving"} aria-label="Continuar a equivalentes" onClick={onContinue}><span><span className="energy-action-detail">Continuar a </span>Equivalentes</span> <ArrowRight size={17} /></button>
       </footer>
     </section>
   );

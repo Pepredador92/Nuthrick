@@ -194,10 +194,36 @@
   [data-workshop-step] .energy-context-actions { flex:1 1 auto; justify-content:space-between; gap:4px; }
   [data-workshop-step] .energy-context-actions > button { padding:6px 8px; }
   [data-workshop-step] .energy-plan-tools > summary { padding:10px 12px; }
+  footer.energy-actions {
+    display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px;
+    bottom:max(6px,env(safe-area-inset-bottom)); padding:5px;
+  }
+  footer.energy-actions > button[type="button"],
+  footer.energy-actions .equivalents-ai [data-diet-ai-entry] {
+    display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:42px;
+    min-width:40px; padding:6px !important; width:auto; margin:0; font-size:12px;
+  }
+  .energy-actions > .energy-save-status {
+    order:1; flex-basis:100%; justify-content:center; font-size:11px;
+  }
+  .energy-actions .energy-actions-label,
+  .energy-actions > .energy-save-status:is([data-state=saved],[data-state=clean]) {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
+  }
+  footer.energy-actions .energy-actions-summary {
+    margin-right:auto; padding-inline:6px; border:0; text-align:left; white-space:nowrap;
+  }
+  .energy-actions .energy-actions-summary strong { font-size:15px; }
+  @media(max-width:559px) {
+    .energy-actions .energy-action-detail { display:none; }
+  }
   [data-workshop-step] .meal-workspace > footer { padding-top:0; border-top:0; bottom:max(6px,env(safe-area-inset-bottom)); }
   [data-workshop-step] .meal-workspace > footer > div { padding:5px; }
+  [data-workshop-step] .meal-workspace > footer p { display:none; }
 }
 @media(max-width:374px) {
+  footer.macros-actions .energy-continue svg { display:none; }
+  footer.energy-actions .energy-actions-summary { padding-inline:2px; }
   [data-workshop-step] .energy-context-actions .workshop-appearance button { padding-inline:7px; }
   [data-workshop-step] .energy-context-actions .workshop-appearance svg { display:none; }
 }

@@ -251,12 +251,12 @@ export function DietEnergyStep({ plan, reference, referenceLoading, onSave, onDr
           <span className="energy-actions-label">Objetivo del día</span>
           <strong>{format(draft.prescribed_target_kcal)} <span>kcal</span></strong>
         </div>
-        <div className="energy-save-status" role="status">
+        <div className="energy-save-status" data-state={saveState} role="status">
           {saveState === "saving" ? <LoaderCircle size={14} className="animate-spin" /> : saveState === "error" ? <CircleAlert size={14} /> : <Check size={14} />}
           <span>{saveState === "saving" ? "Guardando…" : saveState === "dirty" ? "Cambios pendientes" : saveState === "error" ? "No se pudo guardar" : saveState === "saved" ? "Guardado" : "Guardado automático"}</span>
         </div>
-        {onSaveAndExit && <button type="button" className="energy-save-exit" onClick={onSaveAndExit}><Save size={15} />Guardar y salir</button>}
-        <button type="button" className="energy-continue" disabled={!canContinue} aria-label="Continuar a macronutrientes" onClick={onContinue}>Continuar a Macros <ArrowRight size={17} /></button>
+        {onSaveAndExit && <button type="button" className="energy-save-exit" aria-label="Guardar y salir" title="Guardar y salir" onClick={onSaveAndExit}><Save size={15} /><span className="energy-action-detail">Guardar y salir</span></button>}
+        <button type="button" className="energy-continue" disabled={!canContinue} aria-label="Continuar a macronutrientes" onClick={onContinue}><span><span className="energy-action-detail">Continuar a </span>Macros</span> <ArrowRight size={17} /></button>
       </footer>
     </section>
   );
