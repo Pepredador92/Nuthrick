@@ -53,3 +53,18 @@
 [data-workshop-theme="night"] .review-text :is(header p,section > p) { color:var(--review-muted); }
 [data-workshop-theme="night"] .review-text .text-amber-800 { color:#f7d595; }
 [data-workshop-theme="night"] .review-text .text-green-800 { color:#9ce9bd; }
+
+.review-meta { margin-top:6px; color:var(--review-muted); font-size:14px; }
+.review-ready,.review-pending { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:12px; font-size:13px; font-weight:600; }
+.review-ready { color:#245c43; background:#e0f3e8; }
+.review-pending { color:#78421d; background:#fff0da; }
+.review-observations,.review-day { border-top:1px solid var(--review-line); padding-top:12px; margin-top:12px; }
+.review-day summary span { color:var(--review-muted); font-size:13px; font-weight:400; margin-left:12px; }
+.review-workspace .review-day + .review-day { margin-top:12px; }
+.review-workspace details.review-card { padding-block:14px; }
+.review-actions { display:flex; align-items:center; gap:10px; justify-content:space-between; flex-wrap:wrap; }
+.review-text .review-actions { margin-top:16px; justify-content:flex-end; }
+.review-actions button { justify-content:center; }
+@media(max-width:480px) {
+  .review-actions button { flex:1 1 auto; }
+}

@@ -236,6 +236,10 @@ function WorkshopNavigation({ activeStep, onSelect }: { activeStep: WorkshopStep
   const activeIndex = steps.findIndex((step) => step.id === activeStep);
   return (
     <nav className="mt-5 overflow-x-auto rounded-2xl border border-[#dfe6e1] bg-white p-1.5" aria-label="Secciones del Taller de dietas">
+      <select className="workshop-step-picker" aria-label="Ir a un paso del Taller" value={activeStep}
+        onChange={event => onSelect(event.target.value as WorkshopStep)}>
+        {steps.map((step, index) => <option key={step.id} value={step.id}>{index + 1} de {steps.length} · {step.shortLabel}</option>)}
+      </select>
       <ol className="flex min-w-max gap-1">
         {steps.map((step, index) => {
           // Review is deliberately available even with pending work: it is the
@@ -770,7 +774,7 @@ export function DietWorkshopPage() {
             onSaved={saved=>{if(libraryEditId===saved.id){const params=new URLSearchParams(searchParams);params.set('libraryRevision',String(saved.revision));navigate(`/app/diet-workshop/${plan.id}?${params}`,{replace:true});}}}/>
   </>;
   return (
-    <div data-workshop-theme={appearance} className={`min-w-0 w-full pb-16 [overflow-wrap:anywhere] ${cardLayout ? "energy-workspace" : ""}`}>
+    <div data-workshop-step={activeStep} data-workshop-theme={appearance} className={`min-w-0 w-full pb-16 [overflow-wrap:anywhere] ${cardLayout ? "energy-workspace" : ""}`}>
       {exitDestination && <div role="dialog" aria-modal="true" aria-labelledby="workshop-exit-title" className="fixed inset-0 z-[80] grid place-items-center bg-[#081c1f]/70 p-4">
         <div className="w-full max-w-md rounded-[24px] border border-[#b6cecb]/40 bg-[#f8fbf9] p-6 text-[#173d36] shadow-2xl">
           <p className="text-xs font-bold uppercase tracking-[.16em] text-[#52766e]">Taller de dietas</p>

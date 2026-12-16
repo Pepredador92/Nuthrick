@@ -77,7 +77,7 @@ export function TextDietAI({plan,before,onApplied,transport=textDietTransport,of
         <h2 id={id+'-choice'}>¿Cómo quieres continuar?</h2>
         <button type="button" aria-label="Cerrar elección" onClick={dismissChoice}><X size={20}/></button>
       </header>
-      <p id={id+'-explanation'}>Distribuye los equivalentes manualmente o prepara dietas en texto con el asistente. Abrirlo no consume créditos.</p>
+      <p id={id+'-explanation'}>Ya puedes generar dietas en texto con IA. Abre el asistente ahora o desde la barra inferior. Abrirlo no consume créditos.</p>
       {!available && <p>La IA no está disponible en este momento.</p>}
       <div>
         <button type="button" className="nuth-button-secondary" onClick={dismissChoice}>Continuar manualmente</button>
@@ -85,7 +85,7 @@ export function TextDietAI({plan,before,onApplied,transport=textDietTransport,of
           onClick={()=>{dismissChoice();void show();}}><Sparkles size={16}/>Continuar con IA</button>
       </div>
     </dialog>}
-    <button ref={opener} type="button" data-diet-ai-entry className="nuth-button !px-4 !py-2" disabled={!available} onClick={()=>void show()}><Sparkles size={16}/>Generar con IA</button>
+    <button ref={opener} type="button" data-diet-ai-entry aria-label="Generar con IA" title="Generar con IA" className="nuth-button !px-4 !py-2" disabled={!available} onClick={()=>void show()}><Sparkles size={16}/><span><span>Generar con </span>IA</span></button>
     {open&&<dialog ref={dialog} open={typeof HTMLDialogElement==='undefined'||!HTMLDialogElement.prototype.showModal} aria-labelledby={`${id}-title`} onCancel={e=>{e.preventDefault();if(!busy)close();}} className="text-diet-assistant m-auto max-h-[92dvh] w-[min(800px,calc(100vw-24px))] overflow-auto rounded-2xl border border-[#d4e2d8] bg-white p-4 text-[#173d36] shadow-xl backdrop:bg-[#173d36]/40 sm:p-6">
       <header className="flex items-start justify-between gap-3"><div><p className="nuth-eyebrow">Dietas con IA · {step-firstStep+1} de {visiblePages.length}</p><h2 tabIndex={-1} id={`${id}-title`} className="mt-1 text-xl font-semibold">{pages[step]}</h2></div><button aria-label="Cerrar asistente" disabled={!!busy} onClick={close}><X size={22}/></button></header>
       <p className="my-3 text-sm text-[#687870]">Dietas completas con alimentos accesibles en México. Después revisarás y editarás cada propuesta en texto libre.</p>

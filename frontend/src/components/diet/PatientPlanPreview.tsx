@@ -23,7 +23,7 @@ function Substitutions({ preparation }: { preparation: PatientPreparation }) {
   </div>;
 }
 
-export function PatientPlanPreview({ value, historical = false }: { value: PatientPlanView; historical?: boolean }) {
+export function PatientPlanPreview({ value, historical = false, compactDays = false }: { value: PatientPlanView; historical?: boolean; compactDays?: boolean }) {
   const legacy = historical && value.days.some(day => day.meals.some(meal => !meal.preparation.substitutionsReviewed && meal.preparation.ingredients.some(item => canSubstitute(item.food))));
   return <section className="min-w-0 rounded-2xl border border-[#d8e4dc] bg-white p-4 sm:p-5" aria-label="Vista para paciente">
     <p className="nuth-eyebrow">Vista para paciente</p>
@@ -31,8 +31,8 @@ export function PatientPlanPreview({ value, historical = false }: { value: Patie
     <p className="mt-1 text-sm text-[#6d7d75]">{value.patientName} · {value.days.length} {value.days.some(d=>d.text!==undefined) ? (value.days.length===1?"dieta":"dietas") : value.days.length === 1 ? "día" : "días"}</p>
     <PatientSupplements items={value.supplements} />
     {legacy && <p className="mt-3 text-xs leading-5 text-[#7b694b]">Esta versión se publicó sin sustituciones. Para incluirlas, revisa y publica una nueva versión desde el borrador.</p>}
-    <div className="mt-4 space-y-5">{value.days.map((day,dayIndex) => <section key={dayIndex} aria-label={day.name} className="min-w-0 border-t border-[#e6ece7] pt-3">
-      <h4 className="text-sm font-semibold text-[#244b3e]">{day.name}</h4>
+    <div className="mt-4 space-y-5">{value.days.map((day,dayIndex) => {
+      const content = <>
       {day.text!==undefined&&<p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-[#53665d]">{day.text}</p>}
       <div className="mt-3 space-y-5">{day.meals.map((meal, index) => <article key={`${day.name}-${index}`} className="min-w-0 break-words border-l-2 border-[#9eb8a9] pl-3">
         <p className="text-xs font-semibold text-[#52705c]">{meal.name}{meal.time && <span className="ml-2 font-normal">{meal.time}</span>}</p>
@@ -47,7 +47,17 @@ export function PatientPlanPreview({ value, historical = false }: { value: Patie
         </div>}
         <Substitutions preparation={meal.preparation} />
       </article>)}</div>
-    </section>)}</div>
+      </>;
+      return compactDays && value.days.length > 1
+        ? <details key={dayIndex} className="review-day" open={dayIndex === 0}>
+            <summary>{day.name}{day.meals.length > 0 && <span>{day.meals.length} tiempos</span>}</summary>
+            {content}
+          </details>
+        : <section key={dayIndex} aria-label={day.name} className="min-w-0 border-t border-[#e6ece7] pt-3">
+            <h4 className="text-sm font-semibold text-[#244b3e]">{day.name}</h4>
+            {content}
+          </section>;
+    })}</div>
     <PatientGroceries value={value.shoppingList} />
   </section>;
 }

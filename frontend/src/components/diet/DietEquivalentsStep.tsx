@@ -268,19 +268,19 @@ function EquivalentEditor({ headerActions, plan, targets, onSave, onDraftChange,
 
     {saveState === "error" && <p role="alert" className="energy-alert equivalents-save-alert">No se pudo guardar el cuadro. Pulsa Confirmar para intentarlo de nuevo.</p>}
     <footer className="energy-actions equivalents-actions">
-      <button type="button" className="equivalents-back" onClick={onGoToMacros}><ArrowLeft size={15} /> Macros</button>
-      <div className="energy-save-status" role="status">
+      <button type="button" aria-label="Macros" title="Volver a Macros" className="equivalents-back" onClick={onGoToMacros}><ArrowLeft size={15} /> <span>Macros</span></button>
+      <div className="energy-save-status" data-state={saveState} role="status">
         {saveState === "saving" ? <LoaderCircle size={14} className="animate-spin" /> : saveState === "error" ? <CircleAlert size={14} /> : <Check size={14} />}
         <span>{proposal ? "Vista previa · sin aplicar" : saveState === "saving" ? "Guardando cuadro…" : saveState === "dirty" ? "Cambios pendientes" : saveState === "error" ? "No se pudo guardar" : saveState === "saved" ? "Guardado" : "Guardado automático"}</span>
       </div>
       {headerActions && <div className="equivalents-ai">{headerActions}</div>}
       {proposal ? <>
         <button type="button" aria-label="Conservar mis porciones" className="energy-save-exit" onClick={explorer.discard}>Descartar</button>
-        <button type="button" aria-label="Aplicar propuesta" className="energy-continue" onClick={applyProposal}>Aplicar propuesta <Check size={16} /></button>
+        <button type="button" aria-label="Aplicar propuesta" className="energy-continue" onClick={applyProposal}><span>Aplicar<span> propuesta</span></span> <Check size={16} /></button>
       </> : <>
-        {onSaveAndExit && <button type="button" className="energy-save-exit equivalents-save-exit" onClick={onSaveAndExit}><Save size={15} />Guardar y salir</button>}
+        {onSaveAndExit && <button type="button" className="energy-save-exit equivalents-save-exit" aria-label="Guardar y salir" title="Guardar y salir" onClick={onSaveAndExit}><Save size={15} /><span>Guardar y salir</span></button>}
         {!confirmed && <button type="button" aria-label="Confirmar equivalentes" disabled={saveState === "saving"} className="energy-continue equivalents-confirm" onClick={() => void confirm()}><Check size={16} />Confirmar</button>}
-        {onContinue && <button type="button" className={confirmed ? "energy-continue" : "energy-save-exit"} onClick={onContinue}>Continuar a Tiempos <ArrowRight size={16} /></button>}
+        {onContinue && <button type="button" className={confirmed ? "energy-continue" : "energy-save-exit"} aria-label="Continuar a Tiempos" title="Continuar a Tiempos" onClick={onContinue}><span>Continuar a Tiempos</span> <ArrowRight size={16} /></button>}
       </>}
     </footer>
   </section>;
@@ -289,7 +289,7 @@ function EquivalentEditor({ headerActions, plan, targets, onSave, onDraftChange,
 export function DietEquivalentsStep({ headerActions, plan, targets, onSave, onDraftChange, onGoToMacros, onContinue, onSaveAndExit, catalog }: Props) {
   if (!targets) return <section className="diet-equivalents-step">
     <header className="energy-intro"><div><p className="energy-eyebrow">PASO 03 / 06</p><h1>Equivalentes</h1><p>Convierte la meta de alimentos en porciones para el día.</p></div></header>
-    <div className="energy-card equivalents-missing"><span className="energy-icon energy-icon-method"><Calculator size={22} /></span><h2>Completa primero la distribución de macronutrientes.</h2><p>El cuadro dietosintético compara los equivalentes con el objetivo energético y los gramos derivados en el paso anterior.</p><button type="button" className="energy-continue" onClick={onGoToMacros}><ArrowLeft size={15} />Ir a macronutrientes</button></div>
+    <div className="energy-card equivalents-missing"><span className="energy-icon energy-icon-method"><Calculator size={22} /></span><h2>Completa primero la distribución de macronutrientes.</h2><p>Después podrás distribuir los equivalentes a mano o generar dietas en texto con IA.</p><button type="button" className="energy-continue" onClick={onGoToMacros}><ArrowLeft size={15} />Ir a macronutrientes</button></div>
   </section>;
   return <EquivalentEditor headerActions={headerActions} key={`${plan.id}:${targets.energy_kcal}:${targets.carbohydrate_g}:${targets.protein_g}:${targets.fat_g}`} catalog={catalog} plan={plan} targets={targets} onSave={onSave} onDraftChange={onDraftChange} onGoToMacros={onGoToMacros} onContinue={onContinue} onSaveAndExit={onSaveAndExit} />;
 }

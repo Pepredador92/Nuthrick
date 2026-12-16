@@ -194,15 +194,33 @@ describe("DietMenuStep", () => {
     expect(screen.getByText(`Falta ${formatFoodQuantity(portions / 2)}`)).toBeInTheDocument();
   });
 
-  it("keeps general amounts, uses the remaining gap on reopening, and recalculates manual edits", async () => {
+  it("suggests independent amounts for each food group without changing the catalog", () => {
+    const distribution: MealDistribution = { ...mealDistribution, distribution: [
+      { meal_time_id: "breakfast", group_code: "FRUITS", portions: 0.5 },
+      { meal_time_id: "breakfast", group_code: "CEREALS_NO_FAT", portions: 3 },
+    ] };
+    const onSave = vi.fn();
+    render(<DietMenuStep plan={{ ...plan, meal_distribution: distribution }} catalog={{ foods: [food, cerealFood], recipes: [] }} onSave={onSave} onGoToMeals={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Agregar alimento" }));
+    expect(screen.getByLabelText("Cantidad de Papaya")).toHaveValue(0.5);
+    expect(screen.getByLabelText("Cantidad de Tortilla")).toHaveValue(3);
+    expect(food.portion_amount).toBe(1);
+    expect(cerealFood.portion_amount).toBe(1);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("fits the general search to the remaining exchanges and respects manual edits", async () => {
     const chicken = { ...food, name: "Pollo", group_code: "AOA_VERY_LOW_FAT" as const, portion_amount: 30, portion_unit: "g" as const };
     const distribution = { ...mealDistribution, distribution: [{ meal_time_id: "breakfast", group_code: chicken.group_code, portions: 2.5 }] };
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<DietMenuStep plan={{ ...plan, meal_distribution: distribution }} catalog={{ foods: [chicken], recipes: [] }} onSave={onSave} onGoToMeals={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Agregar alimento" }));
-    expect(screen.getByLabelText("Cantidad de Pollo")).toHaveValue(30);
+    const amount = screen.getByLabelText("Cantidad de Pollo");
+    expect(amount).toHaveValue(75);
+    fireEvent.change(amount, { target: { value: "30" } });
     fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
-    fireEvent.click(screen.getByText("Falta 1 ½"));
+    expect(screen.getByText("Falta 1 ½")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar alimento" }));
     const amounts = screen.getAllByLabelText("Cantidad de Pollo");
     expect(amounts.some(input => (input as HTMLInputElement).value === "45")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Cerrar buscador" }));

@@ -15,7 +15,7 @@ export function WorkshopStepFooter({ onPrevious, onNext, nextDisabled = false, n
     <footer className="sticky bottom-3 z-10 mt-6 border-t border-[#dfe6e1] bg-white/95 pt-4 backdrop-blur sm:bottom-4">
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#dfe6e1] bg-[#fbfcfa] p-2 shadow-[0_10px_28px_rgba(23,61,54,.08)]">
         {onPrevious ? (
-          <button type="button" className="nuth-button-secondary !px-3 !py-2.5" onClick={onPrevious}>
+          <button type="button" aria-label="Anterior" className="nuth-button-secondary !px-3 !py-2.5" onClick={onPrevious}>
             <ArrowLeft size={16} /> <span className="hidden sm:inline">Anterior</span>
           </button>
         ) : <span />}

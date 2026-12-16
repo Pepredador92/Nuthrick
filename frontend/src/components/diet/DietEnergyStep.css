@@ -176,3 +176,28 @@
   .energy-method { background: #2d2e40; }
   .energy-target { background: #263832; }
 }
+
+.workshop-step-picker { display:none; }
+@media (max-width: 760px) {
+  [data-workshop-step] > nav { margin-top:8px; padding:0; border-radius:12px; }
+  [data-workshop-step] > nav > ol { display:none; }
+  [data-workshop-step] > nav .workshop-step-picker {
+    display:block; width:100%; height:42px; padding-inline:12px; font-size:16px; font-weight:600;
+    background:transparent; color:inherit; border-radius:inherit;
+  }
+  [data-workshop-theme="night"] .workshop-step-picker { color-scheme:dark; }
+  [data-workshop-step] > .workshop-step-content { margin-top:8px; }
+  [data-workshop-step] > header:not(.energy-context) { position:static; }
+  [data-workshop-step] > .energy-context { padding:10px 12px; gap:8px; border-radius:12px; }
+  [data-workshop-step] .energy-context-copy > p:first-child { display:none; }
+  [data-workshop-step] .energy-context-copy h2 { margin-top:0; font-size:16px; }
+  [data-workshop-step] .energy-context-actions { flex:1 1 auto; justify-content:space-between; gap:4px; }
+  [data-workshop-step] .energy-context-actions > button { padding:6px 8px; }
+  [data-workshop-step] .energy-plan-tools > summary { padding:10px 12px; }
+  [data-workshop-step] .meal-workspace > footer { padding-top:0; border-top:0; bottom:max(6px,env(safe-area-inset-bottom)); }
+  [data-workshop-step] .meal-workspace > footer > div { padding:5px; }
+}
+@media(max-width:374px) {
+  [data-workshop-step] .energy-context-actions .workshop-appearance button { padding-inline:7px; }
+  [data-workshop-step] .energy-context-actions .workshop-appearance svg { display:none; }
+}
