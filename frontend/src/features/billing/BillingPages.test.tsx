@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { MyPlanPage } from "./MyPlanPage";
@@ -185,10 +185,7 @@ it("confirms an Expansion cancellation from its modal and shows the scheduled st
     } : name === "plan_catalog" ? [expansion] : null,
     error: null,
   }));
-  invoke.mockImplementation(async () => {
-    scheduled = true;
-    return { data: { requested: true }, error: null };
-  });
+  invoke.mockResolvedValue({ data: { requested: true }, error: null });
   show(<MyPlanPage />);
   const cancel = await screen.findByRole("button", { name: "Cancelar Expansión" });
   fireEvent.click(cancel);
@@ -197,8 +194,19 @@ it("confirms an Expansion cancellation from its modal and shows the scheduled st
   expect(invoke).not.toHaveBeenCalled();
   fireEvent.click(cancel);
   fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelación" }));
-  expect(await screen.findByText(/Cancelación programada para/)).toBeVisible();
+  const pending = await screen.findByRole("dialog", { name: "Solicitud de cancelación enviada" });
+  expect(pending).toBeVisible();
+  expect(screen.queryByText("Cancelación confirmada")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Confirmar cancelación" })).not.toBeInTheDocument();
+  scheduled = true;
+  fireEvent.click(within(pending).getByRole("button", { name: "Actualizar estado" }));
+  const confirmed = await screen.findByRole("dialog", { name: "Cancelación confirmada" });
+  expect(confirmed).toHaveTextContent(/seguirá activa hasta el/);
+  expect(screen.getByText(/Cancelación programada para/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Ver confirmación" }));
+  expect(screen.getByRole("dialog", { name: "Cancelación confirmada" })).toBeVisible();
   expect(invoke).toHaveBeenCalledTimes(1);
   expect(invoke).toHaveBeenCalledWith("billing", expect.objectContaining({
     body: expect.objectContaining({ action: "cancel" }),

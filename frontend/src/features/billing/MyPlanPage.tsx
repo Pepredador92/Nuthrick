@@ -32,6 +32,7 @@ export function MyPlanPage() {
   const [retention, setRetention] = useState<RetentionOfferData | null>(null);
   const [error, setError] = useState("");
   const [cancelError, setCancelError] = useState("");
+  const [cancelSubmittedFor, setCancelSubmittedFor] = useState<string>();
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"change" | "cancel" | null>(null);
@@ -89,6 +90,12 @@ export function MyPlanPage() {
         goHosted(result.url, "portal");
         return;
       }
+      if (kind === "cancel" && modern && s) {
+        setCancelSubmittedFor(s.id);
+        await load();
+        return;
+      }
+      if (kind === "resume") setCancelSubmittedFor(undefined);
       setConfirm(null);
       setNotice(
         isSimulation() ? 'Cambio de prueba aplicado. Tu acceso del simulador está actualizado.' : kind === "change"
@@ -121,6 +128,17 @@ export function MyPlanPage() {
     ? data.checkout_eligible === true
     : Boolean(data?.enabled && data.test_eligible);
   const s = free || modern && data?.subscription?.state === 'cancelled' ? null : data?.subscription;
+  const expansionCancellationConfirmed = modern && s?.cancel_at_period_end === true;
+  const waitingForCancellation = modern && Boolean(s && cancelSubmittedFor === s.id) && !expansionCancellationConfirmed;
+  useEffect(() => {
+    if (confirm !== "cancel" || !waitingForCancellation) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      void load();
+      if (++attempts === 8) window.clearInterval(timer);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [confirm, waitingForCancellation, load]);
   const [checkout, setCheckout] = useState<Plan | null>(null);
   const checkoutPayment = data?.payments.find(p => p.provider_invoice_id === s?.latest_invoice_id && p.status === 'paid');
   const selected = plans.find((p) => p.id === target);
@@ -283,6 +301,14 @@ export function MyPlanPage() {
               <p className="billing-benefits">
                 Cancelación programada para{" "}
                 {dateLabel(s.paid_through ?? s.period_end)}. Tus datos se conservarán.
+                {expansionCancellationConfirmed && <button
+                  type="button"
+                  className="admin-link ml-3"
+                  disabled={busy}
+                  onClick={() => setConfirm("cancel")}
+                >
+                  Ver confirmación
+                </button>}
               </p>
             )}
             {s?.campaign_snapshot && (
@@ -373,7 +399,7 @@ export function MyPlanPage() {
                               operation.current = crypto.randomUUID();
                             }}
                           >
-                            {modern ? 'Cancelar Expansión' : 'Cancelar suscripción'}
+                            {waitingForCancellation ? "Ver solicitud de cancelación" : modern ? "Cancelar Expansión" : "Cancelar suscripción"}
                           </button>
                         </>
                       )}
@@ -393,14 +419,22 @@ export function MyPlanPage() {
                   if (!busy) setConfirm(null);
                 }}
               >
-                <h3 id="billing-cancellation-title" className="font-semibold">
-                  {modern ? "Cancelar Expansión al terminar tu periodo" : "Cancelar al terminar tu período"}
-                </h3>
-                <p id="billing-cancellation-description" className="my-3">
-                  {modern
-                    ? <>Tu Expansión sigue activa hasta el <strong>{dateLabel(s?.paid_through ?? s?.period_end)}</strong>. Luego vuelves al acceso gratuito con hasta 10 pacientes activos. Conservas tus expedientes y créditos de IA.</>
-                    : <>Puedes conservar tu suscripción{cheaperPlans.length > 0 ? " o revisar un plan más económico" : ""}. Si prefieres cancelar, puedes hacerlo aquí mismo.</>}
-                </p>
+                <div role="status">
+                  <h3 id="billing-cancellation-title" className="font-semibold">
+                    {expansionCancellationConfirmed ? "Cancelación confirmada"
+                      : waitingForCancellation ? "Solicitud de cancelación enviada"
+                      : modern ? "Cancelar Expansión al terminar tu periodo" : "Cancelar al terminar tu período"}
+                  </h3>
+                  <p id="billing-cancellation-description" className="my-3">
+                    {expansionCancellationConfirmed
+                      ? <>Tu Expansión seguirá activa hasta el <strong>{dateLabel(s?.paid_through ?? s?.period_end)}</strong>. Al terminar el periodo, volverás al acceso gratuito con hasta 10 pacientes activos y sin otro cobro de Expansión.</>
+                      : waitingForCancellation
+                      ? "Estamos esperando que se actualice el estado de Stripe. Puedes cerrar este aviso y consultar el estado desde Acceso y pagos."
+                      : modern
+                      ? <>Tu Expansión sigue activa hasta el <strong>{dateLabel(s?.paid_through ?? s?.period_end)}</strong>. Luego vuelves al acceso gratuito con hasta 10 pacientes activos. Conservas tus expedientes y créditos de IA.</>
+                      : <>Puedes conservar tu suscripción{cheaperPlans.length > 0 ? " o revisar un plan más económico" : ""}. Si prefieres cancelar, puedes hacerlo aquí mismo.</>}
+                  </p>
+                </div>
                 {!modern && retention && <RetentionOffer offer={retention} busy={busy} onConfirm={ids => {
                   const selection = JSON.stringify(ids);
                   if (retention.retry_operation_key) {
@@ -438,21 +472,32 @@ export function MyPlanPage() {
                 </p>}
                 {cancelError && <p className="admin-error" role="alert">{cancelError}</p>}
                 <div className="billing-cancellation-actions">
-                  <button
+                  {waitingForCancellation && <button
+                    type="button"
                     className="admin-button secondary"
+                    onClick={() => void load()}
+                  >
+                    Actualizar estado
+                  </button>}
+                  <button
+                    type="button"
+                    className={expansionCancellationConfirmed ? "nuth-button" : "admin-button secondary"}
                     disabled={busy}
                     onClick={() => setConfirm(null)}
                     autoFocus
                   >
-                    {modern ? 'Conservar Expansión' : 'Conservar suscripción'}
+                    {expansionCancellationConfirmed ? "Entendido"
+                      : waitingForCancellation ? "Cerrar"
+                      : modern ? "Conservar Expansión" : "Conservar suscripción"}
                   </button>
-                  <button
+                  {!expansionCancellationConfirmed && !waitingForCancellation && <button
+                    type="button"
                     className="admin-button danger"
                     disabled={busy}
                     onClick={() => void action("cancel")}
                   >
                     {busy ? "Procesando…" : modern ? "Confirmar cancelación" : "Confirmar cancelación al vencimiento"}
-                  </button>
+                  </button>}
                 </div>
               </dialog>
             )}
