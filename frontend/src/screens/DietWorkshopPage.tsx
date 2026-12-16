@@ -851,7 +851,7 @@ export function DietWorkshopPage() {
           {activeStep === "equivalents" && <DietEquivalentsStep
             plan={plan}
             targets={exchangeTargets}
-            headerActions={<TextDietAI key={`${plan.id}:${plan.patient_id}:${plan.consultation_id}`} plan={plan} before={flushPendingDraft} onApplied={updated => {
+            headerActions={<TextDietAI offerChoice key={`${plan.id}:${plan.patient_id}:${plan.consultation_id}`} plan={plan} before={flushPendingDraft} onApplied={updated => {
               pendingExchangePrescription.current = null;
               pendingMealDistribution.current = null;
               pendingDietMenu.current = null;

@@ -324,6 +324,7 @@ describe("DietWorkshopPage", () => {
     api.updatePlan.mockImplementationOnce(() => new Promise<NutritionPlan>(resolve => { finishSave = resolve; }));
     mount("/app/diet-workshop/plan");
     fireEvent.click(await screen.findByRole("button", { name: "Equivalentes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continuar manualmente" }));
     fireEvent.click(await screen.findByText("Agregar grupo"));
     fireEvent.click(screen.getByRole("button", { name: /Verduras.*Agregar/ }));
     fireEvent.change(screen.getByLabelText("Porciones de Verduras"), { target: { value: "1.5" } });

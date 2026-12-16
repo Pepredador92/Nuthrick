@@ -27,3 +27,26 @@
 [data-workshop-theme='night'] .meal-workspace > footer > div { background:#1b363d; border-color:var(--meal-line); }
 [data-workshop-theme='night'] .meal-workspace :is(.text-\[\#24463b\],.text-\[\#315e4f\],.text-\[\#52675e\],.text-\[\#718078\],.text-\[\#65756d\]) { color:var(--meal-ink); }
 @media(max-width:640px) { .meal-heading,.meal-times-card,.meal-matrix-card,.meal-summary-card { padding:15px; } .meal-workspace .meal-times-card article { flex-basis:220px; } }
+
+.meal-workspace :is(.meal-heading,.meal-times-card,.meal-matrix-card,.meal-summary-card) {
+  background:var(--meal-surface); border-radius:18px; padding:clamp(16px,2vw,20px); box-shadow:none;
+}
+.meal-workspace :is(.meal-times-card,.meal-matrix-card) h2 { font-weight:600; }
+.meal-workspace :is(.meal-times-card,.meal-heading + div,.meal-times-card + div) { margin-top:16px; gap:16px; }
+.meal-workspace .meal-times-card article { min-width:246px; flex:1 0 246px; }
+.meal-workspace :is(input,button,summary):focus-visible { outline:2px solid var(--nuth-action,#116f74); outline-offset:2px; }
+[data-workshop-theme="night"] .meal-workspace :is(.meal-heading,.meal-times-card,.meal-matrix-card,.meal-summary-card) { background:var(--meal-surface); }
+[data-workshop-theme="night"] .meal-workspace :is(input:not([type=checkbox]),select,details,.bg-white,th,thead) { background:#19353d; color:var(--meal-ink); border-color:var(--meal-line); }
+[data-workshop-theme="night"] .meal-workspace :is(th,td,summary,article,label,dt,dd):not(button *) { color:var(--meal-ink); }
+[data-workshop-theme="night"] .meal-workspace [role=tab][aria-selected=true] { background:#73cfca !important; color:#12343a !important; }
+
+.meal-times-card article label { position:relative; }
+[data-workshop-theme="night"] .meal-workspace :is(.meal-heading h1,.meal-times-card h2,.meal-matrix-card h2,.meal-times-card article input,.meal-times-card article button:not(:disabled),.meal-matrix-card select,.meal-summary-card .bg-white p) { color:#eef6f0; }
+[data-workshop-theme="night"] .meal-workspace :is(.meal-heading > span,.meal-summary-card span[class*="bg-"],p[class*="bg-"]) { color:#23443c; }
+[data-workshop-theme="night"] .meal-workspace .meal-times-card > div[class*="bg-"] { background:#19353d; }
+[data-workshop-theme="night"] .meal-workspace input:not([type=checkbox]) { color-scheme:dark; background:#19353d; color:#eef6f0; }
+/* Override the global control palette inside the independently themed workshop. */
+[data-workshop-theme="night"] .meal-workspace :is(article input,article button:not(:disabled),article select, .meal-matrix-card input:not([type=checkbox])) {
+  background-color:#19353d !important; color:#eef6f0 !important;
+}
+[data-workshop-theme="night"] .meal-workspace > p[class*="bg-"] { background:#3b3424 !important; color:#ffe4ad !important; }

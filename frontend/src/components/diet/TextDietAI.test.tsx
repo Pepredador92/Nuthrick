@@ -8,17 +8,38 @@ import {AIRequestError} from '../../services/ai';
 import type {TextDietTransport} from '../../services/textDietAI';
 import type {TextDiet} from '../../../../supabase/functions/_shared/text-diet';
 beforeEach(()=>sessionStorage.clear());
-function mount(free=false){
+function mount(free=false,offerChoice=false){
  const f=uxFixture(),plan=f.input.source.plan;plan.exchange_prescription=null;plan.meal_distribution=null;plan.diet_menu=null;
  if(free){plan.patient_id=null;plan.consultation_id=null;}
  const onApplied=vi.fn();let saved=plan;
  const transport:TextDietTransport={preflight:vi.fn(async(p,g,n)=>{const r=await f.transport.preflight(p,n);return{...r,context:r.context!,eligible:true,reasons:[],contextToken:JSON.stringify([g,n])};}),
  generate:vi.fn(async(p,g)=>{const textDraft:TextDiet={schema_version:1,requested_count:g.dietCount,meals:g.meals,reviewed_at:null,prescription:{target_calories:p.target_calories,macro_distribution:p.macro_distribution},diets:Array.from({length:g.dietCount},(_,i)=>({id:`diet-${i}`,title:`Dieta ${i+1}`,text:`Desayuno ${i+1}\n• 2 tortillas\n• Ingrediente que quitar`}))};saved={...p,text_diet:textDraft};return{generationId:'synthetic',textDraft};}),
  apply:vi.fn(async()=>saved),recover:vi.fn(async()=>({generationId:'synthetic',textDraft:saved.text_diet!})),status:vi.fn(async()=>null),discard:vi.fn(async()=>{})};
- const view=render(<TextDietAI plan={plan} before={async()=>plan} onApplied={onApplied} transport={transport}/>);return{plan,transport,onApplied,...view};
+ const view=render(<TextDietAI offerChoice={offerChoice} plan={plan} before={async()=>plan} onApplied={onApplied} transport={transport}/>);return{plan,transport,onApplied,...view};
 }
-async function summary(n=3){fireEvent.click(screen.getByRole('button',{name:'Generar con IA'}));await screen.findByLabelText('Objetivo de las dietas');fireEvent.change(screen.getByLabelText('Objetivo de las dietas'),{target:{value:'Organizar comidas accesibles'}});fireEvent.change(screen.getByLabelText('Alergias y restricciones revisadas'),{target:{value:'Sin alergias confirmadas'}});fireEvent.click(screen.getByRole('checkbox',{name:/Revisé alergias/}));fireEvent.click(screen.getByRole('checkbox',{name:/Revisé el contexto/}));fireEvent.click(screen.getByRole('button',{name:'Continuar'}));fireEvent.change(screen.getByLabelText('Dietas completas diferentes'),{target:{value:String(n)}});fireEvent.click(screen.getByRole('button',{name:'Continuar'}));fireEvent.click(screen.getByRole('button',{name:'Continuar'}));await waitFor(()=>expect(screen.getByRole('button',{name:`Generar ${n} dietas`})).toBeEnabled());}
+async function summary(n=3,entry="Generar con IA"){fireEvent.click(screen.getByRole("button",{name:entry}));await screen.findByLabelText('Objetivo de las dietas');fireEvent.change(screen.getByLabelText('Objetivo de las dietas'),{target:{value:'Organizar comidas accesibles'}});fireEvent.change(screen.getByLabelText('Alergias y restricciones revisadas'),{target:{value:'Sin alergias confirmadas'}});fireEvent.click(screen.getByRole('checkbox',{name:/Revisé alergias/}));fireEvent.click(screen.getByRole('checkbox',{name:/Revisé el contexto/}));fireEvent.click(screen.getByRole('button',{name:'Continuar'}));fireEvent.change(screen.getByLabelText('Dietas completas diferentes'),{target:{value:String(n)}});fireEvent.click(screen.getByRole('button',{name:'Continuar'}));fireEvent.click(screen.getByRole('button',{name:'Continuar'}));await waitFor(()=>expect(screen.getByRole('button',{name:`Generar ${n} dietas`})).toBeEnabled());}
 describe('text diet workflow',()=>{
+ it.each(['Cerrar elección','Continuar manualmente','Escape'])('dismisses %s without reading or generating', action=>{
+   const f=mount(false,true);
+   const dialog=screen.getByRole('dialog',{name:'¿Cómo quieres continuar?'});
+   if(action==='Escape') fireEvent(dialog,new Event('cancel',{cancelable:true}));
+   else fireEvent.click(screen.getByRole('button',{name:action}));
+   expect(dialog).not.toBeInTheDocument();
+   expect(f.transport.preflight).not.toHaveBeenCalled();
+   expect(f.transport.generate).not.toHaveBeenCalled();
+   expect(screen.getByRole('button',{name:'Generar con IA'})).toBeEnabled();
+ });
+ it.each(['Continuar con IA','Generar con IA'])('confirms only one request via %s',async entry=>{
+   const f=mount(false,true);
+   if(entry==='Generar con IA')fireEvent.click(screen.getByRole('button',{name:'Continuar manualmente'}));
+   await summary(3,entry);
+   expect(f.transport.generate).not.toHaveBeenCalled();
+   const submit=screen.getByRole('button',{name:'Generar 3 dietas'});
+   fireEvent.click(submit); fireEvent.click(submit);
+   await waitFor(()=>expect(f.onApplied).toHaveBeenCalledOnce());
+   expect(f.transport.generate).toHaveBeenCalledOnce();
+   expect(f.transport.apply).toHaveBeenCalledOnce();
+ });
  it('generates a free diet with three steps and no clinical fields or invented review confirmations',async()=>{
    const f=mount(true);fireEvent.click(screen.getByRole('button',{name:'Generar con IA'}));
    await screen.findByLabelText('Dietas completas diferentes');

@@ -31,3 +31,25 @@
 [data-workshop-theme='night'] .review-workspace > footer { background:#142a33e8; border-color:var(--review-line); }
 [data-workshop-theme='night'] .review-workspace > footer > div { background:#1b363d; border-color:var(--review-line); }
 @media(max-width:640px) { .review-heading,.review-card { padding:15px; } .review-context-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.review-workspace :is(.review-heading,.review-card,.review-context-grid > div:nth-child(n)),
+.review-workspace.review-text {
+  background:var(--review-surface); color:var(--review-ink); box-shadow:none;
+}
+.review-workspace :is(.review-heading,.review-card),.review-workspace.review-text {
+  padding:clamp(16px,2vw,20px); border-radius:18px;
+}
+.review-workspace .review-card h2,.review-text h2 { font-weight:600; font-size:18px; }
+.review-workspace details > summary { font-size:15px; font-weight:600; cursor:pointer; }
+.review-workspace details[open] > summary { margin-bottom:12px; }
+.review-workspace summary:focus-visible { outline:2px solid var(--nuth-action,#116f74); outline-offset:4px; }
+.review-workspace > footer { position:static; }
+[data-workshop-theme="night"] .review-workspace :is(.review-card,.review-heading,.review-context-grid > div:nth-child(n),[role=dialog] > div,dialog,.bg-white) {
+  background:var(--review-surface); color:var(--review-ink); border-color:var(--review-line);
+}
+[data-workshop-theme="night"] .review-workspace :is(.review-context-grid,.review-card-menu,.review-card-prescription,footer) :is(p,span):not(button *) { color:var(--review-ink); }
+[data-workshop-theme="night"] .review-workspace :is(.review-card-publish li,[aria-label='Vista para paciente'] :is(section,article,div[class*='bg-'])) { background:#1a333b; color:var(--review-ink); }
+[data-workshop-theme="night"] .review-workspace :is(.review-card-publish p,.review-card-publish span,.review-card-publish h2,[role=dialog] p),
+[data-workshop-theme="night"] .review-text :is(header p,section > p) { color:var(--review-muted); }
+[data-workshop-theme="night"] .review-text .text-amber-800 { color:#f7d595; }
+[data-workshop-theme="night"] .review-text .text-green-800 { color:#9ce9bd; }

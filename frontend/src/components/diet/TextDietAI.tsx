@@ -15,7 +15,19 @@ import './TextDietAI.css';
 
 const pages=['Contexto','Dietas y horarios','Preferencias','Confirmar'];
 const critical=new Set(['draft_required','consultation_required','context_mismatch','energy_required','macros_required','prescription_inconsistent','strategy_review_required','feature_disabled','insufficient_credits']);
-export function TextDietAI({plan,before,onApplied,transport=textDietTransport}:{plan:NutritionPlan;before:()=>Promise<NutritionPlan>;onApplied:(plan:NutritionPlan)=>void;transport?:TextDietTransport}) {
+export function TextDietAI({plan,before,onApplied,transport=textDietTransport,offerChoice=false}:{offerChoice?:boolean;plan:NutritionPlan;before:()=>Promise<NutritionPlan>;onApplied:(plan:NutritionPlan)=>void;transport?:TextDietTransport}) {
+  const [choosing,setChoosing]=useState(offerChoice);
+  const choice=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const node=choice.current;
+    if(!node)return;
+    node.showModal?.();
+    return ()=>{if(node.open)node.close?.();};
+  },[choosing]);
+  function dismissChoice(){
+    choice.current?.close?.();
+    setChoosing(false);
+  }
   const withoutConsultation=!plan.consultation_id,freePlan=!plan.patient_id&&withoutConsultation,firstStep=withoutConsultation?1:0;
   const visiblePages=pages.slice(firstStep);
   const {data:access}=useAccess(),available=!access||canUseFeature(access.access,'ai.diet_draft');
@@ -57,6 +69,22 @@ export function TextDietAI({plan,before,onApplied,transport=textDietTransport}:{
   function edit(patch:Partial<TextDietGuidance>){setGuidance(g=>({...g,...patch}));setChecked(null);setError('');}
   const close=()=>{setOpen(false);opener.current?.focus();},c=context?.context;
   return <>
+    {choosing && <dialog ref={choice} className="diet-entry-choice"
+      open={typeof HTMLDialogElement==='undefined'||!HTMLDialogElement.prototype.showModal}
+      aria-labelledby={id+'-choice'} aria-describedby={id+'-explanation'}
+      onCancel={event=>{event.preventDefault();dismissChoice();}}>
+      <header>
+        <h2 id={id+'-choice'}>¿Cómo quieres continuar?</h2>
+        <button type="button" aria-label="Cerrar elección" onClick={dismissChoice}><X size={20}/></button>
+      </header>
+      <p id={id+'-explanation'}>Distribuye los equivalentes manualmente o prepara dietas en texto con el asistente. Abrirlo no consume créditos.</p>
+      {!available && <p>La IA no está disponible en este momento.</p>}
+      <div>
+        <button type="button" className="nuth-button-secondary" onClick={dismissChoice}>Continuar manualmente</button>
+        <button type="button" className="nuth-button" disabled={!available}
+          onClick={()=>{dismissChoice();void show();}}><Sparkles size={16}/>Continuar con IA</button>
+      </div>
+    </dialog>}
     <button ref={opener} type="button" data-diet-ai-entry className="nuth-button !px-4 !py-2" disabled={!available} onClick={()=>void show()}><Sparkles size={16}/>Generar con IA</button>
     {open&&<dialog ref={dialog} open={typeof HTMLDialogElement==='undefined'||!HTMLDialogElement.prototype.showModal} aria-labelledby={`${id}-title`} onCancel={e=>{e.preventDefault();if(!busy)close();}} className="text-diet-assistant m-auto max-h-[92dvh] w-[min(800px,calc(100vw-24px))] overflow-auto rounded-2xl border border-[#d4e2d8] bg-white p-4 text-[#173d36] shadow-xl backdrop:bg-[#173d36]/40 sm:p-6">
       <header className="flex items-start justify-between gap-3"><div><p className="nuth-eyebrow">Dietas con IA · {step-firstStep+1} de {visiblePages.length}</p><h2 tabIndex={-1} id={`${id}-title`} className="mt-1 text-xl font-semibold">{pages[step]}</h2></div><button aria-label="Cerrar asistente" disabled={!!busy} onClick={close}><X size={22}/></button></header>

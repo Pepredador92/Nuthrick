@@ -52,3 +52,22 @@
   .text-diet-assistant > ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .text-diet-assistant > footer { bottom: -16px; }
 }
+
+.diet-entry-choice {
+  margin:auto; width:min(480px,calc(100vw - 32px)); max-height:90dvh; overflow:auto;
+  padding:24px; border:1px solid #dce7df; border-radius:18px; color:#203e3a;
+  background:#fbfdfb; text-align:left; white-space:normal; box-shadow:0 20px 70px #10282033;
+}
+.diet-entry-choice::backdrop { background:#081e28a3; }
+.diet-entry-choice :is(header,div) { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.diet-entry-choice h2 { font-size:19px; line-height:1.3; font-weight:600; }
+.diet-entry-choice p { font-size:14px; line-height:1.6; margin:16px 0 22px; font-weight:400; }
+.diet-entry-choice button { min-height:42px; font-size:14px; }
+.diet-entry-choice header button { padding:8px; }
+.diet-entry-choice button:focus-visible { outline:3px solid #339e99; outline-offset:3px; }
+[data-workshop-theme='night'] .diet-entry-choice { background:#142a33; color:#eef6f0; border-color:#38565b; }
+@media(max-width:520px) {
+  .diet-entry-choice { padding:18px; }
+  .diet-entry-choice > div { flex-direction:column; }
+  .diet-entry-choice > div button { width:100%; justify-content:center; }
+}
